@@ -25,6 +25,8 @@ const PartnerDetail = lazy(() => import('@/pages/PartnerDetail'));
 const ProductEdit = lazy(() => import('@/pages/ProductEdit'));
 const QuoteDetail = lazy(() => import('@/pages/QuoteDetail'));
 const Quotes = lazy(() => import('@/pages/Quotes'));
+const Approvals = lazy(() => import('@/pages/Approvals'));
+const Inbox = lazy(() => import('@/pages/Inbox'));
 const Pipeline = lazy(() => import('@/pages/Pipeline'));
 const Buyers = lazy(() => import('@/pages/Buyers'));
 const BuyerDetail = lazy(() => import('@/pages/BuyerDetail'));
@@ -77,6 +79,8 @@ export const router = createBrowserRouter([
             children: [
               { path: '/', element: <Today /> },
               { path: '/quotes', element: <Quotes /> },
+              { path: '/approvals', element: <Approvals /> },
+              { path: '/inbox', element: <Inbox /> },
               { path: '/quotations', element: <Navigate to="/quotes" replace /> },
               { path: '/quotes/template', element: <QuoteTemplate /> },
               { path: '/quotes/new', element: <QuoteForm /> },

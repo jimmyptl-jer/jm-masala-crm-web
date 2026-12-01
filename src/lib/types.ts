@@ -350,6 +350,10 @@ export interface Margin { total: string | null; pct: string | null; complete: bo
  * One revision of a quote (0 = original, then R1, R2 ...), inside QuoteDetail.revisions. An 'issued' revision
  * is frozen and never changed (BR-03); a 'draft' one is still editable. Money fields are decimal strings.
  */
+/** Container types the API accepts on a quote (same list as CONTAINER_TYPES in the API). */
+export const CONTAINER_TYPES = ["20' FCL", "40' FCL", "40' HC", 'LCL'] as const;
+export type ContainerType = (typeof CONTAINER_TYPES)[number];
+
 export interface Revision {
   id: string;
   quote_id: string;
@@ -364,6 +368,9 @@ export interface Revision {
   port_discharge: string | null;
   payment_terms: string | null;
   delivery_time: string | null;
+  /** Containers printed on the quotation; absent or null when none were given. */
+  container_count?: number | null;
+  container_type?: ContainerType | null;
   /** How many days the quote stays valid from the issue date (whole number). */
   validity_days: number;
   /** Freight and insurance are charged only on export CFR / CIF quotes (BR-10); '0.00' otherwise. */
@@ -413,8 +420,36 @@ export interface Activity {
  * that change a quote (POST /quotes, PUT /quotes/:id/draft, issue, revise, duplicate, status, follow-up,
  * activities, render). Includes staff-only cost and margin figures (NFR-04).
  */
+/** A draft waiting on the approval queue (QuoteDetail.approval, ApprovalRow.approval). */
+export interface QuoteApproval { submitted_at: string; submitted_by_name: string; note: string | null; revision: number }
+
+/** One entry of GET /approvals: the list row, who sent it and the waiting draft's figures (all worked out by the API; never cost or margin). */
+export interface ApprovalRow extends QuoteListRow {
+  buyer_email: string | null;
+  buyer_country: string | null;
+  approval: QuoteApproval | null;
+  draft: {
+    revision: number; currency: Currency; incoterm: Incoterm | null; port_loading: string | null; port_discharge: string | null;
+    payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: string | null;
+    subtotal: string; discount: string; freight: string; insurance: string; gst_total: string; round_off: string; grand_total: string;
+    lines: { product_name: string; grade: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
+  } | null;
+}
+
+/** An e-mail to a buyer written in the CRM (GET /emails, POST /emails). `preview` is the text exactly as it goes out, signature included. */
+export interface BuyerEmail {
+  id: string; buyer_id: string; buyer_name: string | null; to: string; subject: string; body: string; in_reply_to: string | null;
+  quote_id: string | null; inquiry_id: string | null; status: 'pending' | 'returned' | 'sending' | 'sent' | 'failed';
+  created_by_name: string; created_at: string; return_note: string | null; approved_by_name: string | null; sent_at: string | null; error: string | null; preview?: string;
+}
+
+/** POST /inquiries/:id/draft-quote: what happened to each inquiry line. */
+export interface PrefillLine { line: number; product_name: string; grade: string | null; status: 'priced' | 'no_product' | 'no_rate'; product_id: string | null; quantity: string | null; unit: string | null; rate: string | null; note: string }
+
 export interface QuoteDetail {
   id: string;
+  /** Set while the open draft waits for approval; null otherwise (absent from older API answers). */
+  approval?: QuoteApproval | null;
   quote_no: string | null;
   number: string | null;
   type: QuoteType;
@@ -486,6 +521,9 @@ export interface DraftInput {
   payment_terms?: string | null;
   delivery_time?: string | null;
   validity_days?: number;
+  /** Containers printed on the quotation ("1 x 20' FCL"): both or neither. */
+  container_count?: number | null;
+  container_type?: ContainerType | null;
   freight?: string | null;
   insurance?: string | null;
   discount?: string | null;

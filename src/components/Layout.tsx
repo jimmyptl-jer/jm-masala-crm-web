@@ -16,7 +16,7 @@
  */
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, Bell, ChevronLeft, Columns3, FileSpreadsheet, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Ship, Users, Workflow } from 'lucide-react';
+import { Banknote, BadgeCheck, Bell, Mail, ChevronLeft, Columns3, FileSpreadsheet, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Ship, Users, Workflow } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -24,7 +24,7 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { useMediaQuery } from '@/components/quote/shared';
 import { Sheet, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
-import { AUTH_BYPASS, LIVE_MODE } from '@/lib/config';
+import { AUTH_BYPASS, LIVE_MODE, hasRoute } from '@/lib/config';
 import { useBuyerSummary } from '@/lib/hooks';
 import type { QuoteList } from '@/lib/types';
 import { t } from '@/strings';
@@ -36,7 +36,7 @@ interface Item { to: string; label: string; icon: ElementType; end?: boolean; co
 
 /** Breadcrumb label of the first path segment. */
 const SECTION: Record<string, string> = {
-  '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, 'follow-ups': n.followups,
+  '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, inbox: n.mailbox, 'follow-ups': n.followups,
   products: n.products, 'daily-rates': n.dailyRates, partners: n.partners, orders: n.orders, settings: n.settings,
 };
 
@@ -57,6 +57,12 @@ export function Layout() {
 
   // the follow-ups-due badge needs GET /buyers/summary; until that route is live there is no badge (not a made-up 0)
   const due = useBuyerSummary().data?.totals.followups_due ?? 0;
+  // drafts waiting on the approval queue (GET /approvals); hidden until that route is live
+  const waitingQuotes = useQuery({ queryKey: ['approvals', 'count'], queryFn: () => api.get<{ total: number }>('/approvals').then((r) => r.total), staleTime: 60_000, enabled: hasRoute('GET', '/approvals') }).data ?? 0;
+  const waitingEmails = useQuery({ queryKey: ['emails', 'count'], queryFn: () => api.get<{ total: number }>('/emails').then((r) => r.total), staleTime: 60_000, enabled: hasRoute('GET', '/emails') }).data ?? 0;
+  const waiting = waitingQuotes + waitingEmails;
+  // new mail from buyers and unknown senders in the copied business mailbox
+  const newMail = useQuery({ queryKey: ['inbox', 'status', 'nav'], queryFn: () => api.get<{ counts: { new: number } }>('/inbox/status').then((r) => r.counts.new), staleTime: 60_000, refetchInterval: 120_000, enabled: hasRoute('GET', '/inbox/status') }).data ?? 0;
   const drafts = useQuery({ queryKey: ['quotes', 'nav-drafts'], queryFn: () => api.get<QuoteList>('/quotes?status=draft&limit=1').then((r) => r.total), staleTime: 60_000 }).data ?? 0;
 
   const toggle = () => {
@@ -81,8 +87,10 @@ export function Layout() {
       { to: '/buyers', label: n.buyers, icon: Users },
     ] },
     { label: n.groupSales, items: [
+      { to: '/inbox', label: n.mailbox, icon: Mail, count: newMail || undefined },
       { to: '/inquiries', label: n.inquiries, icon: Inbox },
       { to: '/quotes', label: n.quotes, icon: FileText, count: drafts || undefined },
+      { to: '/approvals', label: n.approvals, icon: BadgeCheck, count: waiting || undefined, alert: waiting > 0 },
       { to: '/proforma', label: n.proforma, icon: FileSpreadsheet, soon: true },
       { to: '/samples', label: n.samples, icon: FlaskConical },
       { to: '/follow-ups', label: n.followups, icon: Workflow, count: due || undefined, alert: true },

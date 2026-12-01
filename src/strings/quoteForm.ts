@@ -58,6 +58,9 @@ export const quoteForm = {
   deliveryTime: 'Delivery time',
   deliveryHint: 'For example: 15 days from order',
   validityDays: 'Quote valid for (days)',
+  containerCount: 'Containers',
+  containerType: 'Container type',
+  containerNone: 'Not stated',
 
   // products
   productN: (n: number) => `Product ${n}`,

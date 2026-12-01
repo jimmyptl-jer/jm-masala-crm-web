@@ -15,6 +15,8 @@ import { Link, useParams } from 'react-router-dom';
 import { BuyerForm } from '@/components/BuyerForm';
 import { BuyerPipelineCard } from '@/components/buyers/BuyerPipelineCard';
 import { BuyerSamples } from '@/components/buyers/BuyerSamples';
+import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
+import { hasRoute } from '@/lib/config';
 import { StagePill } from '@/components/buyers/StagePill';
 import { Button, Card, EmptyState, ErrorNote, Sheet, Spinner, StatusBadge, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -35,7 +37,7 @@ const f = t.buyerForm;
  * @param props.missing — text for the tooltip/aria-label when href is null (e.g. "No phone number").
  * @param props.external — open in a new tab with rel=noopener (used for WhatsApp).
  */
-function ContactButton({ href, icon, label, missing, external }: { href: string | null; icon: ReactNode; label: string; missing: string; external?: boolean }) {
+function ContactButton({ href, icon, label, missing, external, onClick }: { href: string | null; icon: ReactNode; label: string; missing: string; external?: boolean; onClick?: () => void }) {
   const base = 'tap flex flex-1 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold';
   if (!href) {
     return (
@@ -43,6 +45,9 @@ function ContactButton({ href, icon, label, missing, external }: { href: string 
         {icon}{label}
       </button>
     );
+  }
+  if (onClick) {
+    return <button type="button" onClick={onClick} className={clsx(base, 'border border-forest-900/25 bg-white text-forest-900 hover:bg-forest-50')}>{icon}{label}</button>;
   }
   return (
     <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={clsx(base, 'border border-forest-900/25 bg-white text-forest-900 hover:bg-forest-50')}>
@@ -121,6 +126,9 @@ export default function BuyerDetail() {
   const [editing, setEditing] = useState(false);
   // Whether the archive/restore confirmation box is showing.
   const [confirming, setConfirming] = useState(false);
+  // The "E-mail" sheet: the API sends from the business mailbox (no mailto:, which would use the device's own mail account).
+  const [composing, setComposing] = useState(false);
+  const crmMail = hasRoute('POST', '/emails');
 
   // GET /buyers/:id; only runs when an id exists.
   const query = useQuery({ queryKey: ['buyer', id], queryFn: () => api.get<BuyerDetailData>(`/buyers/${id}`), enabled: !!id });
@@ -186,8 +194,9 @@ export default function BuyerDetail() {
       <div className="flex gap-2" role="group" aria-label={s.contact}>
         <ContactButton href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null} icon={<Phone className="h-5 w-5" aria-hidden />} label={s.call} missing={s.noPhone} />
         <ContactButton href={digits(wa) ? waLink(wa) : null} icon={<MessageCircle className="h-5 w-5" aria-hidden />} label={s.whatsapp} missing={s.noWhatsapp} external />
-        <ContactButton href={mail ? `mailto:${mail}` : null} icon={<Mail className="h-5 w-5" aria-hidden />} label={s.email} missing={s.noEmail} />
+        <ContactButton href={mail ? `mailto:${mail}` : null} icon={<Mail className="h-5 w-5" aria-hidden />} label={s.email} missing={s.noEmail} onClick={crmMail && mail && !b.archived ? () => setComposing(true) : undefined} />
       </div>
+      {crmMail && mail && <EmailComposeSheet open={composing} onClose={() => setComposing(false)} buyerId={b.id} buyerName={b.company_name} to={mail} />}
 
       {/* Starts a new quote for this buyer; the quote form reads ?buyer=<id> to pre-select them. */}
       <Link to={`/quotes/new?buyer=${b.id}`} className="tap flex w-full items-center justify-center gap-2 rounded-lg bg-gold-500 px-4 py-2 text-base font-semibold text-forest-950 hover:bg-gold-300">

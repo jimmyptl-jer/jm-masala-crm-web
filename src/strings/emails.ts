@@ -1,0 +1,26 @@
+/** Words for e-mails to buyers: the compose sheet (components/emails/EmailComposeSheet.tsx) and the e-mail part of Ready to send. */
+export const emails = {
+  composeTitle: (buyer: string) => `E-mail ${buyer}`,
+  fromLine: 'Sent from the business mailbox (jmmasalaexports@gmail.com). Replies come back there. The company signature is added.',
+  to: 'To',
+  subject: 'Subject',
+  body: 'Message',
+  bodyHint: 'Write the message without a signature.',
+  sendNow: 'Send now',
+  sendForApproval: 'Send for approval',
+  sendNowConfirm: 'Send this e-mail now? It cannot be called back.',
+  written: 'E-mail waiting for approval on Ready to send',
+  sent: (to: string) => `E-mail sent to ${to}`,
+  required: 'Write a subject and a message.',
+  // Ready to send
+  sectionQuotes: 'Quotations',
+  sectionEmails: 'E-mails',
+  emptyEmails: 'No e-mails waiting.',
+  writtenBy: (name: string, when: string) => `Written by ${name}, ${when}`,
+  failed: (why: string) => `Last try failed: ${why}`,
+  approveSend: 'Approve & send',
+  confirmTitle: 'Send this e-mail?',
+  confirmText: (to: string) => `It goes to ${to} from the business mailbox. This cannot be undone.`,
+  approved: (to: string) => `E-mail sent to ${to}`,
+  returned: 'E-mail returned',
+};

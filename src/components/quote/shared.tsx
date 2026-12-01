@@ -39,6 +39,7 @@ export function useInvalidateQuote() {
     if (quoteId) void qc.invalidateQueries({ queryKey: ['quote', quoteId] });
     void qc.invalidateQueries({ queryKey: ['quotes'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
+    void qc.invalidateQueries({ queryKey: ['approvals'] });
   };
 }
 

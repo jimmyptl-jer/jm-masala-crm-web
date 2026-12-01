@@ -2,7 +2,7 @@
  * Quote detail screen, route `/quotes/:id` (see web/src/router.tsx). Shows one quote with all its revisions.
  *
  * API: GET /quotes/:id (key ['quote', id]); POST /quotes/:id/revise; PATCH /quotes/:id/followup;
- * DELETE /quotes/:id; GET /quotes/:id/revisions/:rev/pdf?json=1 (signed PDF link, key ['pdf', id, rev]).
+ * DELETE /quotes/:id; DELETE /quotes/:id/draft (discard an open revision draft); GET /quotes/:id/revisions/:rev/pdf?json=1 (signed PDF link, key ['pdf', id, rev]).
  * Status change, duplicate, activity log, share and PDF retry are done by the child components below, which
  * call PATCH /quotes/:id/status, POST /quotes/:id/duplicate, POST /quotes/:id/activities and
  * POST /quotes/:id/revisions/:rev/render. After any change the caches ['quote', id], ['quotes'] and
@@ -38,9 +38,9 @@ import { t } from '@/strings';
  * Which bottom sheet / dialog is open on the detail screen. Only ONE can be open at a time because they all
  * share a single state value: 'none' = nothing open; 'status' = Change status; 'duplicate' = Duplicate;
  * 'share' = Share; 'log' = Log activity; 'more' = the phone-only "More" menu; 'followup' = Change follow-up
- * date; 'delete' = confirm delete draft.
+ * date; 'delete' = confirm delete draft; 'discard' = confirm discarding the open revision draft (R1, R2 ...).
  */
-type Sheets = 'none' | 'status' | 'duplicate' | 'share' | 'log' | 'more' | 'followup' | 'delete';
+type Sheets = 'none' | 'status' | 'duplicate' | 'share' | 'log' | 'more' | 'followup' | 'delete' | 'discard';
 
 /**
  * Quote detail screen (route `/quotes/:id`): loads one quote and hands it to `Detail` for display.
@@ -156,6 +156,8 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
     revise: hasRoute('POST', `/quotes/${PROBE_ID}/revise`),
     duplicate: hasRoute('POST', `/quotes/${PROBE_ID}/duplicate`),
     remove: hasRoute('DELETE', `/quotes/${PROBE_ID}`),
+    discard: hasRoute('DELETE', `/quotes/${PROBE_ID}/draft`),
+    submit: hasRoute('POST', `/quotes/${PROBE_ID}/submit`),
   };
   // no quote number yet = still the very first draft (never issued): edit/delete only, nothing to share
   const neverIssued = quote.quote_no === null;
@@ -208,6 +210,33 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   const remove = useMutation({
     mutationFn: () => api.del(`/quotes/${quote.id}`),
     onSuccess: () => { invalidate(); toast(d.deleted); nav('/quotes', { replace: true }); },
+    onError: (e) => { toast(errorMessage(e), 'error'); close(); },
+  });
+
+  /**
+   * Mutation: put the open draft on the approval queue (POST /quotes/:id/submit). A 400 lists what is still missing for issuing;
+   * the toast shows it and the user finishes the draft first.
+   */
+  const submit = useMutation({
+    mutationFn: () => api.post<QuoteDetailT>(`/quotes/${quote.id}/submit`, {}),
+    onSuccess: () => { invalidate(quote.id); toast(t.approvals.submitted); },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
+  /** Mutation: take the draft back off the approval queue (POST /quotes/:id/return). */
+  const takeBack = useMutation({
+    mutationFn: () => api.post<QuoteDetailT>(`/quotes/${quote.id}/return`, {}),
+    onSuccess: () => { invalidate(quote.id); toast(t.approvals.returned); },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
+
+  /**
+   * Mutation: throw away the open revision draft (R1, R2 ...) of an issued quote. DELETE /quotes/:id/draft -> the quote,
+   * back at its issued revision. On success: invalidate caches, toast, close the sheet and show the issued revision.
+   * On error (409 `conflict` while it is being issued): toast and close.
+   */
+  const discard = useMutation({
+    mutationFn: () => api.del(`/quotes/${quote.id}/draft`),
+    onSuccess: () => { invalidate(quote.id); toast(d.discarded); setPicked(null); close(); },
     onError: (e) => { toast(errorMessage(e), 'error'); close(); },
   });
 
@@ -306,13 +335,33 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         </Card>
       )}
 
+      {/* approval queue: waiting, or the button that sends the open draft there */}
+      {quote.approval ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-warning bg-warning-bg p-4">
+          <div>
+            <h2 className="text-base font-semibold text-warning-ink">{t.approvals.waitingTitle}</h2>
+            <p className="text-sm text-warning-ink">{t.approvals.waitingText(quote.approval.submitted_by_name, date(quote.approval.submitted_at))}</p>
+            {quote.approval.note && <p className="mt-1 text-sm text-fg">“{quote.approval.note}”</p>}
+          </div>
+          <div className="flex gap-2">
+            <RouterButton to="/approvals">{t.nav.approvals}</RouterButton>
+            <Button variant="secondary" loading={takeBack.isPending} onClick={() => takeBack.mutate()}>{t.approvals.takeBack}</Button>
+          </div>
+        </Card>
+      ) : quote.open_draft_revision !== null && can.submit ? (
+        <Button variant="secondary" className="w-full md:w-auto" loading={submit.isPending} onClick={() => submit.mutate()}>{t.approvals.submit}</Button>
+      ) : null}
+
       {/* issued: actions */}
       {/* Layout note: on phones the row is a 3-column grid and Download/Duplicate are hidden (see 'More');
           from md up it is one wrapping row with every button visible. */}
       {!neverIssued && (
         <section aria-label={d.actions} className="grid grid-cols-[1.5fr_1fr_1fr] gap-2 md:flex md:flex-wrap">
           {quote.open_draft_revision !== null ? (
-            <RouterButton to={`/quotes/${quote.id}/edit`} className="col-span-3">{d.continueDraft}</RouterButton>
+            <>
+              <RouterButton to={`/quotes/${quote.id}/edit`} className={can.discard ? 'col-span-2' : 'col-span-3'}>{d.continueDraft}</RouterButton>
+              {can.discard && <Button variant="secondary" onClick={() => setSheet('discard')}><Trash2 className="h-4 w-4" aria-hidden />{d.discardDraft}</Button>}
+            </>
           ) : canRevise ? (
             <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}>{d.revise}</Button>
           ) : null}
@@ -386,6 +435,18 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         }
       >
         <p className="text-base text-fg-secondary">{d.deleteHint}</p>
+      </Sheet>
+
+      <Sheet
+        open={sheet === 'discard'} onClose={close} title={d.discardTitle(quote.open_draft_revision ?? 0)}
+        footer={
+          <div className="flex gap-2">
+            <Button variant="secondary" className="flex-1" onClick={close} disabled={discard.isPending}>{t.common.cancel}</Button>
+            <Button variant="danger" className="flex-[2]" loading={discard.isPending} onClick={() => discard.mutate()}>{d.discardConfirm}</Button>
+          </div>
+        }
+      >
+        <p className="text-base text-fg-secondary">{d.discardHint(label)}</p>
       </Sheet>
     </div>
   );

@@ -9,7 +9,7 @@
  * Endpoints whose bodies are built here: POST /quotes/calculate, POST /quotes, PUT /quotes/:id/draft.
  */
 // Form model for the quote screen. Money and quantities stay as decimal STRINGS; no arithmetic here.
-import type { Buyer, Currency, DraftInput, DraftLineInput, Incoterm, Product, QuoteDetail, QuoteType, Revision } from '@/lib/types';
+import type { Buyer, ContainerType, Currency, DraftInput, DraftLineInput, Incoterm, Product, QuoteDetail, QuoteType, Revision } from '@/lib/types';
 import { t } from '@/strings';
 
 // currencies selectable on an export quote (domestic quotes are always INR); same as the API's list
@@ -60,6 +60,9 @@ export interface FormState {
   payment_terms: string;
   paymentOther: boolean;
   delivery_time: string;
+  /** Containers: a whole number as text ('' = none) and a type ('' = none); sent together. */
+  container_count: string;
+  container_type: ContainerType | '';
   validity: string;
   freight: string;
   insurance: string;
@@ -84,7 +87,7 @@ export const newLine = (): LineState => ({ uid: newUid(), product_id: '', packin
  */
 export const emptyForm = (): FormState => ({
   buyer_id: '', type: 'export', currency: 'USD', incoterm: '', port_loading: '', port_discharge: '',
-  payment_terms: '', paymentOther: false, delivery_time: '', validity: '', freight: '', insurance: '', discount: '',
+  payment_terms: '', paymentOther: false, delivery_time: '', container_count: '', container_type: '', validity: '', freight: '', insurance: '', discount: '',
   notes: '', terms: undefined, lines: [newLine()],
 });
 
@@ -179,6 +182,8 @@ export function formFromRevision(d: QuoteDetail, rev: Revision): FormState {
     payment_terms: rev.payment_terms ?? '',
     paymentOther: false,
     delivery_time: rev.delivery_time ?? '',
+    container_count: rev.container_count ? String(rev.container_count) : '',
+    container_type: rev.container_type ?? '',
     validity: String(rev.validity_days),
     freight: zeroToBlank(rev.freight),
     insurance: zeroToBlank(rev.insurance),
@@ -229,6 +234,9 @@ function baseBody(f: FormState, lines: DraftLineInput[]): DraftInput {
     port_discharge: domestic ? null : f.port_discharge.trim() || null,
     payment_terms: f.payment_terms.trim() || null,
     delivery_time: f.delivery_time.trim() || null,
+    // a whole count of containers, not money; both or neither is checked by the API
+    container_count: /^\d+$/.test(f.container_count.trim()) ? parseInt(f.container_count.trim(), 10) : null,
+    container_type: f.container_type || null,
     ...(days !== undefined && days >= 1 && days <= 365 ? { validity_days: days } : {}),
     freight: charges ? normNum(f.freight) || '0' : '0',
     insurance: charges ? normNum(f.insurance) || '0' : '0',
@@ -311,7 +319,7 @@ export function validateForm(f: FormState): Record<string, string> {
 }
 
 // error keys that have an input on the page; a server error with any other key goes to the page-level note
-const FIELD_KEYS = new Set(['buyer_id', 'type', 'currency', 'incoterm', 'port_loading', 'port_discharge', 'payment_terms', 'delivery_time', 'validity_days', 'freight', 'insurance', 'discount', 'notes', 'lines']);
+const FIELD_KEYS = new Set(['buyer_id', 'type', 'currency', 'incoterm', 'port_loading', 'port_discharge', 'payment_terms', 'delivery_time', 'container_count', 'container_type', 'validity_days', 'freight', 'insurance', 'discount', 'notes', 'lines']);
 // fields inside the Terms card; when one has an error the card is forced open so the error is visible
 export const SHIPPING_KEYS = ['type', 'currency', 'incoterm', 'port_loading', 'port_discharge'];
 

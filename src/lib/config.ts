@@ -52,7 +52,21 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['POST', /^\/quotes\/calculate$/],
   ['POST', /^\/quotes$/],
   ['GET', /^\/quotes\/[0-9a-f]{24}$/],
-  ['PUT', /^\/quotes\/[0-9a-f]{24}\/draft$/],
+  ['*', /^\/quotes\/[0-9a-f]{24}\/draft$/],
+  // revise, duplicate, delete a never-issued draft (DELETE /quotes/:id) and discard an open revision draft (DELETE /quotes/:id/draft)
+  ['POST', /^\/quotes\/[0-9a-f]{24}\/(revise|duplicate)$/],
+  ['DELETE', /^\/quotes\/[0-9a-f]{24}$/],
+  // the business mailbox copied into the CRM: list, status, sync now, one message, link / set aside, make an inquiry
+  ['*', /^\/inbox(\/(status|sync|[^/?]+(\/inquiry)?))?(\?|$)/],
+  // e-mails to buyers from the business mailbox: write, the queue, approve / return
+  ['*', /^\/emails(\/[0-9a-f]{24}(\/(approve|return))?)?(\?|$)/],
+  // the approval queue, and a draft quote from an inquiry at today's Daily rates
+  ['GET', /^\/approvals$/],
+  ['POST', /^\/quotes\/[0-9a-f]{24}\/(submit|return|approve)$/],
+  ['POST', /^\/inquiries\/[0-9a-f]{24}\/draft-quote$/],
+  // the Excel export of the filtered list and the price hint chips of the quote form
+  ['GET', /^\/quotes\/export\.xlsx(\?|$)/],
+  ['GET', /^\/products\/[0-9a-f]{24}\/price-hints(\?|$)/],
   ['POST', /^\/quotes\/[0-9a-f]{24}\/issue$/],
   ['*', /^\/quotes\/[0-9a-f]{24}\/revisions\/\d+\/(pdf|render|send|document)(\?|$)/],
   // status change, follow-up date, activity log, the dashboard, the team list and the Buyer CRM numbers (routes confirmed in api/src/routes)

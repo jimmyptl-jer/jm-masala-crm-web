@@ -37,6 +37,7 @@ import { ApiError, api } from '@/lib/api';
 import { isLive } from '@/lib/config';
 import { money, qty } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts, useSendChannels, useSettings, useUnsavedChanges } from '@/lib/hooks';
+import { CONTAINER_TYPES } from '@/lib/types';
 import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
 import { isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
@@ -817,6 +818,15 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
             )}
             <Input label={s.deliveryTime} optional hint={s.deliveryHint} value={form.delivery_time} maxLength={300} error={errors.delivery_time}
               onChange={(e) => upd({ delivery_time: e.target.value })} />
+            <div className="grid grid-cols-[1fr_2fr] gap-3">
+              <NumberInput label={s.containerCount} optional decimals={0} value={form.container_count} error={errors.container_count}
+                onChange={(v) => upd({ container_count: v }, ['container_count'])} />
+              <Select label={s.containerType} optional value={form.container_type} error={errors.container_type}
+                onChange={(e) => upd({ container_type: e.target.value as FormState['container_type'] }, ['container_type'])}>
+                <option value="">{s.containerNone}</option>
+                {CONTAINER_TYPES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </Select>
+            </div>
             <NumberInput label={s.validityDays} decimals={0} value={form.validity} error={errors.validity_days}
               onChange={(v) => upd({ validity: v }, ['validity', 'validity_days'])} />
           </Section>

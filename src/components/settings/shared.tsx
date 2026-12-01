@@ -60,10 +60,13 @@ export async function saveSettings(qc: ReturnType<typeof useQueryClient>, patch:
     company: {
       name: c.name ?? '', address: c.address ?? '', phone: c.phone ?? '', email: c.email ?? '',
       iec: c.iec ?? '', gstin: c.gstin ?? '', state: c.state ?? '', state_code: c.state_code ?? '',
+      // the letterhead fields: left out, the API would empty them on every save (it replaces the whole object)
+      letterhead_name: c.letterhead_name ?? '', website: c.website ?? '', fssai: c.fssai ?? '', cres: c.cres ?? '', rcmc: c.rcmc ?? '',
+      signatory_name: c.signatory_name ?? '', signatory_title: c.signatory_title ?? '',
       ...patch.company,
     },
     bank: {
-      bank_name: b.bank_name ?? '', branch: b.branch ?? '', account_no: b.account_no ?? '',
+      beneficiary: b.beneficiary ?? '', bank_name: b.bank_name ?? '', branch: b.branch ?? '', account_no: b.account_no ?? '',
       ifsc: b.ifsc ?? '', swift: b.swift ?? '', ad_code: b.ad_code ?? '',
       ...patch.bank,
     },

@@ -47,6 +47,8 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
   const [f, setF] = useState({
     name: c.name ?? '', address: c.address ?? '', phone: c.phone ?? '', email: c.email ?? '',
     iec: c.iec ?? '', gstin: c.gstin ?? '', state: c.state ?? '', state_code: c.state_code ?? '',
+    letterhead_name: c.letterhead_name ?? '', website: c.website ?? '', fssai: c.fssai ?? '', cres: c.cres ?? '', rcmc: c.rcmc ?? '',
+    signatory_name: c.signatory_name ?? '', signatory_title: c.signatory_title ?? '',
   });
   // Update one field.
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -144,6 +146,21 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
         <option value="">{s.chooseState}</option>
         {INDIAN_STATES.map((st) => <option key={st.code} value={st.code}>{st.name} ({st.code})</option>)}
       </Select>
+
+      {/* printed on the quotation letterhead and signature block (docs/QUOTE-DOCUMENT.md) */}
+      <h3 className="pt-2 text-sm font-semibold text-fg">{s.letterheadHeading}</h3>
+      <p className="text-sm text-fg-muted">{s.letterheadHint}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input label={s.letterheadName} value={f.letterhead_name} onChange={(e) => set('letterhead_name', e.target.value)} error={err('letterhead_name')} autoComplete="off" />
+        <Input label={s.website} type="url" inputMode="url" value={f.website} onChange={(e) => set('website', e.target.value)} error={err('website')} autoComplete="off" />
+        <Input label={s.cres} value={f.cres} onChange={(e) => set('cres', e.target.value)} error={err('cres')} autoComplete="off" />
+        <Input label={s.rcmc} value={f.rcmc} onChange={(e) => set('rcmc', e.target.value)} error={err('rcmc')} autoComplete="off" />
+        <Input label={s.fssai} value={f.fssai} onChange={(e) => set('fssai', e.target.value)} error={err('fssai')} hint={s.fssaiHint} autoComplete="off" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Input label={s.signatoryName} value={f.signatory_name} onChange={(e) => set('signatory_name', e.target.value)} error={err('signatory_name')} autoComplete="off" />
+        <Input label={s.signatoryTitle} value={f.signatory_title} onChange={(e) => set('signatory_title', e.target.value)} error={err('signatory_title')} autoComplete="off" />
+      </div>
       <SaveBar busy={busy} fatal={fatal} />
     </form>
   );

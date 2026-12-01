@@ -1,16 +1,18 @@
 /**
  * One inquiry: /inquiries/:id. Shows what was asked for (every product line), the trade details, the buyer's own message, internal notes
  * and the quotations made from it, with buttons to edit, archive / restore and create a quotation. API: GET /inquiries/:id (key
- * ['inquiry', id]), PATCH /inquiries/:id (archive / restore); every change invalidates ['inquiries'].
+ * ['inquiry', id]), PATCH /inquiries/:id (archive / restore); every change invalidates ['inquiries']. "Draft quote at today's rates":
+ * POST /inquiries/:id/draft-quote (the API matches the products and fills the rates from the Daily rates), then the draft opens for checking.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ChevronLeft, FilePlus2, Pencil, RotateCcw } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Archive, ChevronLeft, FilePlus2, Pencil, RotateCcw, Sparkles } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { InquiryStatusPill } from '@/components/inquiries/InquiryStatusPill';
 import { Button, ErrorNote, PageHeader, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
-import type { InquiryDetail as InquiryDetailData } from '@/lib/types';
+import { hasRoute, PROBE_ID } from '@/lib/config';
+import type { InquiryDetail as InquiryDetailData, PrefillLine, QuoteDetail } from '@/lib/types';
 import { t } from '@/strings';
 
 const s = t.inquiries;
@@ -23,6 +25,19 @@ export default function InquiryDetail() {
   const qc = useQueryClient();
   const toast = useToast();
   const query = useQuery({ queryKey: ['inquiry', id], queryFn: () => api.get<InquiryDetailData>(`/inquiries/${id}`), enabled: !!id });
+  const navigate = useNavigate();
+  // a draft with today's Daily rates filled in; lines the API could not price are listed in the toast and the quote's history
+  const prefill = useMutation({
+    mutationFn: () => api.post<QuoteDetail & { prefill: PrefillLine[] }>(`/inquiries/${id}/draft-quote`, {}),
+    onSuccess: async (q) => {
+      await qc.invalidateQueries({ queryKey: ['quotes'] });
+      await qc.invalidateQueries({ queryKey: ['inquiry', id] });
+      const left = q.prefill.filter((x) => x.status !== 'priced').length;
+      toast(left ? t.approvals.draftedPartly(left) : t.approvals.drafted, left ? 'error' : undefined);
+      navigate(`/quotes/${q.id}/edit`);
+    },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
   const archive = useMutation({
     mutationFn: (archived: boolean) => api.patch(`/inquiries/${id}`, { archived }),
     onSuccess: async (_r, archived) => { await qc.invalidateQueries({ queryKey: ['inquiries'] }); await qc.invalidateQueries({ queryKey: ['inquiry', id] }); toast(archived ? s.form.archived : s.form.restored); },
@@ -38,6 +53,9 @@ export default function InquiryDetail() {
       <PageHeader title={`${i.inquiry_code} · ${i.buyer_name}`} subtitle={`${d.received} ${date(i.inquiry_date)}`} actions={<div className="flex flex-wrap gap-2">
         <Link to={`/inquiries/${i.id}/edit`} className="tap inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-hover"><Pencil className="h-4 w-4" />{s.actions.edit}</Link>
         <Button variant="secondary" loading={archive.isPending} onClick={() => archive.mutate(!i.archived)}>{i.archived ? <><RotateCcw className="h-4 w-4" />{s.actions.restore}</> : <><Archive className="h-4 w-4" />{s.actions.archive}</>}</Button>
+        {hasRoute('POST', `/inquiries/${PROBE_ID}/draft-quote`) && !i.archived && (
+          <Button variant="secondary" loading={prefill.isPending} onClick={() => prefill.mutate()}><Sparkles className="h-4 w-4" aria-hidden />{t.approvals.draftFromInquiry}</Button>
+        )}
         <Link to={quoteLink} className="tap inline-flex items-center gap-2 rounded-lg bg-paprika px-4 text-sm font-semibold text-white hover:bg-paprika-700"><FilePlus2 className="h-4 w-4" />{d.createQuote}</Link>
       </div>} />
       {i.archived && <p className="rounded-xl border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{d.archivedNote}</p>}
