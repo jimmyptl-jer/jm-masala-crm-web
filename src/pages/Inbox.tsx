@@ -2,7 +2,8 @@
  * Mailbox (route `/inbox`): the business mailbox jmmasalaexports@gmail.com, copied into the CRM by the API every few minutes (Inbox and
  * Sent, the first time the last 90 days). Tabs: New, Unknown senders (no buyer yet), Done, Set aside, Newsletters & automatic.
  * A message opens in a sheet with its text and the conversation; from there: link it to a buyer (and earlier mail from the same
- * address), reply (through POST /emails, in the same thread, waiting for approval unless an administrator sends it now), make an
+ * address), add the sender as a new buyer (BuyerForm pre-filled from the e-mail, then the message is linked to it; a buyer with
+ * the same address is offered for linking instead), reply (through POST /emails, in the same thread, waiting for approval unless an administrator sends it now), make an
  * inquiry, set it aside or mark it done. Administrators can copy new mail at once.
  * API: GET /inbox, GET /inbox/status, POST /inbox/sync, GET /inbox/:id, PATCH /inbox/:id, POST /inbox/:id/inquiry, POST /emails.
  */
@@ -12,6 +13,7 @@ import { Paperclip, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
+import { BuyerForm } from '@/components/BuyerForm';
 import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
 import { SearchSelect } from '@/components/SearchSelect';
 import { Button, EmptyState, ErrorNote, Input, PageHeader, Select, Sheet, Spinner, errorMessage, useToast } from '@/components/ui';
@@ -32,6 +34,26 @@ interface Msg {
 interface Status { inbox: { last_run_at: string | null; last_error: string | null } | null; counts: Record<'new' | 'unmatched' | 'noise' | 'ignored' | 'done', number> }
 
 const who = (a: Addr | null) => (a ? a.name || a.address : '');
+
+// Free mail providers: their domain says nothing about the buyer's company, so no company name is suggested.
+const FREE_MAIL = new Set(['gmail', 'googlemail', 'yahoo', 'ymail', 'rocketmail', 'hotmail', 'outlook', 'live', 'msn', 'icloud', 'me', 'mac', 'aol', 'rediffmail', 'rediff',
+  'proton', 'protonmail', 'pm', 'zoho', 'zohomail', 'gmx', 'mail', 'yandex', 'qq', '163', '126', 'sina', 'web', 'inbox', 'naver', 'daum', 'hanmail']);
+// Second-level labels in front of a country code (acme.co.uk, acme.com.au): the company is the label before them.
+const SECOND_LEVEL = new Set(['co', 'com', 'net', 'org', 'ltd', 'plc', 'ac', 'gov', 'or', 'ne', 'biz']);
+
+/**
+ * A company name suggested from an e-mail address's domain, for the user to correct: rahul@acme-foods.ae -> "Acme Foods",
+ * sales@mail.acme.co.uk -> "Acme". Free mail (gmail, yahoo, outlook…) gives ''.
+ */
+function companyFromEmail(address: string | null | undefined): string {
+  const labels = (address ?? '').split('@')[1]?.toLowerCase().split('.').filter(Boolean) ?? [];
+  if (labels.length < 2) return '';
+  let i = labels.length - 2;
+  if (i > 0 && labels[labels.length - 1].length === 2 && SECOND_LEVEL.has(labels[i])) i -= 1;
+  const name = labels[i];
+  if (FREE_MAIL.has(name)) return '';
+  return name.split(/[-_]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+}
 const query = (tab: Tab, q: string) => ({ ...(tab === 'unmatched' ? { status: 'new', unmatched: '1' } : { status: tab }), ...(q.trim() ? { q: q.trim() } : {}), limit: 100 });
 
 export default function Inbox() {
@@ -99,7 +121,14 @@ function MessageSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const [earlier, setEarlier] = useState(true);
   const [replying, setReplying] = useState(false);
   const [inquiryOpen, setInquiryOpen] = useState(false);
+  const [addingBuyer, setAddingBuyer] = useState(false);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['inbox'] }); };
+  // after "Add as a new buyer" saves: link this message (and earlier mail if ticked) to the new buyer; the buyer stays even if this fails
+  const linkNew = useMutation({
+    mutationFn: (newBuyerId: string) => api.patch<Msg>(`/inbox/${encodeURIComponent(id)}`, { buyer_id: newBuyerId, apply_to_sender: earlier }),
+    onSuccess: () => { refresh(); toast(s.addedLinked); },
+    onError: (e) => { void qc.invalidateQueries({ queryKey: ['buyers'] }); toast(s.addedNotLinked(errorMessage(e)), 'error'); },
+  });
   const patch = useMutation({
     mutationFn: (body: object) => api.patch<Msg>(`/inbox/${encodeURIComponent(id)}`, body),
     onSuccess: (_m, body) => { refresh(); toast('buyer_id' in body ? s.linked : s.updated); },
@@ -108,6 +137,9 @@ function MessageSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const options = useMemo(() => (buyers.data ?? []).map((b) => ({ value: b.id, label: b.company_name, sub: b.email ?? undefined })), [buyers.data]);
   const m = q.data;
   const buyer = m?.buyer_id ? (buyers.data ?? []).find((b) => b.id === m.buyer_id) : undefined;
+  // an existing buyer with the sender's address: offered for linking instead of adding a duplicate
+  const sender = m?.from?.address?.trim().toLowerCase();
+  const sameEmail = !m?.buyer_id && sender ? (buyers.data ?? []).find((b) => b.email?.trim().toLowerCase() === sender) : undefined;
 
   return (
     <Sheet open onClose={onClose} title={m?.subject || '…'} wide>
@@ -138,11 +170,17 @@ function MessageSheet({ id, onClose }: { id: string; onClose: () => void }) {
                 <p className="text-sm">{s.linkBuyer}: <Link to={`/buyers/${m.buyer_id}`} className="font-semibold text-accent hover:underline">{m.buyer_name ?? buyer?.company_name}</Link></p>
               ) : (
                 <>
+                  {sameEmail && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md bg-accent-50 px-3 py-2 text-sm">
+                      <span>{s.alreadyBuyer}: <Link to={`/buyers/${sameEmail.id}`} className="font-semibold text-accent hover:underline">{sameEmail.company_name}</Link></span>
+                      <Button variant="secondary" loading={patch.isPending} onClick={() => patch.mutate({ buyer_id: sameEmail.id, apply_to_sender: earlier })}>{s.link}</Button>
+                    </div>
+                  )}
                   <SearchSelect label={s.linkBuyer} value={buyerId} options={options} onChange={setBuyerId} placeholder={s.chooseBuyer} />
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={earlier} onChange={(e) => setEarlier(e.target.checked)} />{s.linkEarlier}</label>
                   <div className="flex flex-wrap gap-2">
                     <Button disabled={!buyerId} loading={patch.isPending} onClick={() => patch.mutate({ buyer_id: buyerId, apply_to_sender: earlier })}>{s.link}</Button>
-                    <Link to="/buyers?new=1" title={m.from?.address ?? undefined} className="tap inline-flex items-center rounded-md px-3 py-2 text-sm font-medium text-accent hover:underline">{s.addBuyer}</Link>
+                    {!sameEmail && <Button variant="ghost" loading={linkNew.isPending} onClick={() => setAddingBuyer(true)}>{s.addBuyer}</Button>}
                   </div>
                 </>
               )}
@@ -164,6 +202,21 @@ function MessageSheet({ id, onClose }: { id: string; onClose: () => void }) {
               replyTo={{ messageId: m.message_id, references: m.references, subject: m.subject }} />
           )}
           {inquiryOpen && <InquirySheet messageId={m.id} onClose={() => { setInquiryOpen(false); refresh(); }} />}
+          {addingBuyer && (
+            <Sheet open wide onClose={() => setAddingBuyer(false)} title={s.addBuyerTitle}>
+              <div className="space-y-4">
+                <div>
+                  <p className="mb-1 text-sm text-fg-muted">{s.addBuyerHint}</p>
+                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-surface-muted p-3 font-sans text-sm text-fg">{m.text}</pre>
+                </div>
+                <BuyerForm
+                  prefill={{ email: m.from?.address ?? '', contact_name: m.from?.name ?? '', company_name: companyFromEmail(m.from?.address), lead_source: s.leadSource }}
+                  onCancel={() => setAddingBuyer(false)}
+                  onSaved={(b) => { setAddingBuyer(false); linkNew.mutate(b.id); }}
+                />
+              </div>
+            </Sheet>
+          )}
         </div>
       )}
     </Sheet>

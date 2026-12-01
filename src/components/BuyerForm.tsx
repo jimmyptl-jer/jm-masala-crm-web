@@ -37,6 +37,8 @@ const INCOTERMS: Incoterm[] = ['FOB', 'CIF', 'CFR', 'EXW'];
  * @param props.onCancel — called by the Cancel button (nothing is saved).
  * @param props.defaultType — type of a NEW buyer, 'export' by default; it sets the starting currency (INR
  *   for domestic, USD for export).
+ * @param props.prefill — starting values for a NEW buyer (ignored when editing), e.g. the Mailbox fills the
+ *   e-mail address, contact name, a company name suggested from the domain and the lead source.
  * What the user sees: Export/Domestic toggle, company name, contact, phone, WhatsApp, email, address, city;
  * then for Domestic a state dropdown (picking it fills both state name and the 2-digit state code, BR-06)
  * and GSTIN, for Export a country, default currency, default incoterm and default port; notes; Cancel and
@@ -54,8 +56,8 @@ const INCOTERMS: Incoterm[] = ['FOB', 'CIF', 'CFR', 'EXW'];
  * and the API stores it as null), errors = per-field messages, busy = request running (Save shows a spinner
  * and is disabled, which also blocks Enter-key resubmits), fatal = non-field error.
  */
-export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export' }:
-  { initial?: Buyer; onSaved: (b: Buyer) => void; onCancel: () => void; defaultType?: QuoteType }) {
+export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', prefill }:
+  { initial?: Buyer; onSaved: (b: Buyer) => void; onCancel: () => void; defaultType?: QuoteType; prefill?: Partial<BuyerInput> }) {
   // Query client, used to refresh the buyer lists after saving.
   const qc = useQueryClient();
   // Shows the success toast.
@@ -63,7 +65,7 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export' }
   // Form values. When editing, the whole loaded buyer is the start value (including id, archived and
   // quote_count, which are sent back on save: the API ignores unknown keys and re-applies the same archived
   // value).
-  const [f, setF] = useState<BuyerInput>(() => initial ?? { type: defaultType, company_name: '', default_currency: defaultType === 'domestic' ? 'INR' : 'USD' });
+  const [f, setF] = useState<BuyerInput>(() => initial ?? { type: defaultType, company_name: '', default_currency: defaultType === 'domestic' ? 'INR' : 'USD', ...prefill });
   // Field name -> message, from validate() or from the API's ApiError.fields.
   const [errors, setErrors] = useState<Record<string, string>>({});
   // True while the save request runs.
