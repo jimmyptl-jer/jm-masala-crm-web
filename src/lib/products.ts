@@ -25,6 +25,8 @@ export const APPROVED_PRODUCT_NAMES = [
   'Dehydrated Red Onion',
   'Dehydrated White Onion',
   'Garlic Flakes',
+  'Cardamom',
+  'Fennel Powder',
 ] as const;
 
 export type ProductName = (typeof APPROVED_PRODUCT_NAMES)[number];
@@ -52,6 +54,8 @@ export const PRODUCT_CATEGORY: Record<ProductName, string> = {
   'Dehydrated Red Onion': 'Dehydrated Products',
   'Dehydrated White Onion': 'Dehydrated Products',
   'Garlic Flakes': 'Dehydrated Products',
+  'Cardamom': 'Whole Spices',
+  'Fennel Powder': 'Ground Spices',
 };
 
 /**
