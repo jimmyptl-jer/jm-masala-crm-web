@@ -14,7 +14,7 @@ import { api, qs } from './api';
 import { hasRoute } from './config';
 import type { Partner, PartnerDetail } from './partners';
 import type { Sample } from './samples';
-import type { Buyer, BuyerSummary, FxRate, Inquiry, Product, SendChannels, Settings, TeamMember } from './types';
+import type { Buyer, BuyerSummary, FxRate, Inquiry, Product, SendChannels, Settings, TeamMember, TermsTemplate } from './types';
 
 /**
  * Return `value` only after it has stopped changing for `ms` milliseconds. Used so typing in a search box
@@ -165,3 +165,7 @@ export interface RateHistoryRow { date: string; ref_rate_usd: string | null; ref
 /** GET /products/:id/rate-history: the day-by-day rates of one grade, newest first (key ['rate-history', id]; the rate changes invalidate it). */
 export const useRateHistory = (id: string | null) =>
   useQuery({ queryKey: ['rate-history', id], queryFn: () => api.get<{ data: RateHistoryRow[] }>(`/products/${id}/rate-history`).then((r) => r.data), enabled: !!id });
+
+/** The terms templates (GET /terms-templates, key ['terms-templates']): the quote form offers the active ones that fit the deal. */
+export const useTermsTemplates = () =>
+  useQuery({ queryKey: ['terms-templates'], queryFn: () => api.get<{ data: TermsTemplate[] }>('/terms-templates'), staleTime: 5 * 60_000 });

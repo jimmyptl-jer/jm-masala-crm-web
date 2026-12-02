@@ -13,6 +13,7 @@ import { CompanyPanel } from '@/components/settings/CompanyPanel';
 import { DefaultsPanel } from '@/components/settings/DefaultsPanel';
 import { ImportPanel } from '@/components/settings/ImportPanel';
 import { Section } from '@/components/settings/shared';
+import { TemplatesPanel } from '@/components/settings/TemplatesPanel';
 import { TermsPanel } from '@/components/settings/TermsEditor';
 import { UsersPanel } from '@/components/settings/UsersPanel';
 import { AUTH_BYPASS, hasRoute } from '@/lib/config';
@@ -23,7 +24,7 @@ import { t } from '@/strings';
 // Shorthand for this screen's strings.
 const s = t.settings;
 // The six collapsible sections, in the order shown.
-type SectionId = 'company' | 'bank' | 'terms' | 'defaults' | 'users' | 'import';
+type SectionId = 'company' | 'bank' | 'terms' | 'templates' | 'defaults' | 'users' | 'import';
 
 /**
  * Settings screen (route /settings; admin only, wrapped in RequireAdmin, FR-04). A stack of collapsible
@@ -54,6 +55,7 @@ export default function Settings() {
           <Section title={s.company} open={open === 'company'} onToggle={() => toggle('company')}><CompanyPanel settings={data} /></Section>
           <Section title={s.bank} open={open === 'bank'} onToggle={() => toggle('bank')}><BankPanel settings={data} /></Section>
           <Section title={s.terms} open={open === 'terms'} onToggle={() => toggle('terms')}><TermsPanel settings={data} /></Section>
+          {hasRoute('GET', '/terms-templates') && <Section title={s.templates} open={open === 'templates'} onToggle={() => toggle('templates')}><TemplatesPanel /></Section>}
           <Section title={s.defaults} open={open === 'defaults'} onToggle={() => toggle('defaults')}><DefaultsPanel settings={data} /></Section>
           {/* user accounts and roles belong to login, which is switched off for now (set up later) */}
           {!AUTH_BYPASS && <Section title={s.users} open={open === 'users'} onToggle={() => toggle('users')}><UsersPanel /></Section>}

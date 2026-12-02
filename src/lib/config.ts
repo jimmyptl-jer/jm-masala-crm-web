@@ -58,6 +58,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['DELETE', /^\/quotes\/[0-9a-f]{24}$/],
   // marketing campaigns (the weekly update): list, write, preview, submit / approve / return / pause / resume / test
   ['*', /^\/campaigns(\/[0-9a-f]{24}(\/(submit|return|approve|pause|resume|test))?)?(\?|$)/],
+  // terms templates of the quote form
+  ['*', /^\/terms-templates(\/[0-9a-f]{24})?(\?|$)/],
   // the business mailbox copied into the CRM: list, status, sync now, one message, link / set aside, make an inquiry
   ['*', /^\/inbox(\/(status|sync|[^/?]+(\/inquiry)?))?(\?|$)/],
   // e-mails to buyers from the business mailbox: write, the queue, approve / return

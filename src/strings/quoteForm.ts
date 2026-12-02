@@ -24,6 +24,8 @@ export const quoteForm = {
   typeLabel: 'Quote type',
 
   // terms
+  termsTemplate: 'Terms & conditions',
+  termsAuto: 'Automatic (the standard for this deal)',
   editTerms: 'Edit',
   doneTerms: 'Done',
   termsSummaryExport: (currency: string, incoterm: string, port: string) =>

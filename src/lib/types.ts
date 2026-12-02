@@ -390,6 +390,8 @@ export interface Revision {
   notes: string | null;
   /** The terms and conditions printed on the quote, one text per bullet. */
   terms: string[];
+  /** The terms template they came from (the clauses are copied, so editing the template later changes nothing here). */
+  terms_template_id?: string | null;
   /** True when the PDF for this revision has been generated and can be fetched (see pdfUrl in lib/api.ts). */
   pdf_ready: boolean;
   /** ISO timestamp when issued; null for a draft. */
@@ -529,6 +531,8 @@ export interface DraftInput {
   discount?: string | null;
   notes?: string | null;
   terms?: string[];
+  /** The terms template to use; left out = the default for this deal. */
+  terms_template_id?: string;
   lines: DraftLineInput[];
 }
 
@@ -935,3 +939,9 @@ export interface InquiryDetail extends Inquiry { quotes: QuoteListRow[]; assigne
 
 /** Body of POST /inquiries and PATCH /inquiries/:id (PATCH sends only what changed). */
 export type InquiryInput = Partial<Omit<Inquiry, 'id' | 'inquiry_code' | 'buyer_name' | 'quote_count'>> & { buyer_id: string; products: InquiryLine[] };
+
+/** One terms template (GET /terms-templates): the Terms & Conditions of a kind of deal, with {placeholders} the API fills from the quote. */
+export interface TermsTemplate {
+  id: string; name: string; type: QuoteType; incoterm: string | null; payment_text: string; delivery_text: string;
+  clauses: { label: string; text: string; locked: boolean }[]; is_default: boolean; active: boolean; updated_at: string;
+}

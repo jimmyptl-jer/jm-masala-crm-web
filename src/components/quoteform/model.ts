@@ -70,6 +70,8 @@ export interface FormState {
   notes: string;
   /** undefined = let the API fill the defaults from Settings; otherwise sent back unchanged. */
   terms: string[] | undefined;
+  /** The chosen terms template ('' = automatic: the default for this deal). With a template the API fills the terms again on every save. */
+  terms_template_id: string;
   lines: LineState[];
 }
 
@@ -88,7 +90,7 @@ export const newLine = (): LineState => ({ uid: newUid(), product_id: '', packin
 export const emptyForm = (): FormState => ({
   buyer_id: '', type: 'export', currency: 'USD', incoterm: '', port_loading: '', port_discharge: '',
   payment_terms: '', paymentOther: false, delivery_time: '', container_count: '', container_type: '', validity: '', freight: '', insurance: '', discount: '',
-  notes: '', terms: undefined, lines: [newLine()],
+  notes: '', terms: undefined, terms_template_id: '', lines: [newLine()],
 });
 
 /**
@@ -189,7 +191,8 @@ export function formFromRevision(d: QuoteDetail, rev: Revision): FormState {
     insurance: zeroToBlank(rev.insurance),
     discount: zeroToBlank(rev.discount),
     notes: rev.notes ?? '',
-    terms: rev.terms,
+    terms: rev.terms_template_id ? undefined : rev.terms,
+    terms_template_id: rev.terms_template_id ?? '',
     lines: rev.lines.length
       ? rev.lines.map((l) => ({
         uid: newUid(), product_id: l.product_id, packing: l.packing ?? '', packingOther: false,
@@ -243,6 +246,7 @@ function baseBody(f: FormState, lines: DraftLineInput[]): DraftInput {
     discount: normNum(f.discount) || '0',
     notes: f.notes.trim() || null,
     ...(f.terms ? { terms: f.terms } : {}),
+    ...(f.terms_template_id ? { terms_template_id: f.terms_template_id } : {}),
     lines,
   };
 }

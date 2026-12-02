@@ -36,7 +36,7 @@ import {
 import { ApiError, api } from '@/lib/api';
 import { isLive } from '@/lib/config';
 import { money, qty } from '@/lib/format';
-import { useBuyers, useDebounced, useProducts, useSendChannels, useSettings, useUnsavedChanges } from '@/lib/hooks';
+import { useBuyers, useDebounced, useProducts, useSendChannels, useSettings, useTermsTemplates, useUnsavedChanges } from '@/lib/hooks';
 import { CONTAINER_TYPES } from '@/lib/types';
 import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
 import { isApprovedProduct } from '@/lib/products';
@@ -291,6 +291,12 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * @param clear - error keys to clear; defaults to the keys of `patch`, so editing a field clears its error.
    * Also marks the form dirty (arms the unsaved-changes guard).
    */
+  // the active terms templates that fit this deal; a chosen one that no longer fits (the type or Incoterm changed) goes back to automatic
+  const templatesQ = useTermsTemplates();
+  const fitting = (templatesQ.data?.data ?? []).filter((x) => x.active && x.type === form.type && (x.type === 'domestic' || !form.incoterm || x.incoterm === form.incoterm));
+  useEffect(() => {
+    if (form.terms_template_id && templatesQ.data && !fitting.some((x) => x.id === form.terms_template_id)) setForm((f) => ({ ...f, terms_template_id: '', terms: undefined }));
+  });
   const upd = (patch: Partial<FormState>, clear: string[] = Object.keys(patch)) => {
     setForm((f) => ({ ...f, ...patch }));
     setDirty(true);
@@ -368,7 +374,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     const domestic = type === 'domestic';
     const d = buyer ? buyerDefaults(buyer) : null;
     const next: FormState = {
-      ...form, type, terms: undefined,
+      ...form, type, terms: undefined, terms_template_id: '',
       currency: domestic ? 'INR' : d && d.type === 'export' ? d.currency : form.currency === 'INR' ? 'USD' : form.currency,
       incoterm: domestic ? '' : form.incoterm || (d && d.type === 'export' ? d.incoterm : ''),
       port_discharge: domestic ? form.port_discharge : form.port_discharge || (d && d.type === 'export' ? d.port_discharge : ''),
@@ -773,6 +779,11 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                     options={[{ value: 'export', label: t.common.type.export }, { value: 'domestic', label: t.common.type.domestic }]}
                   />
                 </div>
+                <Select label={s.termsTemplate} value={form.terms_template_id} wrapperClassName="md:col-span-2" disabled={locked}
+                  error={errors.terms_template_id ?? errors.terms} onChange={(e) => upd({ terms_template_id: e.target.value, terms: undefined })}>
+                  <option value="">{s.termsAuto}</option>
+                  {fitting.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </Select>
                 {domestic ? (
                   <Select label={s.currency} value="INR" disabled onChange={() => undefined} wrapperClassName="md:col-span-2"><option value="INR">INR</option></Select>
                 ) : (
