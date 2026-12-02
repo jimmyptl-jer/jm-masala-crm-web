@@ -15,6 +15,7 @@ import { orders } from './strings/orders';
 import { approvals } from './strings/approvals';
 import { emails } from './strings/emails';
 import { inbox } from './strings/inbox';
+import { campaigns } from './strings/campaigns';
 import { partners } from './strings/partners';
 import { pipeline } from './strings/pipeline';
 import { products } from './strings/products';
@@ -33,4 +34,4 @@ import { today } from './strings/today';
  * and read e.g. t.buyers.title. Some entries are plain strings, some are functions that build a string from
  * a number or name (e.g. t.buyers.quoteCount(3)). Add a language by swapping this object (SRS section 8).
  */
-export const t = { common, nav, login, buyerForm, today, quotes, quoteForm, quoteDetail, buyers, products, settings, send, crm, pipeline, inquiries, partners, samples, calculator, buyersPage, orders, followups, setup, signup, approvals, emails, inbox };
+export const t = { common, nav, login, buyerForm, today, quotes, quoteForm, quoteDetail, buyers, products, settings, send, crm, pipeline, inquiries, partners, samples, calculator, buyersPage, orders, followups, setup, signup, approvals, emails, inbox, campaigns };

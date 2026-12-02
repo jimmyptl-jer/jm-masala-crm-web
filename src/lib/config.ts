@@ -56,6 +56,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // revise, duplicate, delete a never-issued draft (DELETE /quotes/:id) and discard an open revision draft (DELETE /quotes/:id/draft)
   ['POST', /^\/quotes\/[0-9a-f]{24}\/(revise|duplicate)$/],
   ['DELETE', /^\/quotes\/[0-9a-f]{24}$/],
+  // marketing campaigns (the weekly update): list, write, preview, submit / approve / return / pause / resume / test
+  ['*', /^\/campaigns(\/[0-9a-f]{24}(\/(submit|return|approve|pause|resume|test))?)?(\?|$)/],
   // the business mailbox copied into the CRM: list, status, sync now, one message, link / set aside, make an inquiry
   ['*', /^\/inbox(\/(status|sync|[^/?]+(\/inquiry)?))?(\?|$)/],
   // e-mails to buyers from the business mailbox: write, the queue, approve / return

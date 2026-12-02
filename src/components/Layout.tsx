@@ -16,7 +16,7 @@
  */
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, BadgeCheck, Bell, Mail, ChevronLeft, Columns3, FileSpreadsheet, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Ship, Users, Workflow } from 'lucide-react';
+import { Banknote, BadgeCheck, Bell, Mail, Megaphone, ChevronLeft, Columns3, FileSpreadsheet, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Ship, Users, Workflow } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -36,7 +36,7 @@ interface Item { to: string; label: string; icon: ElementType; end?: boolean; co
 
 /** Breadcrumb label of the first path segment. */
 const SECTION: Record<string, string> = {
-  '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, inbox: n.mailbox, 'follow-ups': n.followups,
+  '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, inbox: n.mailbox, campaigns: n.campaigns, 'follow-ups': n.followups,
   products: n.products, 'daily-rates': n.dailyRates, partners: n.partners, orders: n.orders, settings: n.settings,
 };
 
@@ -88,6 +88,7 @@ export function Layout() {
     ] },
     { label: n.groupSales, items: [
       { to: '/inbox', label: n.mailbox, icon: Mail, count: newMail || undefined },
+      { to: '/campaigns', label: n.campaigns, icon: Megaphone },
       { to: '/inquiries', label: n.inquiries, icon: Inbox },
       { to: '/quotes', label: n.quotes, icon: FileText, count: drafts || undefined },
       { to: '/approvals', label: n.approvals, icon: BadgeCheck, count: waiting || undefined, alert: waiting > 0 },

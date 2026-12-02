@@ -56,6 +56,7 @@ export const nav = {
   dailyRates: 'Daily rates',
   approvals: 'Ready to send',
   mailbox: 'Mailbox',
+  campaigns: 'Campaigns',
   partners: 'Partners & Suppliers',
   addPartner: 'Add partner',
   settings: 'Settings',
