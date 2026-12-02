@@ -41,6 +41,10 @@ export const quotes = {
   pageSubtitle: 'Create, send and track price offers',
   newQuotation: '+ New quotation',
   export: 'Export',
+  draftFromInquiries: 'Draft quotes for new inquiries',
+  draftsMade: (n: number, skipped: number, left: number) => n || skipped
+    ? `${n} draft quote(s) made${skipped ? `, ${skipped} inquiry(ies) skipped (open them to see why)` : ''}${left ? `, ${left} more waiting: run it again` : ''}. Check each draft, then send it for approval.`
+    : 'Every open inquiry already has a quote.',
   cardAll: 'All', cardDraft: 'Draft', cardSent: 'Sent', cardAccepted: 'Accepted', cardExpired: 'Expired',
   cardsLabel: 'Quotation status',
   countOf: (n: number) => `${n}`,

@@ -13,8 +13,8 @@
  * filtered in the browser (the cards then count from those rows).
  */
 import clsx from 'clsx';
-import { useInfiniteQuery, useQueries } from '@tanstack/react-query';
-import { CalendarDays, Download, MoreHorizontal, Search } from 'lucide-react';
+import { useInfiniteQuery, useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, Download, FilePlus2, MoreHorizontal, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, qs } from '@/lib/api';
@@ -113,7 +113,19 @@ export default function Quotes() {
   const [params, setParams] = useSearchParams();
   const toast = useToast();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const today = todayIST();
+  // drafts for every open inquiry that has no quote yet, at today's Daily rates; nothing is issued or sent
+  const draftAll = useMutation({
+    mutationFn: () => api.post<{ created: unknown[]; skipped: { inquiry_code: string; reason: string }[]; remaining: number }>('/inquiries/draft-quotes', {}),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ['quotes'] });
+      void qc.invalidateQueries({ queryKey: ['inquiries'] });
+      toast(s.draftsMade(r.created.length, r.skipped.length, r.remaining), r.created.length ? 'ok' : undefined);
+      if (r.created.length) setParams({ status: 'draft' }, { replace: true });
+    },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
   const status = params.get('status') ?? '';
   const productId = params.get('product_id') ?? '';
   const country = params.get('country') ?? '';
@@ -214,6 +226,7 @@ export default function Quotes() {
         subtitle={s.pageSubtitle}
         actions={(
           <>
+            {hasRoute('POST', '/inquiries/draft-quotes') && <Button variant="secondary" onClick={() => draftAll.mutate()} loading={draftAll.isPending}>{!draftAll.isPending && <FilePlus2 className="h-4 w-4" aria-hidden />}{s.draftFromInquiries}</Button>}
             {hasRoute('GET', '/quotes/export.xlsx') && <Button variant="secondary" onClick={() => void exportXlsx()} loading={exporting} disabled={exporting}>{!exporting && <Download className="h-4 w-4" aria-hidden />}{s.export}</Button>}
             <RouterButton to="/quotes/new" variant="gold">{s.newQuotation}</RouterButton>
           </>
