@@ -222,6 +222,12 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
     onSuccess: () => { invalidate(quote.id); toast(t.approvals.submitted); },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
+  /** Mutation: make the order (and its Proforma Invoice draft) of a Won quote (POST /orders). */
+  const makeOrder = useMutation({
+    mutationFn: () => api.post<{ id: string; order_no: string }>('/orders', { quote_id: quote.id }),
+    onSuccess: (r) => { toast(t.orders.orderCreated(r.order_no)); nav(`/orders/${r.id}`); },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
   /** Mutation: take the draft back off the approval queue (POST /quotes/:id/return). */
   const takeBack = useMutation({
     mutationFn: () => api.post<QuoteDetailT>(`/quotes/${quote.id}/return`, {}),
@@ -333,6 +339,10 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
             {can.remove && <Button variant="danger" onClick={() => setSheet('delete')}><Trash2 className="h-4 w-4" aria-hidden />{d.deleteDraft}</Button>}
           </div>
         </Card>
+      )}
+
+      {quote.status === 'won' && hasRoute('POST', '/orders') && (
+        <Button className="w-full md:w-auto" loading={makeOrder.isPending} onClick={() => makeOrder.mutate()}>{t.orders.makeOrder}</Button>
       )}
 
       {/* approval queue: waiting, or the button that sends the open draft there */}

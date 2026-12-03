@@ -1,42 +1,73 @@
-import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, PackageCheck } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { ErrorNote, PageHeader, Spinner, StatusBadge } from '@/components/ui';
+/**
+ * Orders (route `/orders`): the orders made from Won quotations, and the Won quotations that have no order yet (with "Create order").
+ * API: GET /orders, POST /orders { quote_id }, GET /quotes?status=won.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { Button, ErrorNote, PageHeader, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
-import type { QuoteList } from '@/lib/types';
+import type { OrderRow, QuoteList } from '@/lib/types';
 import { t } from '@/strings';
 
 const o = t.orders;
 
-/** Won quotations are the current source for handoff; fulfillment state is not stored by this app yet. */
 export default function Orders() {
-  const query = useQuery({ queryKey: ['orders', 'won-quotes'], queryFn: () => api.get<QuoteList>('/quotes?status=won&limit=100') });
+  const navigate = useNavigate();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const orders = useQuery({ queryKey: ['orders'], queryFn: () => api.get<{ data: OrderRow[]; total: number }>('/orders?limit=200') });
+  const won = useQuery({ queryKey: ['orders', 'won-quotes'], queryFn: () => api.get<QuoteList>('/quotes?status=won&limit=100') });
+  const make = useMutation({
+    mutationFn: (quoteId: string) => api.post<{ id: string; order_no: string }>('/orders', { quote_id: quoteId }),
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['orders'] }); toast(o.orderCreated(r.order_no)); navigate(`/orders/${r.id}`); },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
+  const ordered = new Set((orders.data?.data ?? []).filter((x) => x.status !== 'cancelled').map((x) => x.quote_id));
+  const waiting = (won.data?.data ?? []).filter((q) => !ordered.has(q.id));
+  const th = 'px-4 py-3 font-medium';
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader title={o.title} subtitle={o.subtitle} />
-      <div className="mb-4 flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-crm-blue">
-        <PackageCheck className="mt-0.5 h-5 w-5 shrink-0 text-crm-blue" />
-        <p>{o.note}</p>
-      </div>
-      {query.data && query.data.total > query.data.data.length && <p role="status" className="mb-4 rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{t.common.listTruncated(query.data.data.length, query.data.total)}</p>}
-      {query.isPending ? <Spinner /> : query.isError ? <ErrorNote error={query.error} onRetry={() => void query.refetch()} /> : query.data?.data.length ? (
-        <div className="glass-panel overflow-hidden bg-surface">
-          <div className="overflow-x-auto"><table className="rt w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-surface text-xs uppercase tracking-wide text-slate-500"><tr>
-              <th className="px-4 py-3 font-medium">{o.colQuote}</th><th className="px-4 py-3 font-medium">{o.colBuyer}</th><th className="px-4 py-3 font-medium">{o.colProducts}</th><th className="px-4 py-3 font-medium">{o.colValue}</th><th className="px-4 py-3 font-medium">{o.colOutcome}</th><th className="px-4 py-3" />
-            </tr></thead>
-            <tbody className="divide-y divide-slate-200/80">{query.data.data.map((row) => <tr key={row.id} className="hover:bg-forest-50">
-              <td className="px-4 py-3 font-medium text-crm-blue">{row.number ?? row.quote_no ?? o.wonQuote}</td>
-              <td className="px-4 py-3 font-semibold text-slate-800">{row.buyer_name}</td>
-              <td className="max-w-[240px] truncate px-4 py-3 text-slate-600">{row.products || '—'}</td>
-              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{money(row.grand_total, row.currency)}</td>
-              <td className="px-4 py-3"><StatusBadge status={row.status} /><span className="mt-1 block text-xs text-slate-500">{date(row.activity_at)}</span></td>
-              <td className="px-4 py-3"><Link to={`/quotes/${row.id}`} aria-label={o.openAria(row.buyer_name)} className="tap grid place-items-center rounded-lg text-crm-blue hover:bg-forest-50"><ArrowUpRight className="h-5 w-5" /></Link></td>
-            </tr>)}</tbody>
+      <p className="rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-fg-secondary">{o.note}</p>
+
+      <section className="space-y-2">
+        <h2 className="text-base font-semibold text-fg">{o.ordersHeading}</h2>
+        {orders.isPending ? <Spinner /> : orders.isError ? <ErrorNote error={orders.error} onRetry={() => void orders.refetch()} /> : !orders.data.data.length ? <div className="rounded-lg border border-line px-4 py-8 text-center text-sm text-fg-muted">{o.empty}</div> : (
+          <div className="overflow-x-auto rounded-lg border border-line bg-surface"><table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-fg-muted"><tr><th className={th}>{o.colOrder}</th><th className={th}>{o.colBuyer}</th><th className={th}>{o.colQuote}</th><th className={th}>{o.colPi}</th><th className={th}>{o.colValue}</th><th className={th}>{o.colStatus}</th></tr></thead>
+            <tbody className="divide-y divide-line">{orders.data.data.map((r) => (
+              <tr key={r.id} tabIndex={0} onClick={() => navigate(`/orders/${r.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/orders/${r.id}`); }} className="cursor-pointer hover:bg-brand-50">
+                <td className="px-4 py-3 font-bold text-fg">{r.order_no}</td>
+                <td className="px-4 py-3">{r.buyer_name}</td>
+                <td className="px-4 py-3 text-fg-secondary">{r.quote_number}</td>
+                <td className="px-4 py-3 text-fg-secondary">{r.pi_no ?? o.piNone}</td>
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums">{money(r.grand_total, r.currency)}</td>
+                <td className="px-4 py-3"><span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium">{o.status[r.status] ?? r.status}</span></td>
+              </tr>
+            ))}</tbody>
           </table></div>
-        </div>
-      ) : <div className="glass-panel px-4 py-12 text-center text-sm text-slate-500">{o.empty}</div>}
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-base font-semibold text-fg">{o.wonHeading}</h2>
+        {won.isPending ? <Spinner /> : won.isError ? <ErrorNote error={won.error} onRetry={() => void won.refetch()} /> : !waiting.length ? <div className="rounded-lg border border-line px-4 py-6 text-center text-sm text-fg-muted">{o.emptyWon}</div> : (
+          <div className="overflow-x-auto rounded-lg border border-line bg-surface"><table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="text-xs uppercase tracking-wide text-fg-muted"><tr><th className={th}>{o.colQuote}</th><th className={th}>{o.colBuyer}</th><th className={th}>{o.colProducts}</th><th className={th}>{o.colValue}</th><th className={th}>{o.colOutcome}</th><th className={th} /></tr></thead>
+            <tbody className="divide-y divide-line">{waiting.map((row) => (
+              <tr key={row.id}>
+                <td className="px-4 py-3 font-medium">{row.number ?? row.quote_no ?? o.wonQuote}</td>
+                <td className="px-4 py-3 font-semibold">{row.buyer_name}</td>
+                <td className="max-w-[240px] truncate px-4 py-3 text-fg-secondary">{row.products || '—'}</td>
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums">{money(row.grand_total, row.currency)}</td>
+                <td className="px-4 py-3"><StatusBadge status={row.status} /><span className="mt-1 block text-xs text-fg-muted">{date(row.activity_at)}</span></td>
+                <td className="px-4 py-3"><Button variant="secondary" loading={make.isPending && make.variables === row.id} onClick={() => make.mutate(row.id)}>{o.makeOrder}</Button></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      </section>
     </div>
   );
 }

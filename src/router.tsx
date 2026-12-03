@@ -43,6 +43,7 @@ const SampleDetail = lazy(() => import('@/pages/SampleDetail'));
 const SampleEdit = lazy(() => import('@/pages/SampleEdit'));
 const Followups = lazy(() => import('@/pages/Followups'));
 const Orders = lazy(() => import('@/pages/Orders'));
+const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const Today = lazy(() => import('@/pages/Today'));
 
 /**
@@ -106,6 +107,7 @@ export const router = createBrowserRouter([
               { path: '/partners', element: <Partners /> },
               { path: '/partners/:id', element: <PartnerDetail /> },
               { path: '/orders', element: <Orders /> },
+              { path: '/orders/:id', element: <OrderDetail /> },
               { element: <RequireAdmin />, children: [{ path: '/settings', element: <Settings /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
               { path: '*', element: <Navigate to="/" replace /> },
             ],

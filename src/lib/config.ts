@@ -58,6 +58,13 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['DELETE', /^\/quotes\/[0-9a-f]{24}$/],
   // marketing campaigns (the weekly update): list, write, preview, submit / approve / return / pause / resume / test
   ['*', /^\/campaigns(\/[0-9a-f]{24}(\/(submit|return|approve|pause|resume|test))?)?(\?|$)/],
+  // orders made from Won quotes, their Proforma Invoice (edit, issue, PDF, send) and status
+  ['*', /^\/orders(\?|$)/],
+  ['GET', /^\/orders\/[0-9a-f]{24}$/],
+  ['PUT', /^\/orders\/[0-9a-f]{24}\/pi$/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)$/],
+  ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send)$/],
+  ['PATCH', /^\/orders\/[0-9a-f]{24}\/status$/],
   // a draft quote for every open inquiry that has none
   ['POST', /^\/inquiries\/draft-quotes$/],
   // terms templates of the quote form

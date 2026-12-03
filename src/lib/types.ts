@@ -945,3 +945,21 @@ export interface TermsTemplate {
   id: string; name: string; type: QuoteType; incoterm: string | null; payment_text: string; delivery_text: string;
   clauses: { label: string; text: string; locked: boolean }[]; is_default: boolean; active: boolean; updated_at: string;
 }
+
+/** One row of the orders list (GET /orders). */
+export interface OrderRow {
+  id: string; order_no: string; quote_number: string; quote_id: string; buyer_id: string; buyer_name: string | null; type: QuoteType; status: string;
+  pi_no: string | null; pi_state: 'draft' | 'issued'; currency: string; grand_total: string; created_at: string; updated_at: string;
+}
+/** An order with its Proforma Invoice (GET /orders/:id): no cost, no margin. */
+export interface OrderDetailT {
+  id: string; order_no: string; quote_id: string; quote_number: string; buyer_id: string; buyer_name: string | null; buyer_email: string | null; buyer_country: string | null;
+  type: QuoteType; status: string; tolerance_pct: number; pi_no: string | null; created_by_name: string; created_at: string; updated_at: string;
+  pi: {
+    state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; pdf_ready: boolean; currency: string; incoterm: string | null;
+    port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
+    freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; tax_mode: string;
+    lines: { id: string; product_id: string; product_name: string; grade: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
+  };
+  activities: { id: string; kind: string; body: string; happened_at: string; user_name: string | null }[];
+}
