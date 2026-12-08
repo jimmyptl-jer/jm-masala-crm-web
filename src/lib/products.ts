@@ -35,6 +35,11 @@ export const APPROVED_PRODUCT_NAMES = [
   'Dehydrated Garlic Chopped',
   'Fried Onion',
   'Psyllium Seeds',
+  // added 2026-12-09: the website lists every dehydrated form (owner confirmed all forms are made); base records with no grades, GST % or HS code until verified
+  'Dehydrated White Onion Minced',
+  'Dehydrated Garlic Minced',
+  'Dehydrated Garlic Granules',
+  'Dehydrated Garlic Powder',
 ] as const;
 
 export type ProductName = (typeof APPROVED_PRODUCT_NAMES)[number];
@@ -71,6 +76,10 @@ export const PRODUCT_CATEGORY: Record<ProductName, string> = {
   'Dehydrated Garlic Chopped': 'Dehydrated Products',
   'Fried Onion': 'Dehydrated Products',
   'Psyllium Seeds': 'Seeds & Plant Products',
+  'Dehydrated White Onion Minced': 'Dehydrated Products',
+  'Dehydrated Garlic Minced': 'Dehydrated Products',
+  'Dehydrated Garlic Granules': 'Dehydrated Products',
+  'Dehydrated Garlic Powder': 'Dehydrated Products',
 };
 
 /**
