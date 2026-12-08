@@ -27,6 +27,14 @@ export const APPROVED_PRODUCT_NAMES = [
   'Garlic Flakes',
   'Cardamom',
   'Fennel Powder',
+  // added 2026-12-08 so every product on the website's quote form exists in the CRM (owner decision); base records with no grades, GST % or HS code until verified
+  'Dehydrated Pink Onion Flakes',
+  'Dehydrated White Onion Chopped',
+  'Dehydrated White Onion Granules',
+  'Dehydrated White Onion Powder',
+  'Dehydrated Garlic Chopped',
+  'Fried Onion',
+  'Psyllium Seeds',
 ] as const;
 
 export type ProductName = (typeof APPROVED_PRODUCT_NAMES)[number];
@@ -56,6 +64,13 @@ export const PRODUCT_CATEGORY: Record<ProductName, string> = {
   'Garlic Flakes': 'Dehydrated Products',
   'Cardamom': 'Whole Spices',
   'Fennel Powder': 'Ground Spices',
+  'Dehydrated Pink Onion Flakes': 'Dehydrated Products',
+  'Dehydrated White Onion Chopped': 'Dehydrated Products',
+  'Dehydrated White Onion Granules': 'Dehydrated Products',
+  'Dehydrated White Onion Powder': 'Dehydrated Products',
+  'Dehydrated Garlic Chopped': 'Dehydrated Products',
+  'Fried Onion': 'Dehydrated Products',
+  'Psyllium Seeds': 'Seeds & Plant Products',
 };
 
 /**
