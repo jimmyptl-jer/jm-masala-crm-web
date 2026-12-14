@@ -50,7 +50,7 @@ export default function ProductDetail() {
   if (!g) {
     return (
       <div className="space-y-4">
-        <Link to="/products" className="inline-flex items-center gap-1 text-sm text-slate-600 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.backToList}</Link>
+        <Link to="/products" className="tap inline-flex items-center gap-1 text-sm text-slate-600 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.backToList}</Link>
         <div className="glass-panel p-6"><EmptyState title={s.notFound}>{s.notFoundHint}</EmptyState></div>
       </div>
     );

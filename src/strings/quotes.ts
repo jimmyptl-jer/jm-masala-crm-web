@@ -60,7 +60,7 @@ export const quotes = {
   expiredWord: 'expired',
   menuLabel: (n: string) => `Actions for ${n}`,
   menuDuplicate: 'Duplicate', menuPdf: 'Download PDF', menuPi: 'Convert to PI', menuArchive: 'Archive',
-  menuPiNote: 'Available when proforma invoices are added', menuArchiveNote: 'Available when archiving quotes is added',
+  menuPiNote: 'Only a Won quotation becomes an order with a Proforma Invoice', menuArchiveNote: 'Available when archiving quotes is added',
   menuNoPdf: 'The PDF is made when the quote is issued',
   pdfFailed: 'Could not get the PDF. Try again.',
   loadFailedDetail: 'Could not open the quote to duplicate it.',

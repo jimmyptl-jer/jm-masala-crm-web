@@ -121,7 +121,7 @@ function DetailSheet({ id, onClose, onEdit }: { id: string; onClose: () => void;
             <div>
               <div className="mb-1 text-xs text-fg-muted">{s.sampleTo(p.sample.to)}</div>
               <div className="text-sm font-semibold">{p.sample.subject}</div>
-              <pre className="mt-1 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-surface-muted p-3 font-sans text-sm">{p.sample.text}</pre>
+              <pre className="mt-1 whitespace-pre-wrap md:max-h-96 md:overflow-auto rounded-lg border border-line bg-surface-muted p-3 font-sans text-sm">{p.sample.text}</pre>
             </div>
           )}
           <div className="flex flex-wrap gap-2">

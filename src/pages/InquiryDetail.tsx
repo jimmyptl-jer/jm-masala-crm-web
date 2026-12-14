@@ -32,6 +32,7 @@ export default function InquiryDetail() {
     onSuccess: async (q) => {
       await qc.invalidateQueries({ queryKey: ['quotes'] });
       await qc.invalidateQueries({ queryKey: ['inquiry', id] });
+      void qc.invalidateQueries({ queryKey: ['inquiries'] });
       const left = q.prefill.filter((x) => x.status !== 'priced').length;
       toast(left ? t.approvals.draftedPartly(left) : t.approvals.drafted, left ? 'error' : undefined);
       navigate(`/quotes/${q.id}/edit`);
@@ -73,10 +74,10 @@ export default function InquiryDetail() {
 
       <section className="glass-panel overflow-hidden" aria-label={d.products}>
         <h2 className="border-b border-line px-4 py-3 text-sm font-semibold text-ink md:px-5">{d.products}</h2>
-        <div className="overflow-x-auto"><table className="rt w-full min-w-[720px] text-left text-sm">
+        <div className="md:overflow-x-auto"><table className="rt w-full text-left text-sm md:min-w-[720px]">
           <thead className="bg-surface text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-2 font-medium">{s.form.product}</th><th className="px-3 py-2 font-medium">{s.form.grade}</th><th className="px-3 py-2 font-medium">{s.form.purity}</th><th className="px-3 py-2 text-right font-medium">{s.form.quantity}</th><th className="px-3 py-2 font-medium">{s.form.packaging}</th><th className="px-3 py-2 font-medium">{s.form.specifications}</th></tr></thead>
           <tbody className="divide-y divide-line">{i.products.map((l, n) => <tr key={n}>
-            <td className="px-4 py-2.5 font-semibold text-ink">{l.product_name}</td><td className="px-3 py-2.5 text-slate-600">{l.grade || '—'}</td><td className="px-3 py-2.5 text-slate-600">{l.purity || '—'}</td>
+            <td className="px-4 py-2.5 font-semibold text-ink"><Link to={`/products/${encodeURIComponent(l.product_name)}`} className="hover:text-crm-blue hover:underline">{l.product_name}</Link></td><td className="px-3 py-2.5 text-slate-600">{l.grade || '—'}</td><td className="px-3 py-2.5 text-slate-600">{l.purity || '—'}</td>
             <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-slate-800">{l.quantity} {l.unit}</td><td className="px-3 py-2.5 text-slate-600">{l.packaging || '—'}</td><td className="px-3 py-2.5 text-slate-600">{l.specifications || '—'}</td>
           </tr>)}</tbody>
         </table></div>

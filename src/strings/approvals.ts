@@ -7,7 +7,7 @@ export const approvals = {
   draft: 'New quotation',
   revision: (n: number) => `Revision R${n}`,
   sentBy: (name: string, when: string) => `Sent by ${name}, ${when}`,
-  noEmail: 'No e-mail address: approve, then share it on WhatsApp.',
+  buyerLink: 'Buyer profile', noEmail: 'No e-mail address: approve, then share it on WhatsApp.',
   colProduct: 'Product', colQty: 'Qty', colRate: 'Rate', colAmount: 'Amount',
   total: 'Total',
   basis: 'Price basis', payment: 'Payment', delivery: 'Delivery', container: 'Container', validity: (d: number) => `Valid ${d} days`,

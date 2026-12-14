@@ -80,7 +80,7 @@ export default function Samples() {
         <input className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-3 text-sm text-crm-ink shadow-sm placeholder:text-slate-500 focus:border-blue-300 focus:bg-white" value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} placeholder={s.search} type="search" /></label>
     </div>
 
-    <section aria-label="Sample metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Sample metrics" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
       <Metric label={s.metricRequested} value={pending ? '—' : count((x) => x.status === 'requested')} detail={s.metricRequestedSub} onOpen={() => show({ status: 'requested' })} />
       <Metric label={s.metricDispatched} value={pending ? '—' : count((x) => x.status === 'dispatched')} detail={s.metricDispatchedSub} onOpen={() => show({ status: 'dispatched' })} />
       <Metric label={s.metricApproved} value={pending ? '—' : count((x) => x.result === 'approved')} detail={s.metricApprovedSub} onOpen={() => show({ result: 'approved' })} />
@@ -102,7 +102,7 @@ export default function Samples() {
 
       {pending ? <Spinner label={s.loading} /> : query.isError ? <div className="p-5"><ErrorNote error={query.error} onRetry={() => void query.refetch()} /></div> : visible.length === 0 ? <div className="px-4 py-12"><EmptyState title={filtering ? s.noneMatch : s.none}>
         {filtering ? <button type="button" onClick={() => { setSearch(''); setStatus(''); setResult(''); setBuyer(''); setProduct(''); setOwner(''); }} className="mt-2 font-semibold text-crm-blue underline">{s.clear}</button> : <Link to="/samples/new" className="mt-2 font-semibold text-crm-blue underline">{s.addFirst}</Link>}</EmptyState></div> : <>
-        <div className="overflow-x-auto"><table className="w-full min-w-[1200px] border-separate border-spacing-0 text-left text-sm">
+        <div className="md:overflow-x-auto"><table className="rt w-full border-separate md:min-w-[1200px] border-spacing-0 text-left text-sm">
           <thead className="bg-slate-50/95"><tr className="border-b border-slate-200">
             <th className="px-4 py-3">{sortButton('code', s.cols.code)}</th><th className="px-3 py-3">{sortButton('requested', s.cols.requested)}</th><th className="px-3 py-3">{sortButton('buyer', s.cols.buyer)}</th><th className="px-3 py-3">{sortButton('product', s.cols.product)}</th>
             <th className="px-3 py-3 text-right">{sortButton('weight', s.cols.weight)}</th><th className="px-3 py-3">{s.cols.courier}</th><th className="px-3 py-3">{sortButton('sent', s.cols.sent)}</th>
@@ -112,7 +112,7 @@ export default function Samples() {
           <tbody>{visible.map((x) => <tr key={x.id} onClick={() => navigate(`/samples/${x.id}`)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/samples/${x.id}`); }} className={clsx('cursor-pointer bg-surface transition-colors hover:bg-forest-50 focus-visible:bg-blue-50/80', x.archived && 'opacity-60')}>
             <td className={clsx(CELL, 'whitespace-nowrap pl-4 font-mono text-xs font-semibold text-slate-600')}>{x.sample_code}</td>
             <td className={clsx(CELL, 'whitespace-nowrap text-slate-600')}>{date(x.requested_at)}</td>
-            <td className={clsx(CELL, 'font-semibold text-crm-ink')}>{x.buyer_name}</td>
+            <td className={clsx(CELL, 'font-semibold text-crm-ink')}><Link to={`/buyers/${x.buyer_id}`} onClick={(e) => e.stopPropagation()} className="text-crm-blue hover:underline">{x.buyer_name}</Link></td>
             <td className={CELL}><div className="font-medium text-slate-700">{x.product_name}</div>{x.grade && <div className="text-xs text-slate-500">{x.grade}</div>}</td>
             <td className={clsx(CELL, 'whitespace-nowrap text-right tabular-nums text-slate-700')}>{s.grams(x.weight_g)}</td>
             <td className={CELL}><div className="text-slate-700">{x.courier || '—'}</div>{x.tracking_no && <div className="font-mono text-xs text-slate-500">{x.tracking_no}</div>}</td>

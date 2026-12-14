@@ -57,7 +57,7 @@ export default function SampleDetail() {
         <section className="glass-panel p-4 md:p-5" aria-label={d.sample}>
           <h2 className="mb-3 text-sm font-semibold text-ink">{d.sample}</h2>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <Fact label={s.cols.product} value={x.product_name} /><Fact label={s.form.grade} value={x.grade} />
+            <div className="min-w-0"><dt className="text-xs font-medium text-slate-500">{s.cols.product}</dt><dd className="mt-1 break-words text-sm font-medium"><Link to={`/products/${encodeURIComponent(x.product_name)}`} className="text-crm-blue hover:underline">{x.product_name}</Link></dd></div><Fact label={s.form.grade} value={x.grade} />
             <Fact label={s.cols.weight} value={s.grams(x.weight_g)} />
             {x.cost_inr !== undefined && <Fact label={s.cols.cost} value={x.cost_inr ? `₹${Number(x.cost_inr).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : null} />}
           </dl>

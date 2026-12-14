@@ -35,7 +35,7 @@ export const today = {
   daysAgo: (n: number) => (n === 0 ? 'Today' : n === 1 ? '1 day' : `${n} days`),
   noWants: 'Not recorded',
   whatsapp: 'WhatsApp', call: 'Call', done: 'Mark done', quote: 'Quote',
-  whatsappAria: (name: string) => `WhatsApp ${name}`, callAria: (name: string) => `Call ${name}`, doneAria: (name: string) => `Mark ${name} done`, quoteAria: (name: string) => `Create a quotation for ${name}`,
+  whatsappAria: (name: string) => `WhatsApp ${name}`, callAria: (name: string) => `Call ${name}`, doneAria: (name: string) => `Mark ${name} done`, quoteAria: (name: string) => `Create a quotation for ${name}`, openQuoteAria: (name: string) => `Open the quotation of ${name}`,
   noPhone: 'No phone number saved for this buyer',
   chaseEmpty: 'Nobody to chase right now', chaseEmptyHint: 'Every follow-up is done. Nice work.',
   waMessage: (who: string, wants: string | null) => `Hello ${who}, this is JM Masala${wants ? ` following up on your ${wants} requirement` : ' following up'}. Could we speak today?`,

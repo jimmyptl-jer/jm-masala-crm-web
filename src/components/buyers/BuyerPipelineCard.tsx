@@ -66,7 +66,7 @@ export function BuyerPipelineCard({ b }: { b: BuyerDetail }) {
 
   // Newest logged contact (calls, WhatsApp, e-mail, meetings, notes; automatic status entries do not count).
   const lastContact = b.activities.find((a) => a.kind !== 'status_change')?.happened_at;
-  const overdue = !!b.next_followup && b.next_followup <= new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const overdue = !!b.next_followup && b.next_followup < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   const p = b.performance;
 
   return (

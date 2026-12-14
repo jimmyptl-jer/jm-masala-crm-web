@@ -423,7 +423,7 @@ export interface Activity {
  * activities, render). Includes staff-only cost and margin figures (NFR-04).
  */
 /** A draft waiting on the approval queue (QuoteDetail.approval, ApprovalRow.approval). */
-export interface QuoteApproval { submitted_at: string; submitted_by_name: string; note: string | null; revision: number }
+export interface QuoteApproval { submitted_at: string; /** user id of who sent it (only they or an administrator can take it back) */ submitted_by?: string; submitted_by_name: string; note: string | null; revision: number }
 
 /** One entry of GET /approvals: the list row, who sent it and the waiting draft's figures (all worked out by the API; never cost or margin). */
 export interface ApprovalRow extends QuoteListRow {
@@ -450,6 +450,10 @@ export interface PrefillLine { line: number; product_name: string; grade: string
 
 export interface QuoteDetail {
   id: string;
+  /** The inquiry this quote answers; null when it did not start from one. */
+  inquiry_id?: string | null;
+  /** The quote's order that is not cancelled (GET /quotes/:id only); null when there is none. */
+  order?: { id: string; order_no: string; status: string } | null;
   /** Set while the open draft waits for approval; null otherwise (absent from older API answers). */
   approval?: QuoteApproval | null;
   quote_no: string | null;
@@ -515,6 +519,8 @@ export interface DraftLineInput { product_id: string; packing?: string | null; q
  */
 export interface DraftInput {
   buyer_id: string;
+  /** The inquiry this new quote answers (POST /quotes only; the API ignores it on draft updates). */
+  inquiry_id?: string;
   type?: QuoteType;
   currency?: Currency;
   incoterm?: Incoterm | null;
@@ -958,7 +964,7 @@ export interface OrderDetailT {
   pi: {
     state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; pdf_ready: boolean; currency: string; incoterm: string | null;
     port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
-    freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; tax_mode: string;
+    freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
     lines: { id: string; product_id: string; product_name: string; grade: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
   };
   activities: { id: string; kind: string; body: string; happened_at: string; user_name: string | null }[];

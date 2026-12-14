@@ -48,6 +48,13 @@ export const quoteDetail = {
   share: 'Share',
   more: 'More',
   moreTitle: 'More actions',
+  fromInquiry: 'From inquiry',
+  openInquiry: 'Open inquiry',
+  order: 'Order',
+  quickActions: 'Contact the buyer',
+  whatsapp: 'WhatsApp',
+  call: 'Call',
+  logShort: 'Log',
 
   // revisions
   revisionsLabel: 'Revisions',

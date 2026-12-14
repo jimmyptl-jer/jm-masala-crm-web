@@ -76,7 +76,7 @@ export default function PartnerDetail() {
   const link = 'tap inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-secondary hover:bg-surface-hover';
 
   return <div className="space-y-5">
-    <Link to="/partners" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-secondary hover:text-ink"><ChevronLeft className="h-4 w-4" />{p.back}</Link>
+    <Link to="/partners" className="tap inline-flex items-center gap-1 text-sm font-semibold text-ink-secondary hover:text-ink"><ChevronLeft className="h-4 w-4" />{p.back}</Link>
 
     <header className="card p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">

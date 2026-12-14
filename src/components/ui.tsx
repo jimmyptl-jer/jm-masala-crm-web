@@ -348,7 +348,7 @@ export function Sheet({ open, onClose, title, children, footer, wide, huge }:
           <h2 className="font-sans text-xl font-semibold tracking-tight text-crm-ink md:text-2xl">{title}</h2>
           <button type="button" onClick={onClose} aria-label={t.common.close} className="tap -mr-2 rounded-lg text-slate-600 hover:bg-slate-100"><X className="mx-auto h-5 w-5" /></button>
         </div>
-        <div className={`flex-1 overflow-y-auto px-4 py-4 ${wide || huge ? 'md:px-6' : ''}`}>{children}</div>
+        <div className={`flex-1 overflow-y-auto px-4 py-4 ${wide || huge ? 'md:px-6' : ''} ${footer ? '' : 'pb-[calc(1rem+env(safe-area-inset-bottom))]'}`}>{children}</div>
         {footer && <div className="safe-bottom border-t border-slate-200/80 px-4 py-3">{footer}</div>}
       </div>
     </div>

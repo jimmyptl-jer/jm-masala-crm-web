@@ -120,7 +120,7 @@ export default function Inquiries() {
           const overdue = !!i.next_followup && i.next_followup <= todayIST() && OPEN.includes(i.status);
           return <li key={i.id} className={clsx('flex items-start gap-3 px-4 py-3', i.archived && 'opacity-60')}>
             <button type="button" onClick={() => navigate(`/inquiries/${i.id}`)} className="min-w-0 flex-1 text-left">
-              <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[11px] font-semibold text-slate-500">{i.inquiry_code}</span><InquiryStatusPill status={i.status} /></div>
+              <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[11px] font-semibold text-slate-500">{i.inquiry_code}</span><InquiryStatusPill status={i.status} />{i.quote_count > 0 && <span className="text-xs font-medium text-ink-muted">{s.quoteCount(i.quote_count)}</span>}</div>
               <div className="mt-0.5 break-words font-bold text-crm-ink">{i.buyer_name}</div>
               <div className="mt-0.5 text-sm text-slate-700">{first ? `${first.product_name}${first.quantity ? ` · ${first.quantity} ${first.unit}` : ''}` : '—'}{more > 0 ? ` ${s.moreProducts(more)}` : ''}</div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500"><span>{date(i.inquiry_date)}</span>{destination(i) && <span>{destination(i)}</span>}{i.next_followup && <span className={overdue ? 'font-bold text-danger-ink' : ''}>{date(i.next_followup)}</span>}</div>
@@ -147,7 +147,7 @@ export default function Inquiries() {
               <td className={clsx(CELL, 'text-slate-600')}>{destination(i) || '—'}</td>
               <td className={clsx(CELL, 'whitespace-nowrap text-slate-600')}>{[i.incoterm, i.currency].filter(Boolean).join(' · ') || '—'}</td>
               <td className={clsx(CELL, 'text-slate-600')}>{sourceLabel(i) || '—'}</td>
-              <td className={CELL}><InquiryStatusPill status={i.status} /></td>
+              <td className={CELL}><InquiryStatusPill status={i.status} />{i.quote_count > 0 && <div className="mt-1 text-xs text-ink-muted">{s.quoteCount(i.quote_count)}</div>}</td>
               <td className={clsx(CELL, 'text-slate-600')}>{ownerLabel(i)}</td>
               <td className={clsx(CELL, 'whitespace-nowrap', i.next_followup && i.next_followup <= todayIST() && OPEN.includes(i.status) ? 'font-semibold text-danger-ink' : 'text-slate-600')}>{i.next_followup ? date(i.next_followup) : '—'}</td>
               <td className={clsx(CELL, 'text-right')} onClick={(e) => e.stopPropagation()}><div className="inline-flex items-center gap-1">

@@ -16,8 +16,8 @@ import clsx from 'clsx';
 import { useInfiniteQuery, useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Download, FilePlus2, MoreHorizontal, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { api, qs } from '@/lib/api';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ApiError, api, qs } from '@/lib/api';
 import { date, money, todayIST } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts } from '@/lib/hooks';
 import type { QuoteDetail, QuoteList, QuoteListRow, QuoteStatus } from '@/lib/types';
@@ -60,6 +60,8 @@ function RowMenu({ q }: { q: QuoteListRow }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const fetchPdf = usePdfFetcher();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const label = q.number ?? s.draftNumber;
   const item = 'flex w-full items-center rounded-md px-3 py-2 text-left text-sm hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-fg-placeholder disabled:hover:bg-transparent';
 
@@ -71,7 +73,31 @@ function RowMenu({ q }: { q: QuoteListRow }) {
   const pdf = async () => {
     setOpen(false);
     if (q.current_revision === null) return;
-    try { window.open((await fetchPdf(q.id, q.current_revision)).url, '_blank', 'noopener'); } catch (e) { toast(errorMessage(e) || s.pdfFailed, 'error'); }
+    // the link is fetched first, so a pop-up blocker may stop the new tab: then open the PDF in this tab instead
+    try {
+      const { url } = await fetchPdf(q.id, q.current_revision);
+      const w = window.open(url, '_blank');
+      if (w) w.opener = null; else window.location.assign(url);
+    } catch (e) { toast(errorMessage(e) || s.pdfFailed, 'error'); }
+  };
+  // Convert to PI: a Won quote becomes an order with its Proforma Invoice draft (POST /orders); an existing order is opened instead
+  const toPi = async () => {
+    setOpen(false);
+    setBusy(true);
+    try {
+      const r = await api.post<{ id: string; order_no: string }>('/orders', { quote_id: q.id });
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+      void qc.invalidateQueries({ queryKey: ['quote', q.id] });
+      toast(t.orders.orderCreated(r.order_no));
+      navigate(`/orders/${r.id}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'order_exists') {
+        const found = await api.get<{ data: { id: string }[] }>(`/orders?quote_id=${q.id}`).catch(() => null);
+        const id = found?.data.find(Boolean)?.id;
+        if (id) { navigate(`/orders/${id}`); return; }
+      }
+      toast(errorMessage(e), 'error');
+    } finally { setBusy(false); }
   };
 
   return (
@@ -84,7 +110,7 @@ function RowMenu({ q }: { q: QuoteListRow }) {
           <div role="menu" className="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-line-strong bg-surface p-1 shadow-pop">
             {hasRoute('POST', `/quotes/${PROBE_ID}/duplicate`) && <button type="button" role="menuitem" className={item} onClick={() => void duplicate()}>{s.menuDuplicate}</button>}
             <button type="button" role="menuitem" className={item} disabled={q.current_revision === null} title={q.current_revision === null ? s.menuNoPdf : undefined} onClick={() => void pdf()}>{s.menuPdf}</button>
-            <button type="button" role="menuitem" className={item} disabled title={s.menuPiNote}>{s.menuPi}</button>
+            {hasRoute('POST', '/orders') && <button type="button" role="menuitem" className={item} disabled={q.status !== 'won'} title={q.status !== 'won' ? s.menuPiNote : undefined} onClick={() => void toPi()}>{s.menuPi}</button>}
             <button type="button" role="menuitem" className={item} disabled title={s.menuArchiveNote}>{s.menuArchive}</button>
           </div>
         </>
@@ -217,7 +243,8 @@ export default function Quotes() {
   };
 
   const open = (q: QuoteListRow) => navigate(q.latest_state === 'draft' && q.quote_no === null ? `/quotes/${q.id}/edit` : `/quotes/${q.id}`);
-  const ctl = 'h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
+  // on a phone two filters share a row and a long option never makes the page wider than the screen
+  const ctl = 'h-11 min-w-0 max-w-full basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
 
   return (
     <div className="space-y-4">
@@ -319,7 +346,7 @@ export default function Quotes() {
                   <tr key={q.id} tabIndex={0} onClick={() => open(q)} onKeyDown={(e) => { if (e.key === 'Enter') open(q); }}
                     aria-label={s.rowAria(q.number ?? s.draftNumber, q.buyer_name)} className="cursor-pointer align-top hover:bg-brand-50 focus-visible:bg-brand-50">
                     <td className="px-4 py-3"><div className="font-bold text-fg">{q.number ?? s.draftNumber}</div><div className="max-w-[16rem] truncate text-xs text-fg-muted">{q.products || s.noProducts}</div></td>
-                    <td className="px-4 py-3"><div className="font-bold text-fg">{q.buyer_name}</div><div className="text-xs text-fg-muted">{countryOf.get(q.buyer_id) || '—'}</div></td>
+                    <td className="px-4 py-3"><Link to={`/buyers/${q.buyer_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-fg hover:text-crm-blue hover:underline">{q.buyer_name}</Link><div className="text-xs text-fg-muted">{countryOf.get(q.buyer_id) || '—'}</div></td>
                     <td className="num whitespace-nowrap px-4 py-3 font-bold text-fg">{money(q.grand_total, q.currency)}</td>
                     <td className="px-4 py-3"><Valid q={q} today={today} /></td>
                     <td className="px-4 py-3"><StatusBadge status={q.status} /></td>

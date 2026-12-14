@@ -51,7 +51,7 @@ export function EmailQueue() {
             <div className="text-sm text-fg-muted">{e.to} · {s.writtenBy(e.created_by_name, dateTime(e.created_at))}</div>
           </div>
           <div className="text-sm font-semibold text-fg">{e.subject}</div>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-surface-muted p-3 font-sans text-sm text-fg">{e.preview ?? e.body}</pre>
+          <pre className="whitespace-pre-wrap md:max-h-72 md:overflow-auto rounded-lg border border-line bg-surface-muted p-3 font-sans text-sm text-fg">{e.preview ?? e.body}</pre>
           {e.status === 'failed' && e.error && <p role="alert" className="text-sm text-red-700">{s.failed(e.error)}</p>}
           <div className="flex flex-wrap gap-2">
             {isAdmin && <Button onClick={() => setPending({ e, action: 'send' })}>{s.approveSend}</Button>}

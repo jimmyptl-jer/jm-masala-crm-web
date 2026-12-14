@@ -35,7 +35,7 @@ export const buyersPage = {
   noFollowup: 'No follow-up', overduePrefix: 'Overdue · ', todayPrefix: 'Today · ',
 
   // drawer
-  drawerTitle: 'Buyer details', closeDrawer: 'Close buyer details', close: 'Close', loadingBuyer: 'Loading buyer', edit: 'Edit',
+  drawerTitle: 'Buyer details', openProfile: 'Full profile', whatsappAria: (name: string) => `WhatsApp ${name}`, callAria: (name: string) => `Call ${name}`, closeDrawer: 'Close buyer details', close: 'Close', loadingBuyer: 'Loading buyer', edit: 'Edit',
   sectionsLabel: 'Buyer details sections',
   tabs: { Overview: 'Overview', Contacts: 'Contacts', Requirements: 'Requirements', Quotations: 'Quotations', Activity: 'Activity' },
   active: 'Active', archived: 'Archived', locationNotSet: 'Location not set', exportBuyer: 'Export buyer', domesticBuyer: 'Domestic buyer',

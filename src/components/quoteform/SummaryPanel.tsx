@@ -100,7 +100,7 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
         <Button className="w-full" onClick={onFinalise} loading={busy === 'issue'} disabled={busy !== null || missing > 0}>{s.finaliseSend}</Button>
         {missing > 0 && <p className="text-center text-sm text-ink-secondary">{s.completeItems(missing)}</p>}
         <Button variant="secondary" className="w-full" onClick={onSave} loading={busy === 'save'} disabled={busy !== null}>{s.saveDraft}</Button>
-        <button type="button" onClick={onPreview} disabled={busy !== null} className="block w-full text-center text-sm font-bold text-paprika hover:underline disabled:opacity-50">{s.previewPdf}</button>
+        <button type="button" onClick={onPreview} disabled={busy !== null} className="tap block w-full text-center text-sm font-bold text-paprika hover:underline disabled:opacity-50">{s.previewPdf}</button>
       </div>
       <p className={clsx('mt-3 flex items-center justify-center gap-1 text-xs', state.cls)} role="status">
         {saveState === 'saved' && <Check className="h-3 w-3" aria-hidden />}{saveState === 'saving' && <Loader2 className="h-3 w-3 animate-spin" aria-hidden />}{state.text}

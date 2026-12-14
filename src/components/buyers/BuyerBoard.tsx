@@ -51,8 +51,8 @@ export function BuyerBoard({ buyers, quotes = [], onOpen, only }: { buyers: Buye
             {list.length === 0 ? <p className="px-1 py-3 text-sm text-slate-500">{c.boardEmpty}</p> : (
               <ul className="space-y-2">
                 {list.map((buyer) => {
-                  const overdue = !!buyer.next_followup && buyer.next_followup <= today;
                   const open = buyer.stage !== 'won' && buyer.stage !== 'lost';
+                  const overdue = open && !!buyer.next_followup && buyer.next_followup < today;
                   const quote = latestQuote.get(buyer.id);
                   const location = [buyer.city, buyer.type === 'export' ? buyer.country : buyer.state].filter(Boolean).join(', ');
                   const expiresIn = quote?.valid_until && quote.status === 'sent' ? Math.round((Date.parse(`${quote.valid_until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;

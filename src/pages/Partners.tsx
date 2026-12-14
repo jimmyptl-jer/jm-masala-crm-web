@@ -84,7 +84,7 @@ export default function Partners() {
         <input className="h-11 w-full rounded-lg border border-line-strong bg-surface pl-10 pr-3 text-sm text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20" value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} placeholder={s.search} type="search" /></label>
     </div>
 
-    <section aria-label="Partner metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Partner metrics" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
       <Metric label={s.metricTotal} value={query.isPending ? '—' : live.length} detail={s.metricTotalSub} onOpen={() => show({})} />
       <Metric label={s.metricSuppliers} value={query.isPending ? '—' : live.filter((p) => p.roles.includes('supplier')).length} detail={s.metricSuppliersSub} onOpen={() => show({ role: 'supplier' })} />
       <Metric label={s.metricLogistics} value={query.isPending ? '—' : live.filter((p) => p.roles.some((r) => LOGISTICS.includes(r))).length} detail={s.metricLogisticsSub} onOpen={() => show({ logistics: true })} />

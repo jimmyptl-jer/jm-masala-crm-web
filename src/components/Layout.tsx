@@ -16,7 +16,7 @@
  */
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, BadgeCheck, Bell, Mail, Megaphone, ChevronLeft, Columns3, FileSpreadsheet, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Ship, Users, Workflow } from 'lucide-react';
+import { Banknote, BadgeCheck, Bell, Megaphone, ChevronLeft, Columns3, FileSpreadsheet, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Ship, Users, Workflow } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -36,7 +36,7 @@ interface Item { to: string; label: string; icon: ElementType; end?: boolean; co
 
 /** Breadcrumb label of the first path segment. */
 const SECTION: Record<string, string> = {
-  '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, inbox: n.mailbox, campaigns: n.campaigns, 'follow-ups': n.followups,
+  '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
   products: n.products, 'daily-rates': n.dailyRates, partners: n.partners, orders: n.orders, settings: n.settings,
 };
 
@@ -62,7 +62,6 @@ export function Layout() {
   const waitingEmails = useQuery({ queryKey: ['emails', 'count'], queryFn: () => api.get<{ total: number }>('/emails').then((r) => r.total), staleTime: 60_000, enabled: hasRoute('GET', '/emails') }).data ?? 0;
   const waiting = waitingQuotes + waitingEmails;
   // new mail from buyers and unknown senders in the copied business mailbox
-  const newMail = useQuery({ queryKey: ['inbox', 'status', 'nav'], queryFn: () => api.get<{ counts: { new: number } }>('/inbox/status').then((r) => r.counts.new), staleTime: 60_000, refetchInterval: 120_000, enabled: hasRoute('GET', '/inbox/status') }).data ?? 0;
   const drafts = useQuery({ queryKey: ['quotes', 'nav-drafts'], queryFn: () => api.get<QuoteList>('/quotes?status=draft&limit=1').then((r) => r.total), staleTime: 60_000 }).data ?? 0;
 
   const toggle = () => {
@@ -87,7 +86,6 @@ export function Layout() {
       { to: '/buyers', label: n.buyers, icon: Users },
     ] },
     { label: n.groupSales, items: [
-      { to: '/inbox', label: n.mailbox, icon: Mail, count: newMail || undefined },
       { to: '/campaigns', label: n.campaigns, icon: Megaphone },
       { to: '/inquiries', label: n.inquiries, icon: Inbox },
       { to: '/quotes', label: n.quotes, icon: FileText, count: drafts || undefined },
@@ -232,7 +230,7 @@ export function Layout() {
         <main className="has-tabbar mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 md:px-6 md:py-6"><Suspense fallback={<Spinner />}><Outlet /></Suspense></main>
 
         {/* Phone bottom bar: Home, Pipeline, round "+", Quotes, Buyers, More (the rest of the pages open in a sheet) */}
-        <nav aria-label={n.mainNav} className="safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 items-end border-t border-line bg-surface md:hidden">
+        <nav aria-label={n.mainNav} className="phone-bar safe-bottom fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 items-end border-t border-line bg-surface md:hidden">
           <Tab to="/" end icon={<LayoutDashboard className="h-5 w-5" strokeWidth={1.75} />} label={n.home} />
           <Tab to="/pipeline" icon={<Columns3 className="h-5 w-5" strokeWidth={1.75} />} label={n.pipeline.replace('Buyer ', '')} />
           <div className="grid place-items-center pb-2">
@@ -240,7 +238,7 @@ export function Layout() {
           </div>
           <Tab to="/quotes" icon={<FileText className="h-5 w-5" strokeWidth={1.75} />} label={n.navQuotes} />
           <Tab to="/buyers" icon={<Users className="h-5 w-5" strokeWidth={1.75} />} label={n.buyers} />
-          <button type="button" aria-expanded={moreOpen} aria-haspopup="dialog" aria-label={n.moreNav} onClick={() => setMoreOpen((o) => !o)} className={clsx('tap flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold', moreOpen ? 'text-paprika' : 'text-ink-muted')}><MoreHorizontal className="h-5 w-5" strokeWidth={1.75} />{n.more}</button>
+          <button type="button" aria-expanded={moreOpen} aria-haspopup="dialog" aria-label={n.moreNav} onClick={() => setMoreOpen((o) => !o)} className={clsx('tap relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-bold', moreOpen ? 'text-paprika' : 'text-ink-muted')}><MoreHorizontal className="h-5 w-5" strokeWidth={1.75} />{n.more}{(waiting > 0 || due > 0) && <span aria-hidden className="absolute right-3 top-2 h-2 w-2 rounded-full bg-danger" />}</button>
         </nav>
       </div>
 

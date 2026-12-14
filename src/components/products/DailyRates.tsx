@@ -39,7 +39,7 @@ function HistorySheet({ grade, onClose }: { grade: Product | null; onClose: () =
   return (
     <Sheet open={!!grade} onClose={onClose} title={grade ? s.dailyHistoryTitle(`${grade.name} · ${gradeLabel(grade)}`) : s.dailyHistory}>
       {history.isPending ? <Spinner /> : history.isError ? <ErrorNote error={history.error} onRetry={() => void history.refetch()} /> : history.data.length === 0 ? <p className="text-sm text-ink-muted">{s.dailyHistoryNone}</p> : (
-        <table className="w-full text-left text-sm">
+        <table className="rt w-full text-left text-sm">
           <thead><tr className="border-b border-line text-xs uppercase tracking-wide text-ink-muted"><th className="py-2 font-medium">{s.dailySet}</th><th className="py-2 text-right font-medium">{s.dailyUsd}</th><th className="py-2 text-right font-medium">{s.dailyInr}</th><th className="py-2 pl-4 font-medium">{s.dailyBy}</th></tr></thead>
           <tbody>{history.data.map((h) => (
             <tr key={h.date} className="border-b border-line">

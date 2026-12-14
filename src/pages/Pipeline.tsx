@@ -97,7 +97,7 @@ export default function Pipeline() {
 
   const buyersQuery = useBuyers({ archived: 'false' });
   const summary = useBuyerSummary();
-  const quotes = useQuery({ queryKey: ['pipeline', 'quotes'], queryFn: () => api.get<QuoteList>('/quotes?limit=100') });
+  const quotes = useQuery({ queryKey: ['quotes', 'pipeline'], queryFn: () => api.get<QuoteList>('/quotes?limit=100') });
   const team = useTeam();
   const ownerName = (b: Buyer) => team.find((m) => m.id === b.assigned_to)?.full_name ?? '—';
 
@@ -133,7 +133,8 @@ export default function Pipeline() {
   const s = summary.data;
   const summaryOn = hasRoute('GET', '/buyers/summary');
   const filtering = !!(urlQ || country || product || owner || dueOnly);
-  const ctl = 'h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
+  // on a phone two filters share a row and a long option never makes the page wider than the screen
+  const ctl = 'h-11 min-w-0 max-w-full basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
   const toggleSort = (key: SortKey) => setSort((cur) => (cur.key === key ? { key, desc: !cur.desc } : { key, desc: false }));
   const head = (key: SortKey, label: string) => (
     <button type="button" onClick={() => toggleSort(key)} className="inline-flex items-center gap-1 uppercase tracking-[0.06em] hover:text-fg">{label}{sort.key === key && (sort.desc ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}</button>
@@ -179,7 +180,7 @@ export default function Pipeline() {
             {counts.filter((c) => c.n > 0).map((c) => <button key={c.key} type="button" title={`${c.label} ${c.n}`} aria-label={`${c.label} ${c.n}`} onClick={() => scrollToColumn(c.key)} style={{ width: `${(c.n / totalN) * 100}%`, backgroundColor: c.color }} className="h-full" />)}
           </div>
           <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-secondary">
-            {counts.map((c) => <li key={c.key}><button type="button" onClick={() => scrollToColumn(c.key)} className="inline-flex items-center gap-1.5 hover:text-fg"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} aria-hidden />{c.label} <b className="tabular-nums">{c.n}</b></button></li>)}
+            {counts.map((c) => <li key={c.key}><button type="button" onClick={() => scrollToColumn(c.key)} className="inline-flex min-h-tap items-center gap-1.5 hover:text-fg"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} aria-hidden />{c.label} <b className="tabular-nums">{c.n}</b></button></li>)}
           </ul>
         </div>
       )}

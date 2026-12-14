@@ -67,7 +67,7 @@ export default function Products() {
         <Stat icon={<CalendarClock />} label={s.statUpdated} value={lastUpdated ? date(lastUpdated) : '—'} sub={s.statUpdatedSub} tint="bg-surface-muted text-ink-muted" />
       </section>
 
-      <div role="tablist" aria-label={s.tabsLabel} className="flex gap-1 border-b border-line">
+      <div role="tablist" aria-label={s.tabsLabel} className="flex flex-wrap gap-1 border-b border-line">
         {tabs.map(([key, label]) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
             className={clsx('tap -mb-px whitespace-nowrap border-b-2 px-4 text-sm font-semibold', tab === key ? 'border-paprika text-paprika' : 'border-transparent text-ink-secondary hover:text-ink')}>{label}</button>

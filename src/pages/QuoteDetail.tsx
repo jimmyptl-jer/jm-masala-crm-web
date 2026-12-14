@@ -14,12 +14,13 @@
  */
 import clsx from 'clsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Download, MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Download, MessageCircle, MoreHorizontal, NotebookPen, Pencil, Phone, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
 import { hasRoute, PROBE_ID } from '@/lib/config';
-import { date, todayIST } from '@/lib/format';
+import { date, digits, todayIST, waLink } from '@/lib/format';
+import { useAuth } from '@/auth/AuthProvider';
 import type { QuoteDetail as QuoteDetailT } from '@/lib/types';
 import { Button, Card, EmptyState, ErrorNote, Sheet, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { ActivityTimeline } from '@/components/quote/ActivityTimeline';
@@ -149,6 +150,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   };
 
   // controls whose API route is not live yet are hidden (config.ts hasRoute); adding the route to LIVE_ROUTES turns them on
+  const { me, isAdmin } = useAuth();
   const can = {
     status: hasRoute('PATCH', `/quotes/${PROBE_ID}/status`),
     followup: hasRoute('PATCH', `/quotes/${PROBE_ID}/followup`),
@@ -220,12 +222,13 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   const submit = useMutation({
     mutationFn: () => api.post<QuoteDetailT>(`/quotes/${quote.id}/submit`, {}),
     onSuccess: () => { invalidate(quote.id); toast(t.approvals.submitted); },
-    onError: (e) => toast(errorMessage(e), 'error'),
+    // a 400 carries what is still missing in `fields`: list it so the user knows what to finish
+    onError: (e) => { const missing = e instanceof ApiError && e.fields ? Object.values(e.fields).join('; ') : ''; toast(missing ? `${errorMessage(e)} ${missing}` : errorMessage(e), 'error'); },
   });
   /** Mutation: make the order (and its Proforma Invoice draft) of a Won quote (POST /orders). */
   const makeOrder = useMutation({
     mutationFn: () => api.post<{ id: string; order_no: string }>('/orders', { quote_id: quote.id }),
-    onSuccess: (r) => { toast(t.orders.orderCreated(r.order_no)); nav(`/orders/${r.id}`); },
+    onSuccess: (r) => { invalidate(quote.id); toast(t.orders.orderCreated(r.order_no)); nav(`/orders/${r.id}`); },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   /** Mutation: take the draft back off the approval queue (POST /quotes/:id/return). */
@@ -290,6 +293,18 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
             <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.buyer}</dt>
             <dd><Link to={`/buyers/${quote.buyer_id}`} className="font-semibold text-forest-800 underline">{quote.buyer.company_name}</Link></dd>
           </div>
+          {quote.inquiry_id && (
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.fromInquiry}</dt>
+              <dd><Link to={`/inquiries/${quote.inquiry_id}`} className="font-semibold text-crm-blue underline">{d.openInquiry}</Link></dd>
+            </div>
+          )}
+          {quote.order && (
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.order}</dt>
+              <dd><Link to={`/orders/${quote.order.id}`} className="font-semibold text-crm-blue underline">{quote.order.order_no}</Link></dd>
+            </div>
+          )}
           {quote.status === 'lost' && quote.lost_reason && (
             <div className="col-span-2">
               <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.lostBecause}</dt>
@@ -341,7 +356,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         </Card>
       )}
 
-      {quote.status === 'won' && hasRoute('POST', '/orders') && (
+      {quote.status === 'won' && !quote.order && hasRoute('POST', '/orders') && (
         <Button className="w-full md:w-auto" loading={makeOrder.isPending} onClick={() => makeOrder.mutate()}>{t.orders.makeOrder}</Button>
       )}
 
@@ -355,12 +370,21 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           </div>
           <div className="flex gap-2">
             <RouterButton to="/approvals">{t.nav.approvals}</RouterButton>
-            <Button variant="secondary" loading={takeBack.isPending} onClick={() => takeBack.mutate()}>{t.approvals.takeBack}</Button>
+            {(isAdmin || !quote.approval.submitted_by || quote.approval.submitted_by === me?.id) && <Button variant="secondary" loading={takeBack.isPending} onClick={() => takeBack.mutate()}>{t.approvals.takeBack}</Button>}
           </div>
         </Card>
       ) : quote.open_draft_revision !== null && can.submit ? (
         <Button variant="secondary" className="w-full md:w-auto" loading={submit.isPending} onClick={() => submit.mutate()}>{t.approvals.submit}</Button>
       ) : null}
+
+      {/* phone quick actions: reach the buyer and log it without scrolling to the timeline */}
+      {(quote.buyer.whatsapp || quote.buyer.phone || can.log) && (
+        <section aria-label={d.quickActions} className="grid grid-cols-3 gap-2 md:hidden">
+          {quote.buyer.whatsapp ? <a href={waLink(quote.buyer.whatsapp)} target="_blank" rel="noreferrer" className="tap inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><MessageCircle className="h-4 w-4" aria-hidden />{d.whatsapp}</a> : <span />}
+          {quote.buyer.phone ? <a href={`tel:+${digits(quote.buyer.phone)}`} className="tap inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><Phone className="h-4 w-4" aria-hidden />{d.call}</a> : <span />}
+          {can.log ? <Button variant="secondary" onClick={() => setSheet('log')}><NotebookPen className="h-4 w-4" aria-hidden />{d.logShort}</Button> : <span />}
+        </section>
+      )}
 
       {/* issued: actions */}
       {/* Layout note: on phones the row is a 3-column grid and Download/Duplicate are hidden (see 'More');

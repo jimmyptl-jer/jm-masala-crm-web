@@ -26,7 +26,6 @@ const ProductEdit = lazy(() => import('@/pages/ProductEdit'));
 const QuoteDetail = lazy(() => import('@/pages/QuoteDetail'));
 const Quotes = lazy(() => import('@/pages/Quotes'));
 const Approvals = lazy(() => import('@/pages/Approvals'));
-const Inbox = lazy(() => import('@/pages/Inbox'));
 const Campaigns = lazy(() => import('@/pages/Campaigns'));
 const Pipeline = lazy(() => import('@/pages/Pipeline'));
 const Buyers = lazy(() => import('@/pages/Buyers'));
@@ -82,7 +81,8 @@ export const router = createBrowserRouter([
               { path: '/', element: <Today /> },
               { path: '/quotes', element: <Quotes /> },
               { path: '/approvals', element: <Approvals /> },
-              { path: '/inbox', element: <Inbox /> },
+              // the Mailbox was removed (14 Dec 2026): the CRM no longer copies the business mailbox
+              { path: '/inbox', element: <Navigate to="/" replace /> },
               { path: '/campaigns', element: <Campaigns /> },
               { path: '/quotations', element: <Navigate to="/quotes" replace /> },
               { path: '/quotes/template', element: <QuoteTemplate /> },

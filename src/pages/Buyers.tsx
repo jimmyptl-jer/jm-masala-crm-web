@@ -1,13 +1,13 @@
 import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArrowDown, ArrowUp, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, ExternalLink, Filter, Mail, MapPin, MoreHorizontal, Pencil, Phone, Plus, Search, Users, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Clock3, ExternalLink, Filter, Mail, MapPin, MessageCircle, MoreHorizontal, Pencil, Phone, Plus, Search, Users, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BuyerForm } from '@/components/BuyerForm';
 import { Button, EmptyState, ErrorNote, PageHeader, Select, Sheet, Spinner, StatusBadge, useDialogFocus, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useBuyerSummary, useBuyers, useDebounced, useTeam } from '@/lib/hooks';
-import { date, dateTime, todayIST } from '@/lib/format';
+import { date, dateTime, todayIST, waLink } from '@/lib/format';
 import { APPROVED_PRODUCT_NAMES, isApprovedProduct } from '@/lib/products';
 import type { Buyer, BuyerDetail, BuyerSummary, QuoteList } from '@/lib/types';
 import { STAGES, STATUS_STYLE, buyerStatus } from '@/lib/crm';
@@ -72,7 +72,7 @@ export function BuyerDrawer({ id, onClose, onEdit }: { id: string; onClose: () =
       </div>
       {buyer && <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-3 sm:px-7">
         <div className="flex min-w-0 flex-wrap gap-2 md:flex-nowrap md:overflow-x-auto" role="tablist" aria-label={bp.sectionsLabel}>{tabs.map((item) => <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => setTab(item)} className={clsx('tap whitespace-nowrap rounded-lg px-3 text-sm font-semibold', tab === item ? 'bg-crm-blue text-white' : 'text-slate-600 hover:bg-brand-50')}>{bp.tabs[item]}</button>)}</div>
-        <button type="button" onClick={() => onEdit(buyer)} className="tap ml-2 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-crm-ink hover:bg-white">{bp.edit}</button>
+        <div className="ml-2 flex shrink-0 gap-2"><Link to={`/buyers/${buyer.id}`} className="tap inline-flex items-center rounded-lg px-3 text-sm font-semibold text-crm-blue hover:bg-brand-50">{bp.openProfile}</Link><button type="button" onClick={() => onEdit(buyer)} className="tap rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-crm-ink hover:bg-white">{bp.edit}</button></div>
       </div>}
       <div className="flex-1 overflow-y-auto p-5 sm:p-7">
         {query.isPending ? <Spinner label={bp.loadingBuyer} /> : query.isError ? <ErrorNote error={query.error} onRetry={() => void query.refetch()} /> : buyer ? <>
@@ -85,11 +85,11 @@ export function BuyerDrawer({ id, onClose, onEdit }: { id: string; onClose: () =
           </div>}
           {tab === 'Contacts' && <section className="rounded-2xl border border-line bg-surface-muted p-5"><h3 className="font-semibold text-crm-ink">{bp.primaryContact}</h3><p className="mt-1 text-sm text-slate-500">{bp.primaryContactHint}</p><dl className="mt-5 grid gap-4 sm:grid-cols-2"><Fact label={bp.name} value={buyer.contact_name} /><Fact label={bp.designation} value={buyer.designation} /><Fact label={bp.email} value={buyer.email} /><Fact label={bp.phone} value={buyer.phone} /><Fact label={bp.whatsapp} value={buyer.whatsapp} /></dl></section>}
           {tab === 'Requirements' && <div className="space-y-4"><section className="rounded-2xl border border-line bg-surface-muted p-5"><h3 className="font-semibold text-crm-ink">{bp.interestedProducts}</h3><Tags products={buyer.interested_products} /></section><section className="rounded-2xl border border-line bg-surface-muted p-5"><h3 className="font-semibold text-crm-ink">{bp.requirements}</h3><p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{buyer.requirements || bp.noRequirements}</p></section></div>}
-          {tab === 'Quotations' && (buyer.quotes.length ? <ul className="divide-y divide-slate-200 rounded-2xl border border-line bg-surface-muted">{buyer.quotes.map((quote) => <li key={quote.id} className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><Link to={`/quotes/${quote.id}`} className="font-semibold text-crm-blue hover:underline">{quote.quote_no ?? bp.draft}</Link><p className="mt-1 truncate text-xs text-slate-500">{quote.products || bp.noProductsListed} · {date(quote.activity_at)}</p></div><StatusBadge status={quote.status} /></li>)}</ul> : <div className="rounded-2xl border border-line bg-surface-muted p-5"><EmptyState title={bp.noQuotes} /></div>)}
+          {tab === 'Quotations' && (buyer.quotes.length ? <ul className="divide-y divide-slate-200 rounded-2xl border border-line bg-surface-muted">{buyer.quotes.map((quote) => <li key={quote.id} className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><Link to={quote.latest_state === 'draft' && !quote.quote_no ? `/quotes/${quote.id}/edit` : `/quotes/${quote.id}`} className="font-semibold text-crm-blue hover:underline">{quote.quote_no ?? bp.draft}</Link><p className="mt-1 truncate text-xs text-slate-500">{quote.products || bp.noProductsListed} · {date(quote.activity_at)}</p></div><StatusBadge status={quote.status} /></li>)}</ul> : <div className="rounded-2xl border border-line bg-surface-muted p-5"><EmptyState title={bp.noQuotes} /></div>)}
           {tab === 'Activity' && (buyer.activities.length ? <ol className="space-y-3">{buyer.activities.map((activity) => <li key={activity.id} className="rounded-2xl border border-line bg-surface-muted p-4"><div className="flex justify-between gap-3"><span className="font-semibold capitalize text-crm-ink">{activity.kind.replace('_', ' ')}</span><time className="text-xs text-slate-500">{dateTime(activity.happened_at)}</time></div>{activity.body && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{activity.body}</p>}{activity.quote_no && <p className="mt-2 text-xs text-slate-500">{bp.quotation(activity.quote_no)}{activity.user_name ? ` · ${activity.user_name}` : ''}</p>}</li>)}</ol> : <div className="rounded-2xl border border-line bg-surface-muted p-5"><EmptyState title={bp.noActivity} /></div>)}
         </> : null}
       </div>
-      {buyer && <div className="flex flex-wrap gap-2 border-t border-slate-200/70 p-4 sm:px-7"><Link to={`/quotes/new?buyer=${buyer.id}`} className="tap inline-flex items-center justify-center gap-2 rounded-xl bg-crm-blue px-4 text-sm font-semibold text-white hover:brightness-110"><Plus className="h-4 w-4" />{bp.createQuote}</Link><a href={buyer.email ? `mailto:${buyer.email}` : undefined} aria-disabled={!buyer.email} className={clsx('tap inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold', buyer.email ? 'bg-surface text-crm-ink hover:bg-white' : 'pointer-events-none text-fg-muted')}><Mail className="h-4 w-4" />{bp.emailAction}</a><a href={buyer.phone ? `tel:${buyer.phone.replace(/[^\d+]/g, '')}` : undefined} aria-disabled={!buyer.phone} className={clsx('tap inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold', buyer.phone ? 'bg-surface text-crm-ink hover:bg-white' : 'pointer-events-none text-fg-muted')}><Phone className="h-4 w-4" />{bp.callAction}</a></div>}
+      {buyer && <div className="safe-bottom flex flex-wrap gap-2 border-t border-slate-200/70 p-4 sm:px-7"><Link to={`/quotes/new?buyer=${buyer.id}`} className="tap inline-flex items-center justify-center gap-2 rounded-xl bg-crm-blue px-4 text-sm font-semibold text-white hover:brightness-110"><Plus className="h-4 w-4" />{bp.createQuote}</Link><a href={buyer.email ? `mailto:${buyer.email}` : undefined} aria-disabled={!buyer.email} className={clsx('tap inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold', buyer.email ? 'bg-surface text-crm-ink hover:bg-white' : 'pointer-events-none text-fg-muted')}><Mail className="h-4 w-4" />{bp.emailAction}</a><a href={buyer.phone ? `tel:${buyer.phone.replace(/[^\d+]/g, '')}` : undefined} aria-disabled={!buyer.phone} className={clsx('tap inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-semibold', buyer.phone ? 'bg-surface text-crm-ink hover:bg-white' : 'pointer-events-none text-fg-muted')}><Phone className="h-4 w-4" />{bp.callAction}</a></div>}
     </aside>
   </div>;
 }
@@ -130,7 +130,7 @@ export default function Buyers() {
   const buyersQuery = useBuyers({ archived: status === 'all' ? 'all' : status === 'archived' ? 'true' : 'false' });
   const activeBuyersQuery = useBuyers({ archived: 'false' });
   const summaryQuery = useBuyerSummary();
-  const quotesQuery = useQuery({ queryKey: ['buyers', 'kpi-quotes'], queryFn: () => api.get<QuoteList>('/quotes?limit=1000') });
+  const quotesQuery = useQuery({ queryKey: ['quotes', 'buyers-kpi'], queryFn: () => api.get<QuoteList>('/quotes?limit=1000') });
   const team = useTeam();
   const buyers = buyersQuery.data ?? [];
   const activeBuyers = activeBuyersQuery.data ?? [];
@@ -202,12 +202,15 @@ export default function Buyers() {
         {/* phone: one card per buyer (the 15-column table is for md and up) */}
         <ul className="divide-y divide-line md:hidden">{visible.map((buyer) => (
           <li key={buyer.id} className="flex items-start gap-3 px-4 py-3">
-            <button type="button" onClick={() => setDetailId(buyer.id)} className="min-w-0 flex-1 text-left">
+            {/* on a phone the card opens the full buyer page (quotes, inquiries, samples, orders, log) */}
+            <Link to={`/buyers/${buyer.id}`} className="min-w-0 flex-1 text-left">
               <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[11px] font-semibold text-slate-500">{buyer.buyer_code}</span><span className={clsx('inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold', STATUS_STYLE[buyerStatus(buyer)])}>{t.crm.statuses[buyerStatus(buyer)]}</span></div>
               <div className="mt-0.5 break-words font-bold text-crm-ink">{buyer.company_name}</div>
               <div className="mt-0.5 text-xs text-slate-500">{[buyer.city, buyer.country || buyer.state].filter(Boolean).join(', ') || '—'}{buyer.business_type ? ` · ${t.crm.businessTypes[buyer.business_type]}` : ''}</div>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600"><span>{stages[buyer.stage]}</span><FollowupPill value={buyer.next_followup} /><span>{bp.quotesShort(buyer.quote_count ?? 0)}</span></div>
-            </button>
+            </Link>
+            {(buyer.whatsapp || buyer.phone) && <a href={waLink(buyer.whatsapp || buyer.phone)} target="_blank" rel="noreferrer" aria-label={bp.whatsappAria(buyer.company_name)} className="tap grid shrink-0 place-items-center rounded-lg border border-line text-success hover:bg-surface-hover"><MessageCircle className="h-4 w-4" /></a>}
+            {buyer.phone && <a href={`tel:${buyer.phone.replace(/[^\d+]/g, '')}`} aria-label={bp.callAria(buyer.company_name)} className="tap grid shrink-0 place-items-center rounded-lg border border-line text-ink-secondary hover:bg-surface-hover"><Phone className="h-4 w-4" /></a>}
             <Link to={`/quotes/new?buyer=${buyer.id}`} aria-label={bp.quoteAria(buyer.company_name)} className="tap grid shrink-0 place-items-center rounded-lg border border-line text-crm-blue hover:bg-surface-hover"><Plus className="h-4 w-4" /></Link>
           </li>
         ))}</ul>

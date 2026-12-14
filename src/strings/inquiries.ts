@@ -4,6 +4,7 @@ import type { InquirySource, InquiryStatus } from '@/lib/types';
 export const inquiries = {
   title: 'Inquiries',
   subtitle: 'What buyers ask for, before a quotation is made.',
+  quoteCount: (n: number) => (n === 1 ? '1 quotation' : `${n} quotations`),
   add: 'New inquiry',
   addTitle: 'New inquiry',
   addSub: 'Record what the buyer asked for. You can quote it afterwards.',

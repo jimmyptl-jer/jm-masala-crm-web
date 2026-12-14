@@ -9,14 +9,16 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, Mail, MessageCircle, Phone, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Mail, MessageCircle, NotebookPen, Phone, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BuyerForm } from '@/components/BuyerForm';
 import { BuyerPipelineCard } from '@/components/buyers/BuyerPipelineCard';
+import { BuyerInquiries, BuyerOrders } from '@/components/buyers/BuyerRelated';
+import { ContactSheet } from '@/components/buyers/ContactSheet';
 import { BuyerSamples } from '@/components/buyers/BuyerSamples';
 import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
-import { hasRoute } from '@/lib/config';
+import { hasRoute, PROBE_ID } from '@/lib/config';
 import { StagePill } from '@/components/buyers/StagePill';
 import { Button, Card, EmptyState, ErrorNote, Sheet, Spinner, StatusBadge, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -129,6 +131,9 @@ export default function BuyerDetail() {
   // The "E-mail" sheet: the API sends from the business mailbox (no mailto:, which would use the device's own mail account).
   const [composing, setComposing] = useState(false);
   const crmMail = hasRoute('POST', '/emails');
+  // "Log" a call, WhatsApp, meeting or note with this buyer (POST /buyers/:id/activities), without leaving the page
+  const [logging, setLogging] = useState(false);
+  const logOn = hasRoute('POST', `/buyers/${PROBE_ID}/activities`);
 
   // GET /buyers/:id; only runs when an id exists.
   const query = useQuery({ queryKey: ['buyer', id], queryFn: () => api.get<BuyerDetailData>(`/buyers/${id}`), enabled: !!id });
@@ -195,7 +200,9 @@ export default function BuyerDetail() {
         <ContactButton href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null} icon={<Phone className="h-5 w-5" aria-hidden />} label={s.call} missing={s.noPhone} />
         <ContactButton href={digits(wa) ? waLink(wa) : null} icon={<MessageCircle className="h-5 w-5" aria-hidden />} label={s.whatsapp} missing={s.noWhatsapp} external />
         <ContactButton href={mail ? `mailto:${mail}` : null} icon={<Mail className="h-5 w-5" aria-hidden />} label={s.email} missing={s.noEmail} onClick={crmMail && mail && !b.archived ? () => setComposing(true) : undefined} />
+        {logOn && !b.archived && <ContactButton href="#log" icon={<NotebookPen className="h-5 w-5" aria-hidden />} label={s.logContact} missing="" onClick={() => setLogging(true)} />}
       </div>
+      {logging && <ContactSheet mode="log" buyers={[]} buyer={b} onClose={() => setLogging(false)} />}
       {crmMail && mail && <EmailComposeSheet open={composing} onClose={() => setComposing(false)} buyerId={b.id} buyerName={b.company_name} to={mail} />}
 
       {/* Starts a new quote for this buyer; the quote form reads ?buyer=<id> to pre-select them. */}
@@ -252,7 +259,11 @@ export default function BuyerDetail() {
         {quotes.length === 0 ? <EmptyState title={s.noQuotes} /> : <ul className="mt-2 divide-y divide-cream-200 pb-2">{quotes.map((q) => <QuoteRow key={q.id} q={q} />)}</ul>}
       </Card>
 
+      <BuyerInquiries buyerId={b.id} />
+
       <BuyerSamples buyerId={b.id} />
+
+      <BuyerOrders buyerId={b.id} />
 
       <Card className="p-4">
         <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{s.activityTitle}</h2>

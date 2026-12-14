@@ -27,7 +27,7 @@ const when = (iso: string) => `${date(iso)}, ${new Date(iso).toLocaleTimeString(
 const label = (r: ApprovalRow) => (r.draft && r.draft.revision > 0 ? `${r.quote_no ?? ''} ${a.revision(r.draft.revision)}`.trim() : a.draft);
 
 export default function Approvals() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, me } = useAuth();
   const toast = useToast();
   const invalidate = useInvalidateQuote();
   const [pending, setPending] = useState<Pending>(null);
@@ -68,7 +68,7 @@ export default function Approvals() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <Link to={`/quotes/${r.id}`} className="text-base font-semibold text-fg hover:underline">{r.buyer_name}</Link>
-              <div className="text-sm text-fg-muted">{[label(r), r.buyer_country, r.buyer_email ?? a.noEmail].filter(Boolean).join(' · ')}</div>
+              <div className="text-sm text-fg-muted">{label(r)} · <Link to={`/buyers/${r.buyer_id}`} className="text-crm-blue hover:underline">{a.buyerLink}</Link>{[r.buyer_country, r.buyer_email ?? a.noEmail].filter(Boolean).map((x) => ` · ${x}`).join('')}</div>
               {r.approval && <div className="text-sm text-fg-muted">{a.sentBy(r.approval.submitted_by_name, when(r.approval.submitted_at))}</div>}
               {r.approval?.note && <p className="mt-1 text-sm text-fg">“{r.approval.note}”</p>}
             </div>
@@ -106,7 +106,8 @@ export default function Approvals() {
           <div className="flex flex-wrap gap-2">
             {isAdmin && <Button disabled={!r.buyer_email} onClick={() => setPending({ row: r, action: 'send' })}>{a.approveSend}</Button>}
             {isAdmin && <Button variant="secondary" onClick={() => setPending({ row: r, action: 'issue' })}>{a.approveOnly}</Button>}
-            <Button variant="secondary" onClick={() => setPending({ row: r, action: 'return' })}>{isAdmin ? a.giveBack : a.takeBack}</Button>
+            {/* the API lets only an administrator or the person who sent it take it off the queue */}
+            {(isAdmin || !r.approval?.submitted_by || r.approval.submitted_by === me?.id) && <Button variant="secondary" onClick={() => setPending({ row: r, action: 'return' })}>{isAdmin ? a.giveBack : a.takeBack}</Button>}
             <Link to={`/quotes/${r.id}/edit`} className="tap inline-flex items-center rounded-md px-3 py-2 text-sm font-medium text-accent hover:underline">{a.open}</Link>
           </div>
         </Card>

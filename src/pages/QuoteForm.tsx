@@ -28,6 +28,7 @@ import { TotalsBar } from '@/components/quoteform/TotalsBar';
 import { ApiQuotePreview } from '@/components/quoteform/ApiQuotePreview';
 import { QuotePreview } from '@/components/quoteform/QuotePreview';
 import { SummaryPanel, type CheckItem } from '@/components/quoteform/SummaryPanel';
+import { useInvalidateQuote } from '@/components/quote/shared';
 import type { SendChoice } from '@/components/quote/SendPicker';
 import {
   EXPORT_CURRENCIES, INCOTERMS, OTHER, SHIPPING_KEYS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm,
@@ -142,7 +143,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const qc = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
-  // URL query string; only `?buyer=<id>` is read (see the preselect effect)
+  const invalidateQuote = useInvalidateQuote();
+  // URL query string: `?buyer=<id>` (see the preselect effect) and `?inquiry=<id>` (the inquiry a new quote answers; sent on create)
   const [sp] = useSearchParams();
 
   // shared lists/settings; buyers = active buyers only (the API default hides archived ones)
@@ -519,7 +521,13 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
       const id = quoteId ?? createdId.current;
       const saved = id
         ? await api.put<QuoteDetail>(`/quotes/${id}/draft`, body)
-        : await api.post<QuoteDetail>('/quotes', body);
+        : await api.post<QuoteDetail>('/quotes', { ...body, ...(sp.get('inquiry') ? { inquiry_id: sp.get('inquiry')! } : {}) });
+      if (!id && sp.get('inquiry')) {
+        // the inquiry now has a quote: its page and the "not yet quoted" lists change
+        void qc.invalidateQueries({ queryKey: ['inquiries'] });
+        void qc.invalidateQueries({ queryKey: ['inquiry'] });
+        void qc.invalidateQueries({ queryKey: ['dashboard'] });
+      }
       createdId.current = saved.id;
       // the answer carries the finished page and e-mail made by the API; the cached quote does not need to hold them
       setApiDoc(saved.document ?? null);
@@ -646,8 +654,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
         const res = await api.post<QuoteDetail>(`/quotes/${id}/issue`);
         qc.setQueryData(['quote', id], res);
         void qc.invalidateQueries({ queryKey: ['quote', id] });
-        void qc.invalidateQueries({ queryKey: ['quotes'] });
-        void qc.invalidateQueries({ queryKey: ['dashboard'] });
+        invalidateQuote(id);
         setIssueOpen(false);
         if (res.pdf?.status === 'failed') { toast(s.issuedPdfFailed, 'error'); setGoto(`/quotes/${id}`); return; }
         if (choice === 'none') { toast(s.issued); setGoto(`/quotes/${id}`); return; }
@@ -788,7 +795,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                   <Select label={s.currency} value="INR" disabled onChange={() => undefined} wrapperClassName="md:col-span-2"><option value="INR">INR</option></Select>
                 ) : (
                   <>
-                    <div className="grid grid-cols-2 gap-3 md:col-span-2 md:gap-x-4">
+                    <div className="grid gap-3 sm:grid-cols-2 md:col-span-2 md:gap-x-4">
                       <Select label={s.currency} value={form.currency} error={errors.currency} onChange={(e) => upd({ currency: e.target.value as Currency })}>
                         {EXPORT_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
                       </Select>
@@ -864,7 +871,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                 onProduct={(pid) => changeProduct(l.uid, pid)} onDuplicate={() => duplicateLine(l.uid)} onRemove={() => removeLine(l.uid)}
               />
             ))}
-            <button type="button" onClick={addLine} className="inline-flex items-center gap-1 text-sm font-bold text-paprika hover:text-paprika-700"><Plus className="h-4 w-4" aria-hidden />{s.addProduct}</button>
+            <button type="button" onClick={addLine} className="tap inline-flex items-center gap-1 text-sm font-bold text-paprika hover:text-paprika-700"><Plus className="h-4 w-4" aria-hidden />{s.addProduct}</button>
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3 text-sm text-ink-muted">
               <span>{s.linesFooter(form.lines.filter((l) => l.product_id).length)}</span>
               {calc && <span className="text-lg font-bold tabular-nums text-ink">{money(calc.subtotal, currency)}</span>}

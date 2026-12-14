@@ -30,7 +30,7 @@ export const ACTIVITY_ICON: Record<ActivityKind, ReactNode> = {
  * Hook returning a function that refreshes everything a quote change can affect.
  * @returns `(quoteId?) => void`. It invalidates ['quotes'] (the list) and ['dashboard'] (Today) always, and
  *   ['quote', quoteId] (the detail) only when an id is given. react-query then refetches whichever of those
- *   are on screen. Call it with NO id after deleting a quote (its own detail query would 404).
+ *   are on screen; also the buyer, inquiry and order lists that show quotes. Call it with NO id after deleting a quote (its own detail query would 404).
  * Used after status change, duplicate, log activity, revise, follow-up change, delete and PDF retry.
  */
 export function useInvalidateQuote() {
@@ -40,6 +40,11 @@ export function useInvalidateQuote() {
     void qc.invalidateQueries({ queryKey: ['quotes'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
     void qc.invalidateQueries({ queryKey: ['approvals'] });
+    // a quote change also shows on the buyer page, the inquiry it answers and the Orders page (won quotes without an order)
+    void qc.invalidateQueries({ queryKey: ['buyer'] });
+    void qc.invalidateQueries({ queryKey: ['inquiries'] });
+    void qc.invalidateQueries({ queryKey: ['inquiry'] });
+    void qc.invalidateQueries({ queryKey: ['orders'] });
   };
 }
 

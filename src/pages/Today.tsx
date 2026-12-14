@@ -13,23 +13,23 @@
  * market trend, samples, repeat-order timing, and the "send today's price list" broadcast. Nothing is calculated for money here.
  */
 import clsx from 'clsx';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Check, MessageCircle, Phone } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
+import { ContactSheet } from '@/components/buyers/ContactSheet';
 import { FxRateBar } from '@/components/FxRateBar';
 import { DailyRates } from '@/components/products/DailyRates';
 import { ColdPanel, IconAction, NewEnquiriesPanel, wantsOf } from '@/components/today/TodayPanels';
-import { Button, EmptyState, ErrorNote, Input, Select, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
+import { Button, EmptyState, ErrorNote, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
-import { revealFirstError } from '@/lib/formFeedback';
 import { buildChase, goingCold, type ChaseKind, type ChaseRow, type ChaseTone } from '@/lib/chase';
 import { isColdProspect } from '@/lib/crm';
-import { addDays, money, todayIST, waLink } from '@/lib/format';
+import { money, todayIST, waLink } from '@/lib/format';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { useBuyers, useProducts } from '@/lib/hooks';
-import type { ActivityKind, Buyer, Dashboard, QuoteList } from '@/lib/types';
+import type { Buyer, Dashboard, QuoteList } from '@/lib/types';
 import { t } from '@/strings';
 
 const c = t.today;
@@ -37,7 +37,6 @@ const c = t.today;
 type Filter = 'all' | Exclude<ChaseKind, 'today'>;
 const FILTERS: Filter[] = ['all', 'overdue', 'quote', 'sample', 'new'];
 type Tab = 'chase' | 'overdue' | 'new' | 'cold' | 'rates';
-const KINDS: ActivityKind[] = ['call', 'whatsapp', 'email', 'meeting', 'note'];
 
 /** Morning, afternoon or evening for the current hour in India (NFR-12). */
 function dayPart(): 'morning' | 'afternoon' | 'evening' {
@@ -80,73 +79,6 @@ function Kpi({ label, value, sub, hero, tone, progress, subTone, active, onOpen 
   );
 }
 
-/** Sheet used by both "Mark as done" and "+ Log contact": how you contacted them, what happened, and (done only) the next follow-up. */
-function ContactSheet({ mode, buyers, buyer, onClose, onSaved }: { mode: 'done' | 'log'; buyers: Buyer[]; buyer?: Buyer; onClose: () => void; onSaved: (id: string) => void }) {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const [buyerId, setBuyerId] = useState(buyer?.id ?? '');
-  const [kind, setKind] = useState<ActivityKind>('call');
-  const [body, setBody] = useState('');
-  const [next, setNext] = useState(addDays(todayIST(), 3));
-  const [nextAction, setNextAction] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [fatal, setFatal] = useState<unknown>(null);
-
-  const submit = async () => {
-    const e: Record<string, string> = {};
-    if (!buyerId) e.buyer = c.buyerRequired;
-    if (!body.trim()) e.body = c.outcomeRequired;
-    setErrors(e);
-    if (busy) return;
-    if (Object.keys(e).length) { toast(t.common.fixFields, 'error'); revealFirstError(document.querySelector('[role="dialog"]')); return; }
-    setBusy(true);
-    setFatal(null);
-    try {
-      await api.post(`/buyers/${buyerId}/activities`, { kind, body: body.trim() });
-      if (mode === 'done') await api.patch(`/buyers/${buyerId}`, { next_followup: next || null, next_action: nextAction.trim() || null });
-      await Promise.all([qc.invalidateQueries({ queryKey: ['buyers'] }), qc.invalidateQueries({ queryKey: ['quotes'] }), qc.invalidateQueries({ queryKey: ['dashboard'] })]);
-      toast(c.savedToast);
-      onSaved(buyerId);
-      onClose();
-    } catch (err) {
-      setFatal(err);
-      toast(errorMessage(err) || c.saveFailed, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Sheet open onClose={onClose} title={mode === 'done' ? c.doneTitle : c.logTitle}>
-      <form className="space-y-3" noValidate onSubmit={(ev) => { ev.preventDefault(); void submit(); }}>
-        <p className="text-sm text-ink-muted">{mode === 'done' && buyer ? c.doneSubtitle(buyer.company_name) : c.logSubtitle}</p>
-        {!buyer && (
-          <Select label={c.buyer} value={buyerId} onChange={(e) => setBuyerId(e.target.value)} error={errors.buyer}>
-            <option value="">{c.chooseBuyer}</option>
-            {buyers.map((b) => <option key={b.id} value={b.id}>{b.company_name}</option>)}
-          </Select>
-        )}
-        <Select label={c.kind} value={kind} onChange={(e) => setKind(e.target.value as ActivityKind)}>
-          {KINDS.map((k) => <option key={k} value={k}>{t.common.activityKind[k]}</option>)}
-        </Select>
-        <Textarea label={c.outcome} placeholder={c.outcomePlaceholder} value={body} onChange={(e) => setBody(e.target.value)} error={errors.body} />
-        {mode === 'done' && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Input type="date" label={c.nextDate} value={next} min={todayIST()} onChange={(e) => setNext(e.target.value)} />
-            <Input label={c.nextAction} optional placeholder={c.nextActionPlaceholder} value={nextAction} onChange={(e) => setNextAction(e.target.value)} />
-          </div>
-        )}
-        {fatal !== null && <ErrorNote error={fatal} />}
-        <div className="flex gap-2 pt-1">
-          <Button variant="secondary" className="flex-1" onClick={onClose} disabled={busy}>{c.cancel}</Button>
-          <Button type="submit" className="flex-1" loading={busy}>{busy ? c.saving : c.save}</Button>
-        </div>
-      </form>
-    </Sheet>
-  );
-}
-
 /** Dashboard screen. Local state: Me/Team, the chase filter, and which contact sheet is open. */
 export default function Today() {
   const { me } = useAuth();
@@ -155,7 +87,7 @@ export default function Today() {
   const [scope, setScope] = useState<'me' | 'team'>('me');
   const [filter, setFilter] = useState<Filter>('all');
   const [tab, setTab] = useState<Tab>('chase');
-  const [sheet, setSheet] = useState<{ mode: 'done' | 'log'; buyer?: Buyer } | null>(null);
+  const [sheet, setSheet] = useState<{ mode: 'done' | 'log'; buyer?: Buyer; quoteId?: string } | null>(null);
   const { done, add } = useDoneToday(today);
 
   const buyersQ = useBuyers({ archived: 'false' });
@@ -173,7 +105,9 @@ export default function Today() {
   const chase = useMemo(() => buildChase(mine, quotes.filter((q) => mineIds.has(q.buyer_id)), (dash.data?.due ?? []).filter((d) => mineIds.has(d.buyer_id)), today), [mine, mineIds, quotes, dash.data, today]);
   const cold = useMemo(() => goingCold(mine, today), [mine, today]);
 
-  const doneNow = done.filter((id) => mineIds.has(id)).length;
+  // buyers marked done today that have left the list (one still listed, e.g. for another reason, is counted once, in `left`)
+  const chaseIds = useMemo(() => new Set(chase.map((r) => r.buyer.id)), [chase]);
+  const doneNow = done.filter((id) => mineIds.has(id) && !chaseIds.has(id)).length;
   const left = chase.length;
   const total = doneNow + left;
   const overdue = chase.filter((r) => r.kind === 'overdue').length;
@@ -217,6 +151,9 @@ export default function Today() {
       {!dashOn && <p role="status" className="rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{c.dashboardUnavailable}</p>}
       {quotesQ.data && quotesQ.data.total > quotes.length && <p role="status" className="rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{t.common.listTruncated(quotes.length, quotesQ.data.total)}</p>}
       {buyersQ.isError && <ErrorNote error={buyersQ.error} onRetry={() => void buyersQ.refetch()} />}
+      {/* without these the chase list would wrongly look "all clear" */}
+      {dash.isError && <ErrorNote error={dash.error} onRetry={() => void dash.refetch()} />}
+      {quotesQ.isError && <ErrorNote error={quotesQ.error} onRetry={() => void quotesQ.refetch()} />}
       {loading && !buyersQ.isError && <Spinner />}
 
       {!loading && !buyersQ.isError && (
@@ -250,13 +187,13 @@ export default function Today() {
                       ))}
                     </div>
                   </div>
-                  <ChaseTable rows={shown} onDone={logOn ? (b) => setSheet({ mode: 'done', buyer: b }) : undefined} onQuote={(b) => navigate(`/quotes/new?buyer=${b.id}`)} />
+                  <ChaseTable rows={shown} onDone={logOn ? (r) => setSheet({ mode: 'done', buyer: r.buyer, quoteId: r.quoteId }) : undefined} onQuote={(b) => navigate(`/quotes/new?buyer=${b.id}`)} />
                 </>
               )}
               {tab === 'overdue' && (
                 <>
                   <div className="px-5 py-4"><h2 className="text-[17px] font-bold leading-6 text-ink">{c.overdueTitle}</h2><p className="text-sm text-ink-muted">{c.overdueHint}</p></div>
-                  <ChaseTable rows={overdueRows} onDone={logOn ? (b) => setSheet({ mode: 'done', buyer: b }) : undefined} onQuote={(b) => navigate(`/quotes/new?buyer=${b.id}`)} />
+                  <ChaseTable rows={overdueRows} onDone={logOn ? (r) => setSheet({ mode: 'done', buyer: r.buyer, quoteId: r.quoteId }) : undefined} onQuote={(b) => navigate(`/quotes/new?buyer=${b.id}`)} />
                 </>
               )}
               {tab === 'new' && (
@@ -330,7 +267,7 @@ export default function Today() {
         </>
       )}
 
-      {sheet && <ContactSheet mode={sheet.mode} buyers={mine} buyer={sheet.buyer} onClose={() => setSheet(null)} onSaved={add} />}
+      {sheet && <ContactSheet mode={sheet.mode} buyers={mine} buyer={sheet.buyer} quoteId={sheet.quoteId} onClose={() => setSheet(null)} onSaved={add} />}
     </div>
   );
 }
@@ -343,11 +280,13 @@ function ChaseLine({ row, onDone, onQuote }: { row: ChaseRow; onDone?: () => voi
   const wa = b.whatsapp ?? b.phone;
   const callNo = b.phone ? b.phone.replace(/[^\d+]/g, '') : '';
   return (
-    <tr className="h-[72px] hover:bg-surface-hover">
+    <tr className="hover:bg-surface-hover md:h-[72px]">
       <td className="px-5"><Link to={`/buyers/${b.id}`} className="font-bold text-ink hover:underline">{b.company_name}</Link><div className="text-ink-muted">{b.country ?? b.state ?? '—'}</div></td>
       <td className="px-3"><div className="text-ink-secondary">{wants.length ? wants.join(', ') : <span className="text-ink-muted">{c.noWants}</span>}</div></td>
       <td className={clsx('px-3 tabular-nums', since !== null && since > 10 ? 'font-bold text-danger-ink' : 'text-ink-secondary')}>{since === null ? c.noContact : c.daysAgo(since)}</td>
-      <td className="px-3"><span className={clsx('inline-flex h-6 items-center rounded-full px-2.5 text-xs font-bold', TONE[row.tone])}>{row.label}</span></td>
+      <td className="px-3">{row.quoteId
+        ? <Link to={`/quotes/${row.quoteId}`} aria-label={c.openQuoteAria(b.company_name)} className={clsx('inline-flex min-h-6 items-center rounded-full px-2.5 text-xs font-bold underline-offset-2 hover:underline', TONE[row.tone])}>{row.label}</Link>
+        : <span className={clsx('inline-flex h-6 items-center rounded-full px-2.5 text-xs font-bold', TONE[row.tone])}>{row.label}</span>}</td>
       <td className="px-5">
         <div className="flex items-center justify-end gap-2">
           {row.kind === 'new' ? (
@@ -366,18 +305,18 @@ function ChaseLine({ row, onDone, onQuote }: { row: ChaseRow; onDone?: () => voi
 }
 
 /** The chase table (also used by the Overdue tab): one ChaseLine per row, or the empty message. */
-function ChaseTable({ rows, onDone, onQuote }: { rows: ChaseRow[]; onDone?: (b: Buyer) => void; onQuote: (b: Buyer) => void }) {
+function ChaseTable({ rows, onDone, onQuote }: { rows: ChaseRow[]; onDone?: (r: ChaseRow) => void; onQuote: (b: Buyer) => void }) {
   if (rows.length === 0) return <div className="border-t border-line px-5 py-8"><EmptyState title={c.chaseEmpty}>{c.chaseEmptyHint}</EmptyState></div>;
   return (
-    <div className="overflow-x-auto">
-      <table className="rt w-full min-w-[820px] text-left text-[13.5px]">
+    <div className="md:overflow-x-auto">
+      <table className="rt w-full text-left text-[13.5px] md:min-w-[820px]">
         <thead className="border-y border-line bg-surface-muted">
           <tr className="h-9 text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted">
             <th className="px-5">{c.colBuyer}</th><th className="px-3">{c.colWants}</th><th className="px-3">{c.colLast}</th><th className="px-3">{c.colWhy}</th><th className="px-5 text-right">{c.colAction}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {rows.map((r) => <ChaseLine key={r.buyer.id} row={r} onDone={onDone ? () => onDone(r.buyer) : undefined} onQuote={() => onQuote(r.buyer)} />)}
+          {rows.map((r) => <ChaseLine key={r.buyer.id} row={r} onDone={onDone ? () => onDone(r) : undefined} onQuote={() => onQuote(r.buyer)} />)}
         </tbody>
       </table>
     </div>

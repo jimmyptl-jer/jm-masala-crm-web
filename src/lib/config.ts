@@ -69,8 +69,6 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['POST', /^\/inquiries\/draft-quotes$/],
   // terms templates of the quote form
   ['*', /^\/terms-templates(\/[0-9a-f]{24})?(\?|$)/],
-  // the business mailbox copied into the CRM: list, status, sync now, one message, link / set aside, make an inquiry
-  ['*', /^\/inbox(\/(status|sync|[^/?]+(\/inquiry)?))?(\?|$)/],
   // e-mails to buyers from the business mailbox: write, the queue, approve / return
   ['*', /^\/emails(\/[0-9a-f]{24}(\/(approve|return))?)?(\?|$)/],
   // the approval queue, and a draft quote from an inquiry at today's Daily rates
