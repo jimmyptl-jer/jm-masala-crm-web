@@ -394,6 +394,8 @@ export interface Revision {
   terms_template_id?: string | null;
   /** True when the PDF for this revision has been generated and can be fetched (see pdfUrl in lib/api.ts). */
   pdf_ready: boolean;
+  /** The copy of this issued PDF in Google Drive (made by the API within a few minutes of issue); null until then or when Drive is off. */
+  drive_url?: string | null;
   /** ISO timestamp when issued; null for a draft. */
   issued_at: string | null;
   issued_by_name: string | null;
@@ -962,7 +964,7 @@ export interface OrderDetailT {
   id: string; order_no: string; quote_id: string; quote_number: string; buyer_id: string; buyer_name: string | null; buyer_email: string | null; buyer_country: string | null;
   type: QuoteType; status: string; tolerance_pct: number; pi_no: string | null; created_by_name: string; created_at: string; updated_at: string;
   pi: {
-    state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; pdf_ready: boolean; currency: string; incoterm: string | null;
+    state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; pdf_ready: boolean; drive_url?: string | null; currency: string; incoterm: string | null;
     port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
     freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
     lines: { id: string; product_id: string; product_name: string; grade: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];

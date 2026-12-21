@@ -108,6 +108,7 @@ export const quoteDetail = {
   pdfRetried: 'PDF created',
   pdfRetryFailed: 'The PDF could not be created. Please try again.',
   pdfOpen: 'Open PDF',
+  openInDrive: 'Open in Drive',
   pdfFrameTitle: (n: string) => `PDF of quote ${n}`,
   pdfDraftHint: 'The PDF is made when the revision is issued.',
 

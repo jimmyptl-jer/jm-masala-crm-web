@@ -80,6 +80,11 @@ export function PdfPanel({ quoteId, revision }: { quoteId: string; revision: Rev
       <h3 className="mb-3 text-[17px] font-bold leading-6 text-ink">{d.pdfTitle}</h3>
       {link.isLoading && <Spinner label={d.pdfLoading} />}
       {link.isError && <ErrorNote error={link.error} onRetry={() => void link.refetch()} />}
+      {revision.drive_url && (
+        <ExternalButton className="mb-3 w-full md:w-auto" href={revision.drive_url} target="_blank" rel="noopener noreferrer">
+          <ExternalLink className="h-4 w-4" aria-hidden />{d.openInDrive}
+        </ExternalButton>
+      )}
       {link.data && (
         wide ? (
           <iframe src={link.data.url} title={d.pdfFrameTitle(revision.number ?? '')} className="h-[75vh] w-full rounded-lg border border-cream-200 bg-white" />

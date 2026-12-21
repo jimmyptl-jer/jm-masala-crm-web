@@ -20,7 +20,7 @@ export const orders = {
   editPi: 'Edit Proforma Invoice', savePi: 'Save', piSaved: 'Proforma Invoice saved',
   issuePi: 'Issue Proforma Invoice', issueTitle: 'Issue this Proforma Invoice?', issueText: 'It gets its number and is frozen: it can no longer be changed, and the order becomes Confirmed.', issued: 'Proforma Invoice issued', issuedPdfFailed: (why: string) => `Proforma Invoice issued, but its PDF could not be made${why ? ` (${why})` : ''}. Open PDF tries again.`,
   yes: 'Yes', cancel: 'Cancel',
-  pdf: 'Open PDF', sendPi: 'Send to buyer', sent: (to: string) => `Sent to ${to}`, sendTitle: 'Send the Proforma Invoice?', sendText: (to: string) => `It will be e-mailed to ${to} from the business mailbox.`,
+  pdf: 'Open PDF', openInDrive: 'Open in Drive', sendPi: 'Send to buyer', sent: (to: string) => `Sent to ${to}`, sendTitle: 'Send the Proforma Invoice?', sendText: (to: string) => `It will be e-mailed to ${to} from the business mailbox.`,
   needAdmin: 'Only an administrator can issue it.',
   preview: 'Preview',
   lines: 'Products', qty: 'Quantity', rate: 'Rate', packing: 'Packing', amount: 'Amount', total: 'Total',
