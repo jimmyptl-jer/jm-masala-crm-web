@@ -9,7 +9,7 @@
 
 import { lazy } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
-import { RecoveryRedirect, RequireAdmin, RequireAuth } from '@/auth/AuthProvider';
+import { RequireAdmin, RequireAuth } from '@/auth/AuthProvider';
 import { Layout } from '@/components/Layout';
 import { CREATE_ADMIN_PATH } from '@/lib/config';
 import CreateAdmin from '@/pages/CreateAdmin';
@@ -45,11 +45,8 @@ const Orders = lazy(() => import('@/pages/Orders'));
 const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const Today = lazy(() => import('@/pages/Today'));
 
-/**
- * Top-level route element: renders <RecoveryRedirect /> (watches for the password-recovery event and sends
- * the user to /reset-password) and then whichever child route matched. Has no UI of its own.
- */
-const Root = () => (<><RecoveryRedirect /><Outlet /></>);
+/** Top-level route element: renders whichever child route matched. Has no UI of its own. */
+const Root = () => <Outlet />;
 
 /**
  * The app's route table (SRS section 8). A DATA router (createBrowserRouter) is required, because

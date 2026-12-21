@@ -1,7 +1,7 @@
 # Putting the app on a free Oracle Cloud server
 
 One small server runs everything: the app (API, quote PDFs and the web screens) plus Caddy, which gives you the
-`https://` address. The database stays on Supabase and the files stay in your S3 bucket, so the server holds nothing
+`https://` address. The database stays on MongoDB Atlas and the files stay in your S3 bucket, so the server holds nothing
 that cannot be rebuilt.
 
 Allow about an hour the first time. Every step says what you should see when it worked.
@@ -94,7 +94,7 @@ docker compose up -d --build
 * **Idle servers:** Oracle can stop a free server that sits almost idle for a long time. Use the app weekly, or
   ask me to add a small scheduled job that keeps it busy.
 * **Back up the server once** (Instance → **More actions → Create boot volume backup**), so rebuilding is quick.
-* **Data safety:** quotes and buyers live in Supabase, files in S3. Keep your Supabase and AWS accounts secure.
+* **Data safety:** quotes, buyers and users live in MongoDB Atlas, files in S3. Keep your Atlas and AWS accounts secure.
 * **Passwords:** the sign-in passwords are fixed in the code (`api/src/services/simple-auth.ts`, as hashes). Change
   them before real customers' data is in the app.
 * **Keys shown in chat:** rotate the database password, the S3 key and the Gmail app password, then update `.env` and run

@@ -1,7 +1,7 @@
 /**
- * End-to-end tests: a real Chrome drives the real web app against the real API and Supabase sign-in. Needs the web app (E2E_BASE_URL,
+ * End-to-end tests: a real Chrome drives the real web app against the real API and its sign-in. Needs the web app (E2E_BASE_URL,
  * default http://localhost:5173) and the API (E2E_API_URL, default http://localhost:3000/api/v1) running, and E2E_EMAIL / E2E_PASSWORD:
- * an administrator's Supabase sign-in (use a test account).
+ * an administrator's CRM e-mail and password (use a test account).
  *   npm run e2e         opens a visible Chrome window and runs every test in it, slowed down a little (E2E_SLOWMO, default 250 ms)
  *   npm run e2e:fast    the same tests, headless and at full speed
  *   npm run e2e:report  opens the HTML report with a screenshot per test

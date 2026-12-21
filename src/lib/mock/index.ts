@@ -109,6 +109,11 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
 
   // ---- who am I / settings / lookups ----
   if (method === 'GET' && path === '/me') return out(ME);
+  // sample data: any e-mail and password sign in as the sample administrator
+  if (method === 'POST' && path === '/auth/login') return out({ token: 'sample-session', expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(), user: ME });
+  if (method === 'POST' && (path === '/auth/logout' || path === '/auth/reset' || path === '/auth/password')) return undefined as T;
+  if (method === 'POST' && path === '/auth/forgot') return out({ status: 'sent' });
+  if (method === 'POST' && path === '/signup') return out({ status: 'pending' });
   if (method === 'GET' && path === '/users') return out({ data: USERS });
   if (method === 'GET' && path === '/team') return out({ data: TEAM });
   if (method === 'GET' && path === '/settings') return out(SETTINGS);

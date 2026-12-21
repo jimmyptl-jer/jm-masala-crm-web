@@ -1,8 +1,7 @@
 /**
  * Sign-in screen (route /login, public) including the "forgot password" request.
- * Auth goes straight to Supabase (signInWithPassword, resetPasswordForEmail via lib/supabase.ts); no call
- * to our Express API here. After sign-in AuthProvider loads the profile (GET /me). Also exports AuthShell,
- * the brand frame reused by ResetPassword.
+ * Signs in with the API (POST /auth/login through useAuth().signIn) and asks for a reset link with
+ * POST /auth/forgot. Also exports AuthShell, the brand frame reused by the other sign-in screens.
  * AUTH_BYPASS (lib/config.ts): this screen is skipped; visiting /login redirects to /.
  * Composes Input, Button, Card from ui.tsx. SRS: FR-01 (login, stay signed in), FR-02.
  */
@@ -12,7 +11,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, Input } from '@/components/ui';
 import { AUTH_BYPASS } from '@/lib/config';
-import { supabase } from '@/lib/supabase';
+import { ApiError, api } from '@/lib/api';
 import { t } from '@/strings';
 
 // Shorthand for the login strings.
@@ -41,19 +40,18 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
  * Sign-in screen (route /login, public) with a "Forgot password?" mode that sends a reset email.
  * AUTH_BYPASS mode: there is no login; if bypass is on, or a session already exists, the component
  * immediately redirects (to / in bypass mode, otherwise back to where the user came from).
- * Sign in: email + password (with a "show password" checkbox) -> supabase.auth.signInWithPassword (this
- * talks to Supabase, not our API) -> on success navigate to `from` (replace). The session listener in
- * AuthProvider then loads the profile with GET /me. Wrong credentials show one generic message (s.invalid)
- * so it does not reveal which part was wrong; other failures show a "could not sign in" message.
- * Forgot password: email -> supabase.auth.resetPasswordForEmail with redirectTo <this site>/reset-password.
+ * Sign in: email + password (with a "show password" checkbox) -> POST /auth/login -> on success navigate to
+ * `from` (replace). Wrong credentials show one generic message (s.invalid) so it does not reveal which part
+ * was wrong; a pending or deactivated account shows s.pending; other failures a "could not sign in" message.
+ * Forgot password: email -> POST /auth/forgot; the API e-mails a one-hour link to /reset-password.
  * The confirmation is ALWAYS shown, even if the email has no account or the call failed, so the screen
  * never reveals which emails exist.
  * Local state: mode ('signin' | 'forgot'), email, password, showPw, busy (disables submit while a request
  * runs), error (form-level message), fieldErrors (per-input messages), sent (reset email confirmation).
  */
 export default function Login() {
-  // Current Supabase session (null when signed out; always null in bypass mode).
-  const { signedIn } = useAuth();
+  // Whether this device is signed in (always false in bypass mode), and the sign-in call.
+  const { signedIn, signIn: startSession } = useAuth();
   const navigate = useNavigate();
   const loc = useLocation();
   // RequireAuth redirects here with the page the user wanted in navigation state (`from`).
@@ -70,7 +68,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   // "Show password" checkbox: switches the input between text and password.
   const [showPw, setShowPw] = useState(false);
-  // True while a Supabase request is running (disables the submit button).
+  // True while a request is running (disables the submit button).
   const [busy, setBusy] = useState(false);
   // Form-level error shown in a red box (wrong credentials / sign-in failed).
   const [error, setError] = useState<string | null>(null);
@@ -85,9 +83,8 @@ export default function Login() {
 
   /**
    * Sign-in form submit. Ignored while busy. Checks that email and password are filled (messages under the
-   * inputs), then calls supabase.auth.signInWithPassword. Invalid credentials (HTTP 400/401 or code
-   * invalid_credentials) -> s.invalid; any other failure or exception -> s.signInFailed. Success ->
-   * navigate(from, { replace: true }).
+   * inputs), then POST /auth/login. 401 -> s.invalid; 403 account_inactive -> s.pending; anything else ->
+   * s.signInFailed. Success -> navigate(from, { replace: true }).
    * @param ev — submit event.
    */
   const signIn = async (ev: FormEvent) => {
@@ -105,24 +102,18 @@ export default function Login() {
     if (fe.email || fe.password) return;
     setBusy(true);
     try {
-      const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (err) {
-        setError(err.status === 400 || err.status === 401 || err.code === 'invalid_credentials' ? s.invalid : s.signInFailed);
-        return;
-      }
+      await startSession(email.trim(), password);
       navigate(from, { replace: true });
     } catch (e) {
-      setError(s.signInFailed);
+      setError(e instanceof ApiError && e.status === 401 ? s.invalid : e instanceof ApiError && e.code === 'account_inactive' ? s.pending : s.signInFailed);
     } finally {
       setBusy(false);
     }
   };
 
   /**
-   * Forgot-password submit. Needs an email. Calls supabase.auth.resetPasswordForEmail(email, { redirectTo:
-   * <origin>/reset-password }); any failure is deliberately ignored, and in every case the confirmation is
-   * shown (`sent`). The email link brings the user to /reset-password (see RecoveryRedirect in
-   * AuthProvider).
+   * Forgot-password submit. Needs an email. Calls POST /auth/forgot; any failure is deliberately ignored, and
+   * in every case the confirmation is shown (`sent`). The e-mailed link opens /reset-password?token=...
    * @param ev — submit event.
    */
   const sendReset = async (ev: FormEvent) => {
@@ -132,7 +123,7 @@ export default function Login() {
     setFieldErrors({});
     setBusy(true);
     try {
-      await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+      await api.post('/auth/forgot', { email: email.trim() });
     } catch {
       /* deliberately ignored: the answer never reveals whether the email has an account */
     } finally {

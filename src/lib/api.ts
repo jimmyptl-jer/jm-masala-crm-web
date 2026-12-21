@@ -2,15 +2,15 @@
  * Client for the quotes API: every screen talks to the backend through `api` (get / post / put / patch /
  * del / upload / download), plus the helpers `qs` (query strings), `pdfUrl` (signed PDF link) and the error
  * class `ApiError`.
- * Two modes. Live (VITE_API_URL set): the calls listed in lib/config.ts (LIVE_ROUTES) go to the real API with the Supabase
- * access token; any other call throws ApiError(501, 'not_available') and never answers from sample data. Sample-data mode
+ * Two modes. Live (VITE_API_URL set): the calls listed in lib/config.ts (LIVE_ROUTES) go to the real API with the session
+ * token (lib/session.ts); any other call throws ApiError(501, 'not_available') and never answers from sample data. Sample-data mode
  * (VITE_API_URL empty, dev or the explicit demo build): every call answers from the in-memory sample data in lib/mock.
  * Errors: a failed call throws an ApiError built from { error: { code, message, fields? } }.
  * Used by lib/hooks.ts, auth/AuthProvider.tsx, pages/*, components/*.
  */
 
 import { API_URL, isLive, LIVE_MODE } from './config';
-import { supabase } from './supabase';
+import { clearToken, getToken } from './session';
 import { mockRequest } from './mock';
 
 /**
@@ -28,12 +28,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Signs out only when Supabase confirms the current session is no longer valid (a network failure does not sign anyone out). */
-async function endSessionIfInvalid(): Promise<void> {
-  const { error } = await supabase.auth.getUser();
-  if (error && [400, 401, 403].includes(error.status ?? 0)) await supabase.auth.signOut();
-}
-
 /**
  * The one place every JSON and form request goes through; `api.get` etc. are thin wrappers.
  * @param method — HTTP method. @param path — path starting with '/', query string included (see qs()).
@@ -46,8 +40,8 @@ async function request<T>(method: string, path: string, body?: unknown, isForm =
     return mockRequest<T>(method, path, body instanceof FormData ? undefined : body);
   }
 
-  // real API: the Supabase access token of the signed-in person (the client renews it before it expires)
-  const token = (await supabase.auth.getSession()).data.session?.access_token ?? null;
+  // real API: the session token of the signed-in person
+  const token = getToken();
   const res = await fetch(`${API_URL}${path}`, {
     method,
     headers: {
@@ -60,10 +54,8 @@ async function request<T>(method: string, path: string, body?: unknown, isForm =
   const ct = res.headers.get('content-type') ?? '';
   const data = ct.includes('application/json') ? await res.json().catch(() => null) : null;
   if (!res.ok) {
-    // a token the API rejects: end the Supabase session (back to the sign-in screen) only when Supabase itself says the session is
-    // invalid. If Supabase still accepts it, the API is the problem (for example it points at another Supabase project or is an old
-    // copy), and signing out would also log out every other tab that shares this browser's session.
-    if (res.status === 401 && token) void endSessionIfInvalid();
+    // the API no longer knows this session (expired, signed out elsewhere, password changed): forget it, back to the sign-in screen
+    if (res.status === 401 && token && getToken() === token) clearToken();
     const e = data?.error;
     throw new ApiError(res.status, e?.code ?? 'error', e?.message ?? `Request failed (${res.status})`, e?.fields);
   }
@@ -106,7 +98,7 @@ export const api = {
    */
   async download(path: string, filename: string): Promise<void> {
     if (!isLive('GET', path)) throw new ApiError(501, 'not_available', 'This is not available yet');
-    const token = (await supabase.auth.getSession()).data.session?.access_token ?? null;
+    const token = getToken();
     const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!res.ok) {
       const data = (res.headers.get('content-type') ?? '').includes('application/json') ? await res.json().catch(() => null) : null;

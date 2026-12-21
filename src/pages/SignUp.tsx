@@ -1,14 +1,14 @@
 /**
- * Sign-up page: /sign-up (public). A new person creates their own Supabase account (full name, e-mail, password). They get NO access to
- * the CRM yet: the first time they sign in the app records them as a pending user (AuthProvider calls POST /signup/request) and shows
- * "waiting for approval" until an administrator approves them in Settings > Users. Needs "Allow new users to sign up" on in Supabase.
- * With e-mail confirmation on there is no session after sign-up; the page asks the person to confirm the e-mail and then sign in.
+ * Sign-up page: /sign-up (public). A new person enters full name, e-mail and password; POST /signup records them as a pending user with
+ * NO access to the CRM until an administrator approves them in Settings > Users (the administrators get an e-mail). The API answers the
+ * same way for an address that already has an account (that person gets a password-reset link instead), so the page always says
+ * "request received".
  */
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Input } from '@/components/ui';
-import { supabase } from '@/lib/supabase';
+import { ApiError, api } from '@/lib/api';
 import { t } from '@/strings';
 import { AuthShell } from './Login';
 
@@ -16,7 +16,6 @@ const s = t.signup;
 
 export default function SignUp() {
   const { signedIn } = useAuth();
-  const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,14 +41,11 @@ export default function SignUp() {
     if (Object.keys(fe).length) return;
     setBusy(true);
     try {
-      const { data, error: err } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim() } } });
-      if (err) { setError(err.status === 422 || /signups? (not allowed|disabled)/i.test(err.message) ? s.signupsOff : err.message || s.failed); return; }
-      // an e-mail that already has an account comes back without an error and without identities
-      if (data.user && data.user.identities?.length === 0) { setError(s.exists); return; }
-      if (data.session) { navigate('/', { replace: true }); return; }
+      await api.post('/signup', { full_name: fullName.trim(), email: email.trim(), password });
       setConfirmSent(true);
-    } catch {
-      setError(s.failed);
+    } catch (e) {
+      if (e instanceof ApiError && e.fields) setErrors({ fullName: e.fields.full_name ?? '', email: e.fields.email ?? '', password: e.fields.password ?? '' });
+      setError(e instanceof ApiError && e.status === 429 ? e.message : s.failed);
     } finally {
       setBusy(false);
     }

@@ -90,8 +90,8 @@ function UserEditor({ user, onClose }: { user: UserRow; onClose: () => void }) {
 
 /**
  * "Users" section of Settings (admin): lists everyone with name, role badge and email, each with an Edit
- * button that opens UserEditor in a Sheet. New users are created in the Supabase dashboard, not here (the
- * note at the top says so).
+ * button that opens UserEditor in a Sheet. New people sign up themselves at /sign-up (the note at the top
+ * says so) or are added with the API's `npm run add-user`.
  * Data: GET /users (admin only), react-query key ['users']. Shows a spinner while loading, an ErrorNote
  * with Retry on failure and an empty-state if there are no users.
  * Local state: editing = the user being edited (null = sheet closed). The editor has key={user.id} so it

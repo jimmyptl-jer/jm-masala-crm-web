@@ -1,10 +1,10 @@
 # Image for the web service: a multi-stage build that compiles the React/Vite site and serves it with
 # nginx (see nginx.conf). Built and deployed on its own:
-#   docker build --build-arg VITE_API_URL=https://<api>/api/v1 \n#     --build-arg VITE_SUPABASE_URL=... --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=... -t jm-masala-web ./web
-# Login is through Supabase, so pass --build-arg VITE_SUPABASE_URL=... --build-arg VITE_SUPABASE_PUBLISHABLE_KEY=...
+#   docker build --build-arg VITE_API_URL=https://<api>/api/v1 -t jm-masala-web ./web
+# Sign-in is done by the API itself, so the API address is the only value the build needs.
 # The build FAILS without VITE_API_URL (the sample-data demo needs --build-arg VITE_DEMO=true on purpose).
 # These values are baked into the bundle at build time (changing them needs a rebuild) and are public by
-# nature; never pass the Supabase service-role key.
+# nature; never pass a secret.
 
 # Stage 1 ("build"): compile the React app with Node. Nothing from this stage except dist/ ends up in the
 # final image.
@@ -16,9 +16,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 # Now copy the source (.dockerignore keeps node_modules, dist and .env files out).
 COPY . .
-# VITE_* values are baked into the bundle at build time. Only the PUBLISHABLE key belongs here.
-ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_PUBLISHABLE_KEY
+# VITE_* values are baked into the bundle at build time; they are public.
 # Full address of the API including /api/v1, e.g. https://jm-masala-api.onrender.com/api/v1
 ARG VITE_API_URL
 # true = build the sample-data demo without an API (never for real use).

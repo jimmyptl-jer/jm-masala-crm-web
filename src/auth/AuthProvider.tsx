@@ -1,59 +1,42 @@
 /**
  * Auth state, the useAuth() hook and the route guards for the whole app.
- * Normal mode: Supabase Auth holds the session (FR-01: stays signed in on the device); the API is asked for
- * the profile with GET /me (FR-02), which gives role and full name. AUTH_BYPASS mode (lib/config.ts): no
- * Supabase, no login; GET /me returns the built-in admin.
- * Exports: AuthProvider (mounted in main.tsx), useAuth, RequireAuth and RequireAdmin (route guards, FR-04)
- * and RecoveryRedirect (password reset), all wired up in router.tsx.
+ * Normal mode: the API signs people in (POST /auth/login) and gives a session token, kept on the device by lib/session.ts (FR-01:
+ * stays signed in); the profile, role and full name come from GET /me (FR-02). AUTH_BYPASS mode (lib/config.ts): no sign-in;
+ * GET /me returns the built-in admin.
+ * Exports: AuthProvider (mounted in main.tsx), useAuth, RequireAuth and RequireAdmin (route guards, FR-04), all wired up in router.tsx.
  * React-query: no query keys of its own; calls queryClient.clear() when the user signs out.
  */
 
 import { useQueryClient } from '@tanstack/react-query';
-import type { Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ApiError, api } from '@/lib/api';
-import { AUTH_BYPASS, CREATE_ADMIN_PATH } from '@/lib/config';
-import { supabase } from '@/lib/supabase';
+import { AUTH_BYPASS } from '@/lib/config';
+import { clearToken, getToken, onTokenChange, setToken } from '@/lib/session';
 import type { Me } from '@/lib/types';
 import { Spinner } from '@/components/ui';
 import { t } from '@/strings';
 
 /** The value every component gets from useAuth(). Held in React context by AuthProvider. */
 interface AuthState {
-  /**
-   * Supabase session (holds the access token). Always null in AUTH_BYPASS mode: there is no Supabase login
-   * then.
-   */
-  session: Session | null;
-  /**
-   * Profile of the signed-in user from GET /me ({ id, email, role, full_name }); null until loaded or if
-   * loading failed.
-   */
+  /** Profile of the signed-in user from GET /me ({ id, email, role, full_name }); null until loaded or if loading failed. */
   me: Me | null;
-  /**
-   * True until the first session check (and, when signed in, the first /me call) has finished. Guards show
-   * a spinner meanwhile.
-   */
+  /** True until the first check (and, when signed in, the first /me call) has finished. Guards show a spinner meanwhile. */
   loading: boolean;
-  /**
-   * me.role === 'admin'. Used to show Settings and the product edit buttons (FR-04); the API enforces it as
-   * well.
-   */
+  /** me.role === 'admin'. Used to show Settings and the admin-only buttons (FR-04); the API enforces it as well. */
   isAdmin: boolean;
-  /** Set when the account signed in but has no profile row yet. */
+  /** A message when the person is signed in but the profile could not be loaded. */
   profileError: string | null;
-  /** True when someone is signed in (a Supabase session). */
+  /** True when this device holds a session token. */
   signedIn: boolean;
   /**
-   * Ends the Supabase session. The SIGNED_OUT listener in AuthProvider then clears me and the whole query
-   * cache.
+   * Signs in with e-mail and password (POST /auth/login). Resolves when signed in.
+   * @throws ApiError: 401 `invalid_credentials`, 403 `account_inactive`, or another failure.
    */
+  signIn: (email: string, password: string) => Promise<void>;
+  /** Ends the session on the server (POST /auth/logout) and on this device; empties the query cache. */
   signOut: () => Promise<void>;
-  /**
-   * Re-fetches GET /me. Called after a user edits their own name in Settings > Users so "Prepared by"
-   * updates.
-   */
+  /** Re-fetches GET /me. Called after a user edits their own name in Settings > Users so "Prepared by" updates. */
   refreshMe: () => Promise<void>;
 }
 
@@ -63,9 +46,7 @@ const BYPASS_ME: Me = { id: '00000000-0000-4000-8000-000000000001', email: null,
 /** React context holding the AuthState; null outside AuthProvider (useAuth turns that into an error). */
 const Ctx = createContext<AuthState | null>(null);
 /**
- * Read the auth state (session, me, loading, isAdmin, profileError, signOut, refreshMe) from any component
- * under AuthProvider.
- * @returns the AuthState object.
+ * Read the auth state from any component under AuthProvider.
  * @throws Error if called outside AuthProvider (a programming mistake, not a runtime condition).
  */
 export const useAuth = (): AuthState => {
@@ -76,93 +57,70 @@ export const useAuth = (): AuthState => {
 
 /**
  * Provider that owns the signed-in user for the whole app (mounted once in main.tsx, above the router).
- * Normal mode: reads the stored Supabase session (persisted in localStorage by lib/supabase.ts, so the
- * device stays signed in, FR-01), then calls GET /me to load the profile and role. It listens to Supabase
- * auth events: SIGNED_OUT clears `me` and empties the react-query cache (so the next user never sees the
- * previous user's data); SIGNED_IN loads the profile; token refreshes only update `session`.
- * AUTH_BYPASS mode (lib/config.ts): no Supabase call is made at all. It just calls GET /me, and the API
- * answers with the built-in admin, so `session` stays null and `me` is that admin.
- * Local state: session, me, loading (true until the first check completes), profileError (message shown
- * when the account has no profile row or /me failed).
- * @param props.children — the app (RouterProvider).
- * React-query: calls qc.clear() on sign-out; uses no query keys itself (me is plain state).
+ * Normal mode: reads the stored session token, then calls GET /me for the profile and role. When the token goes away (sign-out here or
+ * in another tab, or the API answered 401) `me` is cleared and the react-query cache emptied, so the next user never sees the previous
+ * user's data. AUTH_BYPASS mode: just calls GET /me, which the API answers with the built-in admin.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [token, setTokenState] = useState<string | null>(() => (AUTH_BYPASS ? null : getToken()));
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
   const qc = useQueryClient();
+  const tokenRef = useRef(token);
 
-  /**
-   * Fetch the current user's profile with GET /me and store it in `me`.
-   * On success clears profileError. On failure `me` becomes null and: an ApiError with code `no_profile`
-   * (403: the account signed in but has no profiles row) sets the "account not set up" message; a 401 sets
-   * nothing (api.request has already signed the user out, so the login screen takes over); any other error
-   * sets the generic "could not load" message.
-   * Stable (useCallback with no deps) so the effect below does not re-run. Also exposed as refreshMe.
-   */
-  const loadMe = useCallback(async (retry = true): Promise<void> => {
+  /** GET /me into `me`. 403 account_inactive shows the "waiting for approval" text; a 401 needs nothing (the token is already cleared). */
+  const loadMe = useCallback(async (): Promise<void> => {
     try {
       setMe(await api.get<Me>('/me'));
       setProfileError(null);
     } catch (e) {
-      // Login is switched off: never block the whole app (or show a Sign out screen) because the API did not answer
-      // for a moment. Use the built-in admin; each page shows its own "try again" if its data cannot load.
+      // Login is switched off: never block the whole app because the API did not answer for a moment.
       if (AUTH_BYPASS) { setMe(BYPASS_ME); setProfileError(null); return; }
       setMe(null);
-      // 403 account_inactive: signed up and waiting for approval (or deactivated)
-      if (e instanceof ApiError && e.code === 'account_inactive') { setProfileError(t.login.pending); return; }
-      // 403 forbidden: signed in with Supabase but not known to the CRM yet (just signed up): ask for access once, which records the
-      // person as pending, then look again
-      // (not while the create-admin screen is open: it signs the person in and then claims the admin account itself, and a pending
-      // request made here first would race with that)
-      if (e instanceof ApiError && e.status === 403 && retry && window.location.pathname !== CREATE_ADMIN_PATH) {
-        try { await api.post('/signup/request', {}); return loadMe(false); } catch { /* fall through to the message below */ }
-      }
-      if (e instanceof ApiError && e.status === 403) setProfileError(t.login.noProfile);
-      // 401 from GET /me while Supabase accepts the session: the API rejects Supabase's token (wrong Supabase project, or an old API copy)
-      else if (e instanceof ApiError && e.status === 401) setProfileError(t.login.apiRejected);
-      else setProfileError(t.common.loadFailed);
+      if (e instanceof ApiError && e.code === 'account_inactive') setProfileError(t.login.pending);
+      else if (e instanceof ApiError && e.status === 403) setProfileError(t.login.noProfile);
+      else if (!(e instanceof ApiError && e.status === 401)) setProfileError(t.common.loadFailed);
     }
   }, []);
 
-  // Runs once at start-up (and again only if loadMe/qc identity changes, which they do not).
-  // Bypass mode: just load the profile; `alive` stops a late response from touching state after unmount.
-  // Normal mode: 1) read the stored session, load the profile if there is one, then stop `loading`;
-  // 2) subscribe to auth events (login, logout, token refresh, password recovery). The cleanup
-  // unsubscribes.
+  // Start-up: load the profile when a token is stored (or always in bypass mode). Then follow token changes from this tab and others.
   useEffect(() => {
     let alive = true;
-    if (AUTH_BYPASS) {
-      // no Supabase session: the API identifies everyone as the built-in admin
-      loadMe().finally(() => { if (alive) setLoading(false); });
-      return () => { alive = false; };
-    }
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!alive) return;
-      setSession(data.session);
-      if (data.session) await loadMe();
-      if (alive) setLoading(false);
+    if (AUTH_BYPASS || tokenRef.current) loadMe().finally(() => { if (alive) setLoading(false); });
+    else setLoading(false);
+    if (AUTH_BYPASS) return () => { alive = false; };
+    const stop = onTokenChange(() => {
+      const next = getToken();
+      if (next === tokenRef.current) return;
+      tokenRef.current = next;
+      setTokenState(next);
+      if (!next) { setMe(null); setProfileError(null); qc.clear(); } else void loadMe();
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      setSession(s);
-      if (event === 'SIGNED_OUT') { setMe(null); qc.clear(); }
-      // defer: Supabase forbids awaiting other Supabase calls inside this callback
-      if (event === 'SIGNED_IN' && s) setTimeout(() => void loadMe(), 0);
-    });
-    return () => { alive = false; sub.subscription.unsubscribe(); };
+    return () => { alive = false; stop(); };
   }, [loadMe, qc]);
 
+  const signIn = useCallback(async (email: string, password: string) => {
+    const res = await api.post<{ token: string; user: Me }>('/auth/login', { email, password });
+    tokenRef.current = res.token;
+    setToken(res.token);
+    setTokenState(res.token);
+    setMe(res.user);
+    setProfileError(null);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    // the server forgets the session; when it cannot be reached the device still signs out (the session then expires on its own)
+    try { await api.post('/auth/logout'); } catch { /* signed out here anyway */ }
+    clearToken();
+  }, []);
+
   // Memoised so consumers re-render only when something they read actually changed.
-  // signOut simply asks Supabase to end the session; the SIGNED_OUT listener above does the clean-up.
   const value = useMemo<AuthState>(() => ({
-    session, me, loading, profileError, isAdmin: me?.role === 'admin',
-    signedIn: !!session,
-    // a failed sign-out (for example no network) must not become an unhandled rejection; the session stays and the person can retry
-    signOut: async () => { try { await supabase.auth.signOut(); } catch { /* still signed in; the button can be pressed again */ } },
-    refreshMe: loadMe,
-  }), [session, me, loading, profileError, loadMe]);
+    me, loading, profileError, isAdmin: me?.role === 'admin',
+    signedIn: !!token,
+    signIn, signOut, refreshMe: loadMe,
+  }), [token, me, loading, profileError, signIn, signOut, loadMe]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -171,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
  * Route guard (router.tsx wraps every private screen in it). Renders the matched child route via <Outlet
  * />.
  * - While loading: a spinner.
- * - No Supabase session (normal mode): redirect to /login, remembering the wanted URL in navigation state
+ * - Not signed in (normal mode): redirect to /login, remembering the wanted URL in navigation state
  *   (`from`) so Login can send the user back after signing in. In AUTH_BYPASS mode this check is skipped.
  * - Session but no profile (`me` null): a small screen showing profileError (or "Loading") and a Sign out
  *   link, so a half-set-up account is not stuck. In bypass mode this screen appears only if GET /me itself
@@ -201,21 +159,4 @@ export function RequireAuth() {
 export function RequireAdmin() {
   const { isAdmin } = useAuth();
   return isAdmin ? <Outlet /> : <Navigate to="/" replace />;
-}
-
-/**
- * Invisible component (renders null), mounted by Root in router.tsx. When the user clicks the link in a
- * password-reset email, Supabase signs them in with a temporary recovery session and fires the
- * PASSWORD_RECOVERY event; this component catches it and navigates to /reset-password (replace), where the
- * new password is set. Subscribes on mount and unsubscribes on unmount.
- */
-export function RecoveryRedirect() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') navigate('/reset-password', { replace: true });
-    });
-    return () => data.subscription.unsubscribe();
-  }, [navigate]);
-  return null;
 }

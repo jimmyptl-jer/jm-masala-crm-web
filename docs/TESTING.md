@@ -1,6 +1,6 @@
 # Testing
 
-All automation tests live in **`web/e2e/`** (Playwright). They drive the real web app in a real Chrome and call the real API, signed in with real Supabase accounts. The API's own fast unit tests (`api/test/`, Vitest, `npm test` in `api/`) are separate and stay where they are: one in-memory MongoDB is started once for the whole run (`api/test/helpers/global-setup.ts`) and each test file works in its own database `jm_test_<random>` that is dropped when the file ends. `api/test/price-calculator.test.ts` covers the export price calculator (the sheet's figures row by row, fixed per-point insurance and ECGC, all 18 Excel columns reproduced from the defaults and through the expense override, admin-only access, validation, defaults); `api/test/price-sheets.test.ts` covers the saved dated sheets (save, read without recalculating, replace, archive and restore, admin-only, validation). `api/test/samples.test.ts` covers the Samples module (codes, status rules, the admin-only cost, filters, archive). `api/test/hardening.test.ts` covers the audit fixes: e-mail confirmation, signing-key refresh, 4xx mapping, configuration checks, partner admin fields, concurrent activities, the last-administrator race, PDF link revocation, `/team`, `/buyers/summary`, buyer activities, truncation flags, daily-rates partial failure and the audit log. `api/test/quote-lifecycle.test.ts` covers cost and margin hiding by role, issuing under concurrent issue and save (one number, 409 `conflict`, stale and stuck claims, number handed back), the stale dollar rate warning, EUR and discounted margin, status moves, follow-up, activities, the dashboard, send de-duplication, `inquiry_id`, rate limit and the Chrome render limit. A cost can be entered only by an admin, so tests and e2e specs that send `cost_rate` must sign in as an administrator.
+All automation tests live in **`web/e2e/`** (Playwright). They drive the real web app in a real Chrome and call the real API, signed in with real CRM accounts. The API's own fast unit tests (`api/test/`, Vitest, `npm test` in `api/`) are separate and stay where they are: one in-memory MongoDB is started once for the whole run (`api/test/helpers/global-setup.ts`) and each test file works in its own database `jm_test_<random>` that is dropped when the file ends. `api/test/price-calculator.test.ts` covers the export price calculator (the sheet's figures row by row, fixed per-point insurance and ECGC, all 18 Excel columns reproduced from the defaults and through the expense override, admin-only access, validation, defaults); `api/test/price-sheets.test.ts` covers the saved dated sheets (save, read without recalculating, replace, archive and restore, admin-only, validation). `api/test/samples.test.ts` covers the Samples module (codes, status rules, the admin-only cost, filters, archive). `api/test/hardening.test.ts` covers the audit fixes: e-mail confirmation, signing-key refresh, 4xx mapping, configuration checks, partner admin fields, concurrent activities, the last-administrator race, PDF link revocation, `/team`, `/buyers/summary`, buyer activities, truncation flags, daily-rates partial failure and the audit log. `api/test/quote-lifecycle.test.ts` covers cost and margin hiding by role, issuing under concurrent issue and save (one number, 409 `conflict`, stale and stuck claims, number handed back), the stale dollar rate warning, EUR and discounted margin, status moves, follow-up, activities, the dashboard, send de-duplication, `inquiry_id`, rate limit and the Chrome render limit. A cost can be entered only by an admin, so tests and e2e specs that send `cost_rate` must sign in as an administrator.
 
 ## What is there
 
@@ -44,13 +44,12 @@ npm run typecheck:e2e   checks that the tests compile (run this after editing th
 |---|---|
 | `E2E_EMAIL`, `E2E_PASSWORD` | an administrator test account. **Required** for everything except a few no-login checks |
 | `E2E_SALES_EMAIL`, `E2E_SALES_PASSWORD` | an active sales user: the sales part of the permission matrix and `09-roles` |
-| `E2E_STRANGER_EMAIL`, `E2E_STRANGER_PASSWORD` | a Supabase account with **no CRM user** (never asked for access) |
+| `E2E_STRANGER_EMAIL`, `E2E_STRANGER_PASSWORD` | an e-mail address with **no CRM user** (never signed up) |
 | `E2E_PENDING_EMAIL`, `E2E_PENDING_PASSWORD` | a CRM user waiting for approval |
 | `E2E_DEACTIVATED_EMAIL`, `E2E_DEACTIVATED_PASSWORD` | a CRM user an administrator deactivated |
 | `E2E_ISSUE=1` | allows tests that **issue quotations** (each uses up a real quotation number) |
 | `E2E_SEND=1` | also allows the test that really **e-mails** a quotation, to `E2E_MAIL_TO` (default `jimmyptl46@gmail.com`) |
 | `E2E_SLOW_FACTOR` | multiplies the speed limits (for example 2 on a slow connection) |
-| `E2E_SUPABASE_URL`, `E2E_SUPABASE_KEY` | only if different from `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `web/.env` |
 
 A test that needs an account or switch that is not set is **skipped**, never failed, and says why.
 
@@ -63,7 +62,7 @@ The saved sign-in (`web/e2e/.auth/state.json`) is a snapshot, so its access toke
 
 ## Rules for running safely
 
-- **Use a test database.** Quotations cannot be removed and each issued one takes a real number from the financial-year counter. Point a test API at a separate database (`MONGODB_DB=jm_e2e`) and a Supabase test project before turning on `E2E_ISSUE`. Without it, leave `E2E_ISSUE` off.
+- **Use a test database.** Quotations cannot be removed and each issued one takes a real number from the financial-year counter. Point a test API at a separate database (`MONGODB_DB=jm_e2e`) before turning on `E2E_ISSUE`. Without it, leave `E2E_ISSUE` off.
 - The tests make buyers and products named `E2E ...` and archive them again afterwards. Drafts left by Preview tests cannot be removed (they use no number).
 - The dollar-rate tests set the shared rate to 83.45 and put the earlier one back at the end.
 - The permission matrix sends only empty or invalid bodies on purpose, so an allowed call is refused by validation and never changes data. It never calls anything that could remove an administrator.

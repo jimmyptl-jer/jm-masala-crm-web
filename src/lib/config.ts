@@ -8,9 +8,9 @@
  * True when VITE_AUTH_BYPASS is exactly the string 'true' (set in web/.env, see .env.example, or as a
  * build-time variable). Evaluated once when the bundle is built or the dev server starts; changing it needs
  * a rebuild/restart.
- * What changes when true: AuthProvider skips Supabase and calls GET /me; RequireAuth lets everyone in; /login
+ * What changes when true: AuthProvider skips the sign-in and calls GET /me; RequireAuth lets everyone in; /login
  * redirects to /; Layout hides the Sign out buttons. Only meant for trying the screens on the sample data
- * (VITE_API_URL unset): the real API always needs a Supabase sign-in and has no bypass.
+ * (VITE_API_URL unset): the real API always needs a sign-in and has no bypass.
  */
 export const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
 
@@ -18,17 +18,17 @@ export const AUTH_BYPASS = import.meta.env.VITE_AUTH_BYPASS === 'true';
  * Base URL of the real API including the /api/v1 prefix (build-time VITE_API_URL, e.g. http://localhost:3000/api/v1), or ''
  * when not set (sample-data mode). With it set, the routes listed in LIVE_ROUTES go to the real API and any other call fails with
  * ApiError 501 'not_available' (it never falls back to sample data); screens hide the controls of routes that are not live yet. Live mode needs a real
- * Supabase sign-in (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY) and VITE_AUTH_BYPASS unset (or not 'true').
+ * sign-in (POST /auth/login) and VITE_AUTH_BYPASS unset (or not 'true').
  */
 export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '');
 
 /** The calls the real API serves so far: [HTTP method or '*', path pattern]. Keep in step with docs/API.md. */
 const LIVE_ROUTES: [string, RegExp][] = [
-  ['POST', /^\/auth\/login$/],
+  ['POST', /^\/auth\/(login|logout|forgot|reset|password)$/],
   ['GET', /^\/me$/],
   ['*', /^\/buyers(\/[0-9a-f]{24})?(\?|$)/],
   ['GET', /^\/quotes(\?|$)/],
-  ['POST', /^\/signup\/request$/],
+  ['POST', /^\/signup$/],
   ['GET', /^\/users$/],
   ['PATCH', /^\/users\/[0-9a-f]{24}$/],
   ['GET', /^\/setup\/status$/],
