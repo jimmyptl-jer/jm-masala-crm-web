@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { BankPanel } from '@/components/settings/BankPanel';
 import { CompanyPanel } from '@/components/settings/CompanyPanel';
 import { DefaultsPanel } from '@/components/settings/DefaultsPanel';
+import { LetterheadPanel } from '@/components/settings/LetterheadPanel';
 import { ImportPanel } from '@/components/settings/ImportPanel';
 import { Section } from '@/components/settings/shared';
 import { TemplatesPanel } from '@/components/settings/TemplatesPanel';
@@ -25,7 +26,7 @@ import { t } from '@/strings';
 // Shorthand for this screen's strings.
 const s = t.settings;
 // The six collapsible sections, in the order shown.
-type SectionId = 'company' | 'bank' | 'terms' | 'templates' | 'defaults' | 'users' | 'import';
+type SectionId = 'company' | 'bank' | 'terms' | 'templates' | 'defaults' | 'letterhead' | 'users' | 'import';
 
 /**
  * Settings screen (route /settings; admin only, wrapped in RequireAdmin, FR-04). A stack of collapsible
@@ -59,6 +60,7 @@ export default function Settings() {
           <Section title={s.terms} open={open === 'terms'} onToggle={() => toggle('terms')}><TermsPanel settings={data} /></Section>
           {hasRoute('GET', '/terms-templates') && <Section title={s.templates} open={open === 'templates'} onToggle={() => toggle('templates')}><TemplatesPanel /></Section>}
           <Section title={s.defaults} open={open === 'defaults'} onToggle={() => toggle('defaults')}><DefaultsPanel settings={data} /></Section>
+          {hasRoute('PUT', '/settings/letterhead-print') && <Section title={t.letterhead.section} open={open === 'letterhead'} onToggle={() => toggle('letterhead')}><LetterheadPanel settings={data} /></Section>}
           {/* user accounts and roles belong to login, which is switched off for now (set up later) */}
           {!AUTH_BYPASS && <Section title={s.users} open={open === 'users'} onToggle={() => toggle('users')}><UsersPanel /></Section>}
           {hasRoute('POST', '/import/products') && <Section title={s.import} open={open === 'import'} onToggle={() => toggle('import')}><ImportPanel /></Section>}

@@ -46,6 +46,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // settings, today's dollar rate and what the server can send itself
   ['GET', /^\/settings$/],
   ['PUT', /^\/settings$/],
+  ['PUT', /^\/settings\/letterhead-print$/],
   ['*', /^\/fx-rate$/],
   ['GET', /^\/send-channels$/],
   // quotes: live totals, drafts, issue (with the PDF), the page and e-mail preview, the PDF and sending. Ids of the sample data are not 24 hex characters, so they stay on the sample data.
@@ -62,7 +63,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['*', /^\/orders(\?|$)/],
   ['GET', /^\/orders\/[0-9a-f]{24}$/],
   ['PUT', /^\/orders\/[0-9a-f]{24}\/pi$/],
-  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)$/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?paper=letterhead)?$/],
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send)$/],
   ['PATCH', /^\/orders\/[0-9a-f]{24}\/status$/],
   // payments against an issued PI (record, correct, receive / reject, proof) and who still owes what
@@ -78,7 +79,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // domestic dispatch and the tax invoice
   ['GET', /^\/dispatch$/],
   ['*', /^\/orders\/[0-9a-f]{24}\/dispatch(\/done|\/files\/(weight_slip|lr_copy))?$/],
-  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send))?$/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send))?(\?paper=letterhead)?$/],
   // administrators: the audit log and the daily backups
   ['GET', /^\/audit(\/events)?(\?|$)/],
   ['GET', /^\/backups\/status$/],

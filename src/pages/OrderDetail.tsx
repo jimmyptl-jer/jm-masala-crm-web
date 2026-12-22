@@ -10,7 +10,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
@@ -19,6 +19,8 @@ import { PaymentsCard } from '@/components/orders/PaymentsCard';
 import { DispatchCard } from '@/components/orders/DispatchCard';
 import { LotsCard } from '@/components/orders/LotsCard';
 import { CommissionCard } from '@/components/orders/CommissionCard';
+import { ScaledPage } from '@/components/orders/ScaledPage';
+import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
@@ -37,6 +39,8 @@ export default function OrderDetail() {
   const toast = useToast();
   const qc = useQueryClient();
   const [edit, setEdit] = useState(false);
+  // the "Print on letterhead" preview of the issued PI
+  const [letterhead, setLetterhead] = useState(false);
   const [confirm, setConfirm] = useState<'issue' | 'send' | 'cancel' | null>(null);
   const q = useQuery({ queryKey: ['orders', id], queryFn: () => api.get<OrderDetailT>(`/orders/${id}`) });
   const doc = useQuery({ queryKey: ['orders', id, 'document', q.data?.pi.state, q.data?.updated_at], enabled: !!q.data, queryFn: () => api.get<{ html: string }>(`/orders/${id}/pi/document`) });
@@ -99,6 +103,7 @@ export default function OrderDetail() {
               {draft && o.status === 'draft' && <Button variant="secondary" onClick={() => setEdit(true)}>{s.editPi}</Button>}
               {draft && o.status === 'draft' && isAdmin && <Button onClick={() => setConfirm('issue')}>{s.issuePi}</Button>}
               {!draft && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
+              {!draft && <Button variant="secondary" onClick={() => setLetterhead(true)}>{t.letterhead.button}</Button>}
               {!draft && pi.drive_url && <ExternalButton href={pi.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden />{s.openInDrive}</ExternalButton>}
               {!draft && o.status !== 'cancelled' && <Button onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
             </div>
@@ -133,6 +138,7 @@ export default function OrderDetail() {
         </div>
       </div>
 
+      {!draft && <LetterheadPrintSheet open={letterhead} onClose={() => setLetterhead(false)} title={t.letterhead.piTitle} docPath={`/orders/${id}/pi/document`} pdfPath={`/orders/${id}/pi/pdf`} fileName={pi.number ?? 'PI'} />}
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}
       <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : s.cancelTitle}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button>
@@ -196,27 +202,6 @@ function EditPi({ order, onClose, onSaved }: { order: OrderDetailT; onClose: () 
   );
 }
 
-/** The PI page as the API made it (A4, 794 px wide), scaled down to the width of its box so it never slides sideways on a phone. */
-function ScaledPage({ html, title }: { html: string; title: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(794);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return undefined;
-    const fit = () => setWidth(el.clientWidth || 794);
-    fit();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const scale = Math.min(1, width / 794);
-  return (
-    <div ref={box} className="overflow-hidden rounded-lg border border-line bg-white" style={{ height: 1123 * scale }}>
-      <iframe title={title} srcDoc={html} sandbox="allow-same-origin" scrolling="no" style={{ width: 794, height: 1123, border: 0, transform: `scale(${scale})`, transformOrigin: 'top left' }} />
-    </div>
-  );
-}
 
 /** The deal's stages as chips: done (green tick), now (gold), to come (muted). Payment comes from the API's summary. */
 function StageStrip({ status, issued, pay }: { status: string; issued: boolean; pay?: PaymentSummary }) {

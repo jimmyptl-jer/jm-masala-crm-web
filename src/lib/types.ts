@@ -628,6 +628,8 @@ export interface Settings {
   /** Default terms and conditions copied onto a new export / domestic quote, one text per bullet. */
   export_terms: string[];
   domestic_terms: string[];
+  /** The blank writing area of the pre-printed letterhead paper, margins in mm (PI and tax invoice "Print on letterhead"). */
+  letterhead_print?: { top_mm: number; bottom_mm: number; left_mm: number; right_mm: number };
   /** Default number of days a new quote stays valid. */
   validity_days: number;
   /** Default number of days until the first follow-up after a quote is issued. */

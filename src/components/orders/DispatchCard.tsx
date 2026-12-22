@@ -15,6 +15,7 @@ import { api } from '@/lib/api';
 import { date, money, waLink } from '@/lib/format';
 import type { Dispatch, DispatchBlock, DispatchFileKind } from '@/lib/types';
 import { t } from '@/strings';
+import { LetterheadPrintSheet } from './LetterheadPrintSheet';
 
 const s = t.dispatch;
 const FILES: DispatchFileKind[] = ['weight_slip', 'lr_copy'];
@@ -32,6 +33,8 @@ export function DispatchCard({ orderId, isAdmin, buyerPhone, buyerEmail, showPre
   const [f, setF] = useState<Form>(toForm(null));
   const [fields, setFields] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<'invoice' | 'done' | 'email' | null>(null);
+  // the "Print on letterhead" preview of the tax invoice
+  const [letterhead, setLetterhead] = useState(false);
   useEffect(() => { if (q.data) setF(toForm(q.data.dispatch)); }, [q.data?.dispatch?.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['orders'] }); void qc.invalidateQueries({ queryKey: ['dispatch'] }); };
   const save = useMutation({
@@ -104,6 +107,7 @@ export function DispatchCard({ orderId, isAdmin, buyerPhone, buyerEmail, showPre
         {!inv && isAdmin && <Button disabled={!c.ready_to_invoice} onClick={() => setConfirm('invoice')}>{s.makeInvoice}</Button>}
         {inv && !locked && <Button disabled={!c.ready_to_dispatch} onClick={() => setConfirm('done')}>{s.markDone}</Button>}
         {inv && <Button variant="secondary" onClick={() => void api.download(`/orders/${orderId}/invoice/pdf`, `${inv.number.replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
+        {inv && <Button variant="secondary" onClick={() => setLetterhead(true)}>{t.letterhead.button}</Button>}
         {inv && locked && <Button onClick={() => setConfirm('email')}>{s.email}</Button>}
         {inv && locked && message && buyerPhone && <a href={waLink(buyerPhone, message)} target="_blank" rel="noopener noreferrer" className="tap inline-flex h-10 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-semibold text-ink-secondary hover:bg-surface-hover"><MessageCircle className="h-4 w-4" aria-hidden />{s.whatsapp}</a>}
       </div>
@@ -128,6 +132,7 @@ export function DispatchCard({ orderId, isAdmin, buyerPhone, buyerEmail, showPre
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button><Button className="flex-[2]" loading={act.isPending} onClick={() => confirm && act.mutate(confirm)}>{s.yes}</Button></div>}>
         <p className="text-base text-ink-secondary">{confirm === 'invoice' ? s.invoiceText : confirm === 'done' ? s.doneText : s.emailText(buyerEmail ?? '')}</p>
       </Sheet>
+      {inv && <LetterheadPrintSheet open={letterhead} onClose={() => setLetterhead(false)} title={t.letterhead.invoiceTitle} docPath={`/orders/${orderId}/invoice/document`} pdfPath={`/orders/${orderId}/invoice/pdf`} fileName={inv.number} />}
     </Card>
   );
 }
