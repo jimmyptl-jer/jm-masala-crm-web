@@ -1,7 +1,7 @@
 /**
  * Add / edit partner form (shown inside a Sheet). Calls POST /partners (create) and PATCH /partners/:id (edit) and invalidates the
  * react-query keys ['partners'] and ['partner', id]. It holds the company itself: name, legal name, roles (chips, one or more), status, contact
- * and address, GST number and PAN, notes. Contacts, services and documents are edited on the partner's profile page. Errors from the API
+ * and address, GST number and PAN, notes, and who looks after it (`assigned_to`, picked from GET /team). Contacts, services and documents are edited on the partner's profile page. Errors from the API
  * (ApiError.fields) are shown under the same inputs.
  */
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Button, ErrorNote, Input, Select, Textarea, errorMessage, useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { revealFirstError } from '@/lib/formFeedback';
+import { useTeam } from '@/lib/hooks';
 import { PARTNER_ROLES, PARTNER_STATUSES, type Partner, type PartnerInput, type PartnerRole, type PartnerStatus } from '@/lib/partners';
 import { t } from '@/strings';
 
@@ -23,7 +24,7 @@ function start(p?: Partner): Form {
   return {
     company_name: p?.company_name ?? '', legal_name: p?.legal_name ?? '', roles: p?.roles ?? [], status: p?.status ?? 'active', email: p?.email ?? '', phone: p?.phone ?? '', whatsapp: p?.whatsapp ?? '',
     website: p?.website ?? '', address: p?.address ?? '', city: p?.city ?? '', state: p?.state ?? '', country: p?.country ?? 'India', postal_code: p?.postal_code ?? '', gstin: p?.gstin ?? '', pan: p?.pan ?? '',
-    registration_details: p?.registration_details ?? '', notes: p?.notes ?? '',
+    registration_details: p?.registration_details ?? '', notes: p?.notes ?? '', assigned_to: p?.assigned_to ?? '',
   };
 }
 
@@ -31,6 +32,7 @@ function start(p?: Partner): Form {
 export function PartnerForm({ initial, onSaved, onCancel }: { initial?: Partner; onSaved: (p: Partner) => void; onCancel: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const team = useTeam();
   const [f, setF] = useState<Form>(() => start(initial));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -66,7 +68,8 @@ export function PartnerForm({ initial, onSaved, onCancel }: { initial?: Partner;
     if (Object.keys(local).length) { toast(t.common.fixFields, 'error'); revealFirstError(form); return; }
     setBusy(true);
     setFatal(null);
-    const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]));
+    // no one picked: send null (the API wants an id or null, not '')
+    const body = { ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])), assigned_to: f.assigned_to || null };
     try {
       const saved = initial ? await api.patch<Partner>(`/partners/${initial.id}`, body) : await api.post<Partner>('/partners', body);
       void qc.invalidateQueries({ queryKey: ['partners'] });
@@ -99,6 +102,10 @@ export function PartnerForm({ initial, onSaved, onCancel }: { initial?: Partner;
         </fieldset>
         <Select label={s.f.status} value={f.status} onChange={(e) => setF((c) => ({ ...c, status: e.target.value as PartnerStatus }))} error={errors.status}>
           {PARTNER_STATUSES.map((x) => <option key={x} value={x}>{s.status[x]}</option>)}
+        </Select>
+        <Select label={s.f.owner} optional value={f.assigned_to} onChange={(e) => setF((c) => ({ ...c, assigned_to: e.target.value }))} error={errors.assigned_to}>
+          <option value="">{s.f.ownerNone}</option>
+          {team.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
         </Select>
       </section>
 

@@ -19,6 +19,13 @@ export const payments = {
   seenInBank: 'I have seen it in the bank statement (record as received)',
   saved: 'Payment saved', receivedToast: 'Marked as received', rejectedToast: 'Payment rejected',
   receiveTitle: 'Mark this payment received?', receiveText: (amount: string, d: string) => `${amount} paid on ${d}: only confirm it once you have seen it in the bank statement. It then counts towards the PI.`,
+  // correcting a payment already seen in the bank (accounts and administrators, with a reason)
+  correctReceived: 'Edit', correctTitle: 'Correct a received payment', correctSave: 'Save correction',
+  correctReason: 'Why are you correcting it?', correctReasonHint: 'Kept with the change, for example: amount typed wrong, see the bank statement.',
+  correctConfirmTitle: 'Save the corrected payment?',
+  correctConfirmText: (before: string, after: string) => `This payment was already seen in the bank. ${before === after ? 'Its details change' : `${before} becomes ${after}`}; it stays received, and the change and your reason are kept on the order. Paid and balance follow.`,
+  corrected: 'Payment corrected', needReason: 'Write the reason (3 characters or more).',
+  edited: (n: number) => `Edited ${n === 1 ? 'once' : `${n} times`}`, editLine: (when: string, by: string, reason: string, before: string) => `${when} · ${by}: ${reason} (was ${before})`,
   rejectTitle: 'Reject this payment?', rejectReason: 'Why (for example: not in the statement)',
   // Payments page
   toConfirm: (n: number) => `${n} reported payment${n === 1 ? '' : 's'} to check against the bank`,

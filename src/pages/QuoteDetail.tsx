@@ -14,7 +14,7 @@
  */
 import clsx from 'clsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Download, MessageCircle, MoreHorizontal, NotebookPen, Pencil, Phone, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Download, MessageCircle, MoreHorizontal, NotebookPen, Pencil, Phone, Printer, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
@@ -35,6 +35,11 @@ import { StatusSheet } from '@/components/quote/StatusSheet';
 import { RouterButton, useInvalidateQuote, usePdfFetcher } from '@/components/quote/shared';
 import { t } from '@/strings';
 import { ExternalChip } from '@/components/record/ExternalOriginal';
+import { RecordExistingForm } from '@/components/record/RecordExistingForm';
+import { CorrectionsList } from '@/components/record/CorrectionsList';
+import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
+import { corrections as cs } from '@/strings/corrections';
+import { printPreview as pp } from '@/strings/printPreview';
 
 /**
  * Which bottom sheet / dialog is open on the detail screen. Only ONE can be open at a time because they all
@@ -144,6 +149,9 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [followup, setFollowup] = useState('');
   const [downloading, setDownloading] = useState(false);
+  // the issued revision being corrected in place (admin; the form replaces the page while open), and the print preview
+  const [correcting, setCorrecting] = useState<number | null>(null);
+  const [printing, setPrinting] = useState(false);
   // closes whichever sheet is open
   const close = () => {
     setSheet('none');
@@ -276,6 +284,17 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
 
   // Share and Download need an issued revision (the API renders its PDF on request)
   const pdfOk = issuedSelected;
+  // an administrator corrects an issued revision in place (same number, reason required); "Revise" makes the next revision instead
+  const canCorrect = isAdmin && issuedSelected && hasRoute('PUT', `/quotes/${PROBE_ID}/revisions/0/correct`);
+  const nextRev = (lastRev?.revision ?? 0) + 1;
+
+  const correctingRev = correcting === null ? undefined : quote.revisions.find((r) => r.revision === correcting && r.state === 'issued');
+  if (correctingRev) {
+    return <RecordExistingForm kind="quote" correct={{
+      kind: 'quote', quote, revision: correctingRev, onCancel: () => setCorrecting(null),
+      onDone: (q) => { setCorrecting(null); if (q.warnings?.length) toast(q.warnings.join(' ')); },
+    }} />;
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -398,12 +417,14 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
               {can.discard && <Button variant="secondary" onClick={() => setSheet('discard')}><Trash2 className="h-4 w-4" aria-hidden />{d.discardDraft}</Button>}
             </>
           ) : canRevise ? (
-            <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}>{d.revise}</Button>
+            <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}>{cs.revise(nextRev)}</Button>
           ) : null}
+          {canCorrect && selected && <Button variant="secondary" onClick={() => setCorrecting(selected.revision)}><Pencil className="h-4 w-4" aria-hidden />{cs.correct}</Button>}
           {can.status && <Button variant="secondary" onClick={() => setSheet('status')}>{d.changeStatus}</Button>}
           <Button variant="secondary" onClick={() => setSheet('share')} disabled={!pdfOk}><Share2 className="h-4 w-4" aria-hidden />{d.share}</Button>
-          <Button variant="secondary" className="hidden md:inline-flex" onClick={() => void downloadPdf()} loading={downloading} disabled={!pdfOk}>
-            <Download className="h-4 w-4" aria-hidden />{d.downloadPdf}
+          {/* print / PDF: the shared print preview (colour or B&W letterhead, copies, or the pre-printed letterhead paper) */}
+          <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setPrinting(true)} disabled={!pdfOk}>
+            <Printer className="h-4 w-4" aria-hidden />{pp.open}
           </Button>
           {can.duplicate && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setSheet('duplicate')}><Copy className="h-4 w-4" aria-hidden />{d.duplicate}</Button>}
           <Button variant="secondary" className="md:hidden" onClick={() => setSheet('more')}><MoreHorizontal className="h-4 w-4" aria-hidden />{d.more}</Button>
@@ -421,9 +442,16 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         </section>
       )}
 
+      <CorrectionsList list={quote.corrections} />
+
       <ActivityTimeline activities={quote.activities} onLog={can.log ? () => setSheet('log') : undefined} />
 
       {/* sheets */}
+      {selected && issuedSelected && (
+        <LetterheadPrintSheet open={printing} onClose={() => setPrinting(false)} title={selected.number ?? label}
+          docPath={`/quotes/${quote.id}/revisions/${selected.revision}/document`} pdfPath={`/quotes/${quote.id}/revisions/${selected.revision}/pdf`}
+          fileName={selected.number ?? label} onEmail={() => { setPrinting(false); setSheet('share'); }} />
+      )}
       <StatusSheet open={sheet === 'status'} onClose={close} quote={quote} />
       <DuplicateSheet open={sheet === 'duplicate'} onClose={close} quote={quote} />
       <LogActivitySheet open={sheet === 'log'} onClose={close} quoteId={quote.id} subtitle={`${quote.buyer.company_name}, ${label}`} />
@@ -436,6 +464,9 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
 
       <Sheet open={sheet === 'more'} onClose={close} title={d.moreTitle}>
         <div className="space-y-2">
+          <Button variant="secondary" className="w-full" onClick={() => { close(); setPrinting(true); }} disabled={!pdfOk}>
+            <Printer className="h-4 w-4" aria-hidden />{pp.open}
+          </Button>
           <Button variant="secondary" className="w-full" onClick={() => void downloadPdf()} loading={downloading} disabled={!pdfOk}>
             <Download className="h-4 w-4" aria-hidden />{d.downloadPdf}
           </Button>

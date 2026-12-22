@@ -49,6 +49,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/settings$/],
   ['PUT', /^\/settings$/],
   ['PUT', /^\/settings\/letterhead-print$/],
+  // the test page for the pre-printed letterhead paper (administrators): PDF, and its HTML for the browser-print fallback
+  ['GET', /^\/settings\/letterhead-print\/test-page(\/document)?$/],
   // the letterhead pictures uploaded in Settings › Letterhead (kept in MongoDB)
   ['GET', /^\/settings\/letterhead$/],
   ['PUT', /^\/settings\/letterhead\/(colour|bw)$/],
@@ -61,6 +63,9 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // record a quotation or PI made outside the CRM, keeping its printed number (administrators)
   ['POST', /^\/quotes\/record-existing$/],
   ['POST', /^\/orders\/record-existing$/],
+  // correct an issued quotation revision or PI in place, keeping its number (administrators)
+  ['PUT', /^\/quotes\/[0-9a-f]{24}\/revisions\/\d+\/correct$/],
+  ['PUT', /^\/orders\/[0-9a-f]{24}\/pi\/correct$/],
   ['POST', /^\/quotes$/],
   ['GET', /^\/quotes\/[0-9a-f]{24}$/],
   ['*', /^\/quotes\/[0-9a-f]{24}\/draft$/],
@@ -77,8 +82,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send)$/],
   ['PATCH', /^\/orders\/[0-9a-f]{24}\/status$/],
-  // payments against an issued PI (record, correct, receive / reject, proof) and who still owes what
-  ['*', /^\/orders\/[0-9a-f]{24}\/payments(\/[0-9a-f]{24}(\/(receive|reject|proof))?)?$/],
+  // payments against an issued PI (record, correct, receive / reject, proof, correct a received one) and who still owes what
+  ['*', /^\/orders\/[0-9a-f]{24}\/payments(\/[0-9a-f]{24}(\/(receive|reject|proof|correct))?)?$/],
   ['GET', /^\/payments\/outstanding$/],
   // commission agents' commission on orders (administrators)
   ['*', /^\/orders\/[0-9a-f]{24}\/commission(\/payouts(\/[0-9a-f]{24})?)?$/],
@@ -89,7 +94,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/orders\/[0-9a-f]{24}\/lots$/],
   // domestic dispatch and the tax invoice
   ['GET', /^\/dispatch$/],
-  ['*', /^\/orders\/[0-9a-f]{24}\/dispatch(\/done|\/files\/(weight_slip|lr_copy))?$/],
+  // after dispatch: /correct with a reason, and a file replaced with ?reason=
+  ['*', /^\/orders\/[0-9a-f]{24}\/dispatch(\/done|\/correct|\/files\/(weight_slip|lr_copy)(\?reason=[^&]*)?)?$/],
   ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send))?(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
   // administrators: the audit log and the daily backups
   ['GET', /^\/audit(\/events)?(\?|$)/],
@@ -122,7 +128,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/reports\/(sales|conversion|payment-speed|lead-cost|pipeline)(\?|$)/],
   ['GET', /^\/buyers\/[0-9a-f]{24}\/payment-stats$/],
   ['GET', /^\/orders\/export\.xlsx(\?|$)/],
-  // delivery challan, payment receipt and statement of account (?variant=colour|bw, ?copy=…, statement ?from&to)
+  // delivery challan, payment receipt and statement of account (?variant=colour|bw, ?copy=…, ?paper=letterhead, statement ?from&to)
   ['GET', /^\/orders\/[0-9a-f]{24}\/challan\/(document|pdf)(\?|$)/],
   ['GET', /^\/orders\/[0-9a-f]{24}\/payments\/[0-9a-f]{24}\/receipt\/(document|pdf)(\?|$)/],
   ['GET', /^\/buyers\/[0-9a-f]{24}\/statement\/(document|pdf)(\?|$)/],

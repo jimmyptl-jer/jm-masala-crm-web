@@ -455,6 +455,9 @@ export interface BuyerEmail {
 /** POST /inquiries/:id/draft-quote: what happened to each inquiry line. */
 export interface PrefillLine { line: number; product_name: string; grade: string | null; status: 'priced' | 'no_product' | 'no_rate'; product_id: string | null; quantity: string | null; unit: string | null; rate: string | null; note: string }
 
+/** One correction of an issued quotation revision or PI made in place, keeping its number (who, when, why, totals). */
+export interface DocCorrection { id: string; revision?: number; number: string | null; at: string; by_name: string; reason: string; currency: string; total_before: string; total_after: string }
+
 export interface QuoteDetail {
   id: string;
   /** The inquiry this quote answers; null when it did not start from one. */
@@ -484,6 +487,8 @@ export interface QuoteDetail {
   created_by_name: string | null;
   /** Revision number of the draft that is open for editing, or null when every revision is issued. */
   open_draft_revision: number | null;
+  /** Corrections of issued revisions made in place (same number), newest first (absent from older API answers). */
+  corrections?: DocCorrection[];
   /** All revisions with their lines. */
   revisions: Revision[];
   /** The quote's activity log. */
@@ -1039,6 +1044,8 @@ export interface Dispatch {
   /** Delivery challan number (JM/DC/NNN/YY-YY) and date: null until the challan is first printed. */
   challan_no?: string | null; challan_date?: string | null;
   files: Record<DispatchFileKind, { name: string; content_type: string; size: number; url: string } | null>;
+  /** Corrections after dispatch, oldest first: the changed fields with their values before (POST /orders/:id/dispatch/correct). */
+  edits?: { at: string; by_name: string; reason: string; before: Record<string, string | null> }[];
 }
 /** The GST tax invoice of a domestic order: every figure is the PI's own, from the API. */
 export interface TaxInvoice {
@@ -1071,6 +1078,8 @@ export interface Payment {
   reported_by_name: string; reported_at: string; decided_by_name: string | null; decided_at: string | null; rejected_reason: string | null;
   /** Receipt number and date of a received payment: null until the receipt is first printed. */
   receipt_no?: string | null; receipt_date?: string | null;
+  /** Corrections made after it was received, oldest first (POST /orders/:id/payments/:pid/correct). */
+  edits?: { at: string; by_name: string; reason: string; before: { amount: string; date: string; mode: PaymentMode; utr: string | null; bank: string | null; note: string | null } }[];
 }
 export interface PaymentsBlock { summary: PaymentSummary; data: Payment[] }
 /** GET /payments/outstanding */
@@ -1097,6 +1106,8 @@ export interface OrderDetailT {
     port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
     freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
     lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
+    /** Corrections of the issued PI made in place (same number), newest first (absent for warehouse and older answers). */
+    corrections?: DocCorrection[];
   };
   activities: { id: string; kind: string; body: string; happened_at: string; user_name: string | null }[];
   /** The payments against the issued PI (absent from older API answers). */

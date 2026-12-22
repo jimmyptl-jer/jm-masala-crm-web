@@ -112,7 +112,7 @@ export interface PartnerDetail extends Partner {
 }
 
 /** What the form sends for the company itself (contacts and services are saved on the profile page). */
-export type PartnerInput = Partial<Pick<Partner, 'company_name' | 'legal_name' | 'roles' | 'status' | 'email' | 'phone' | 'whatsapp' | 'website' | 'address' | 'city' | 'state' | 'country' | 'postal_code' | 'gstin' | 'pan' | 'registration_details' | 'notes'>>;
+export type PartnerInput = Partial<Pick<Partner, 'company_name' | 'legal_name' | 'roles' | 'status' | 'email' | 'phone' | 'whatsapp' | 'website' | 'address' | 'city' | 'state' | 'country' | 'postal_code' | 'gstin' | 'pan' | 'registration_details' | 'notes' | 'assigned_to'>>;
 
 export const primaryContact = (p: Partner): PartnerContact | undefined => p.contacts.find((c) => c.is_primary) ?? p.contacts[0];
 

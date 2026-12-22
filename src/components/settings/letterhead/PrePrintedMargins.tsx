@@ -1,14 +1,20 @@
 /**
  * Settings › Letterhead › Printing on pre-printed paper (admin only): the margins, in whole mm, of the blank writing area on the
- * business's pre-printed letterhead paper. The PI and the tax invoice are printed inside it ("Print on letterhead" on the Deal page). Saves
- * with PUT /settings/letterhead-print and refreshes ['settings']. The sketch beside the boxes is a scaled A4 sheet that follows what is
+ * business's pre-printed letterhead paper. Every document is printed inside it (the print preview's "Pre-printed paper"). Saves
+ * with PUT /settings/letterhead-print and refreshes ['settings']. "Print test page" opens GET /settings/letterhead-print/test-page (a PDF
+ * with the saved margins); when the server cannot make the PDF it prints GET .../test-page/document ({ html }) through the browser.
+ * The defaults shown before anything is saved are the API's (53 / 20 / 16 / 16 mm); the API always sends the values it uses. The sketch beside the boxes is a scaled A4 sheet that follows what is
  * typed; it does no maths beyond drawing the boxes and the size of the area (millimetres, not money).
  * (Moved unchanged out of LetterheadPanel on 22 Dec 2026, when the panel gained the letterhead picture from Drive.)
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { NumberInput, useToast } from '@/components/ui';
+import { Printer } from 'lucide-react';
+import { Button, NumberInput, errorMessage, useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { isPdfFailure, printHtml } from '@/lib/browserPrint';
+import { hasRoute } from '@/lib/config';
+import { printPreview as pp } from '@/strings/printPreview';
 import type { Settings } from '@/lib/types';
 import { t } from '@/strings';
 import { SaveBar } from '../shared';
@@ -16,7 +22,8 @@ import { SaveBar } from '../shared';
 const s = t.letterhead;
 const LIMITS = { top_mm: 150, bottom_mm: 100, left_mm: 50, right_mm: 50 } as const;
 type Key = keyof typeof LIMITS;
-const DEFAULTS: Record<Key, number> = { top_mm: 45, bottom_mm: 25, left_mm: 15, right_mm: 15 };
+/** Only a fallback: the API sends the margins it uses (its defaults since 22 Dec 2026). */
+const DEFAULTS: Record<Key, number> = { top_mm: 53, bottom_mm: 20, left_mm: 16, right_mm: 16 };
 
 export function PrePrintedMargins({ settings }: { settings: Settings }) {
   const qc = useQueryClient();
@@ -52,6 +59,18 @@ export function PrePrintedMargins({ settings }: { settings: Settings }) {
     } finally { setBusy(false); }
   };
 
+  // the test page with the saved margins: the server's PDF, or the same page printed by the browser when the PDF fails
+  const [testing, setTesting] = useState(false);
+  const testOk = hasRoute('GET', '/settings/letterhead-print/test-page');
+  const testPage = async () => {
+    setTesting(true);
+    try { await api.openFile('/settings/letterhead-print/test-page'); } catch (e) {
+      if (!isPdfFailure(e)) { toast(errorMessage(e), 'error'); return; }
+      toast(pp.fallback);
+      try { await printHtml((await api.get<{ html: string }>('/settings/letterhead-print/test-page/document')).html, s.testPage); } catch (e2) { toast(errorMessage(e2) || pp.browserFailed, 'error'); }
+    } finally { setTesting(false); }
+  };
+
   // the sketch: 1 mm = 0.8 px (A4 = 168 x 238 px)
   const k = 0.8;
   const field = (key: Key, label: string) => <NumberInput label={label} decimals={0} value={f[key]} onChange={(x) => setF({ ...f, [key]: x })} error={errors[key]} />;
@@ -65,6 +84,12 @@ export function PrePrintedMargins({ settings }: { settings: Settings }) {
           {field('left_mm', s.left)}
           {field('right_mm', s.right)}
           <p className="text-xs text-fg-muted sm:col-span-2">{s.tip}</p>
+          {testOk && (
+            <div className="sm:col-span-2">
+              <Button type="button" variant="secondary" loading={testing} onClick={() => void testPage()}><Printer className="h-4 w-4" aria-hidden />{s.testPage}</Button>
+              <p className="mt-1 text-xs text-fg-muted">{s.testPageHint}</p>
+            </div>
+          )}
         </div>
         <figure className="mx-auto">
           <div aria-hidden className="relative rounded-sm border border-line-strong bg-surface shadow-sm" style={{ width: 210 * k, height: 297 * k }}>

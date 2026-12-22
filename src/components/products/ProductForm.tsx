@@ -2,7 +2,7 @@
  * Admin-only add / edit form for a product and all of its grades (opened from pages/Products.tsx).
  *
  * A "product" here is one name (e.g. Cumin Seeds) with one row per grade, because that is how the API stores it:
- * every grade is its own /products row. The form edits them together: the shared name, HS and HSN code and packing options, a grades
+ * every grade is its own /products row. The form edits them together: the shared name, status, product code, HS and HSN code and packing options, a grades
  * table (specs, tax, the rate per kg in USD and INR, active toggle) and the packaging image. The two codes belong to the product, so one
  * value is written to every grade.
  *
@@ -12,8 +12,8 @@
  * for good when no quotation used it and archives it otherwise). Invalidates ['products'] and toasts.
  * A saved grade can also be switched off. Packing options and the two codes are shared: the same values are written to every grade. Rates are per kilogram;
  * the Daily rates tab of the Products page edits the same two fields.
- * Not in the data yet (needs an API change, see docs/PRODUCT-MODEL-PROPOSAL.md): product code, category, several
- * images, documents.
+ * Not in the data yet (needs an API change, see docs/PRODUCT-MODEL-PROPOSAL.md): several images, documents. The category is set by the
+ * API from the name.
  * Local state: name, packing, grades (rows), errors, busy, fatal, confirming, and the image state.
  */
 import { useQueryClient } from '@tanstack/react-query';
@@ -112,6 +112,8 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
   // the HS (export) and HSN (domestic) codes belong to the product: one value for every grade
   const [hs, setHs] = useState(() => existing.find((p) => p.hs_code)?.hs_code ?? '');
   const [hsn, setHsn] = useState(() => existing.find((p) => p.hsn_code)?.hsn_code ?? '');
+  // the product code (e.g. SPC-CUM) is shared like the two tax codes: one value written to every grade
+  const [code, setCode] = useState(() => existing.find((p) => p.product_code)?.product_code ?? '');
   const [packing, setPacking] = useState<string[]>(() => [...(existing.find((p) => p.packing_options.length)?.packing_options ?? [])]);
   const [grades, setGrades] = useState<GradeRow[]>(() => (existing.length ? existing.map(fromProduct) : [blankGrade()]));
   // field-level messages: 'name', 'grades', 'packing_options...' or `${row key}.${field}`
@@ -186,6 +188,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     moisture: r.moisture.trim() || null,
     hs_code: hs.trim() || null,
     hsn_code: hsn.trim() || null,
+    product_code: code.trim().toUpperCase() || null,
     gst_rate: r.gst_rate.trim() || null,
     status,
     unit: r.unit,
@@ -207,6 +210,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     if (!name.trim()) v.name = s.nameRequired;
     else if (!isApprovedProduct(name)) v.name = s.approvedOnly;
     if (grades.every((r) => r.archived)) v.grades = s.needOneGrade;
+    if (code.trim() && !/^[A-Z0-9]{2,6}(-[A-Z0-9]{2,6}){0,2}$/.test(code.trim().toUpperCase())) v.product_code = s.productCodeBad;
     const seen = new Set<string>();
     for (const r of grades) {
       if (!r.gst_rate.trim() && status === 'active') v[`${r.key}.gst_rate`] = s.gstRequiredActive;
@@ -323,6 +327,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
                 <option value="active">{s.statusActiveOption}</option>
                 <option value="draft">{s.statusDraftOption}</option>
               </Select>
+              <Input label={s.productCode} optional value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} hint={s.productCodeHint} error={errors.product_code} maxLength={20} autoCapitalize="characters" autoComplete="off" />
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input label={s.hsCode} optional value={hs} onChange={(e) => setHs(e.target.value)} error={errors.hs_code} autoComplete="off" />
                 <Input label={s.hsnCode} optional value={hsn} onChange={(e) => setHsn(e.target.value)} error={errors.hsn_code} autoComplete="off" />

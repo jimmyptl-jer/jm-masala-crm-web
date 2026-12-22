@@ -255,7 +255,7 @@ export default function BuyerDetail() {
         </Sheet>
       )}
       {statementOn && shown && (
-        <LetterheadPrintSheet open onClose={() => setShown(null)} title={s.statementDoc(b.company_name)} prePrinted={false}
+        <LetterheadPrintSheet open onClose={() => setShown(null)} title={s.statementDoc(b.company_name)}
           docPath={`/buyers/${b.id}/statement/document?from=${shown.from}&to=${shown.to}`} pdfPath={`/buyers/${b.id}/statement/pdf?from=${shown.from}&to=${shown.to}`}
           fileName={s.statementFile(b.buyer_code || 'buyer', shown.from, shown.to)} />
       )}

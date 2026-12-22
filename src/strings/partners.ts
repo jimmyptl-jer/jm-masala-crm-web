@@ -43,6 +43,7 @@ export const partners = {
     address: 'Address', city: 'City', state: 'State', country: 'Country', postal: 'Postal code', gstin: 'GST number', pan: 'PAN', registration: 'Registration details', notes: 'Notes',
     save: 'Save partner', cancel: 'Cancel', added: 'Partner added', updated: 'Partner updated', chooseRole: 'Choose at least one role.', enterName: 'Enter the company name.',
     sectionCompany: 'Company', sectionContact: 'Contact and address', sectionTax: 'Registration',
+    owner: 'Looked after by', ownerNone: 'Nobody yet',
   },
   // profile
   p: {

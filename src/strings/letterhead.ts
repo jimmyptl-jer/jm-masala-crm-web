@@ -13,7 +13,7 @@ export const letterhead = {
   section: 'Letterhead',
   // Settings > Letterhead > Printing on pre-printed paper
   paperTitle: 'Printing on pre-printed paper',
-  help: 'Measure the pre-printed parts of one letterhead sheet with a ruler: the printed header at the top, the footer at the bottom, and any border at the sides. The PI and tax invoice are printed inside the white area.',
+  help: 'Measure the pre-printed parts of one letterhead sheet with a ruler: the printed header at the top, the footer at the bottom, and any border at the sides. Every document (quotation, PI, tax invoice, challan, receipt, statement) is printed inside the white area.',
   top: 'Top margin (mm)',
   bottom: 'Bottom margin (mm)',
   left: 'Left margin (mm)',
@@ -25,7 +25,8 @@ export const letterhead = {
   sketchHeader: 'Printed header',
   sketchFooter: 'Printed footer',
   sketchArea: (w: number, h: number) => `Details go here: ${w} × ${h} mm`,
-  tip: 'Then open any issued PI, choose Print on letterhead and print one test page.',
+  tip: 'Save, then print the test page on one letterhead sheet and check that the frame sits inside the white area.',
+  testPage: 'Print test page', testPageHint: 'Uses the saved margins. Print it at "Actual size" (100%) on a letterhead sheet.',
   save: 'Save margins',
   saved: 'Letterhead margins saved',
 

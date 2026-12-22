@@ -102,6 +102,8 @@ const ROUTES: readonly Row[] = [
   ['GET', '/terms-templates', G.sales], ['*', '/terms-templates', G.admin], ['*', '/terms-templates/*', G.admin],
   // recording a quotation made outside the CRM, keeping its printed number: administrators only
   ['POST', '/quotes/record-existing', G.admin],
+  // correcting an issued revision in place (same number, reason required): administrators only
+  ['PUT', '/quotes/:id/revisions/:rev/correct', G.admin],
   ['*', '/quotes', G.sales], ['*', '/quotes/*', G.sales],
   ['GET', '/approvals', G.sales],
   ['GET', '/dashboard', G.sales],
@@ -116,7 +118,7 @@ const ROUTES: readonly Row[] = [
   ['POST', '/orders/:id/commission/payouts', G.accounts], ['DELETE', '/orders/:id/commission/payouts/:pid', G.accounts],
   ['*', '/orders/:id/commission/*', G.admin], ['*', '/orders/:id/commission', G.admin],
   ['GET', '/payments/outstanding', G.office],
-  ['POST', '/orders/:id/payments/:pid/receive', G.accounts], ['POST', '/orders/:id/payments/:pid/reject', G.accounts],
+  ['POST', '/orders/:id/payments/:pid/receive', G.accounts], ['POST', '/orders/:id/payments/:pid/reject', G.accounts], ['POST', '/orders/:id/payments/:pid/correct', G.accounts],
   ['*', '/orders/:id/payments/:pid/receipt/*', G.accounts], ['*', '/orders/:id/payments/:pid/receipt', G.accounts],
   ['*', '/receipts/*', G.accounts], ['*', '/receipts', G.accounts],
   ['*', '/orders/:id/payments', G.office], ['*', '/orders/:id/payments/*', G.office],
@@ -129,7 +131,7 @@ const ROUTES: readonly Row[] = [
   ['GET', '/orders/:id/lots', G.warehouse],
   ['*', '/lots', G.warehouse], ['*', '/lots/*', G.warehouse],
   ['GET', '/orders/:id/pi/document', G.office], ['GET', '/orders/:id/pi/pdf', G.office],
-  ['POST', '/orders/:id/pi/issue', G.admin],
+  ['POST', '/orders/:id/pi/issue', G.admin], ['PUT', '/orders/:id/pi/correct', G.admin],
   ['GET', '/orders', G.all], ['GET', '/orders/:id', G.all],
   ['*', '/orders', G.sales], ['*', '/orders/*', G.sales],
 ];

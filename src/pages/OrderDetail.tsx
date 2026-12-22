@@ -33,6 +33,9 @@ import type { OrderDetailT, PaymentSummary } from '@/lib/types';
 import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
 import { ExternalChip } from '@/components/record/ExternalOriginal';
+import { RecordExistingForm } from '@/components/record/RecordExistingForm';
+import { CorrectionsList } from '@/components/record/CorrectionsList';
+import { corrections as cs } from '@/strings/corrections';
 
 const s = t.orders;
 const g = t.stages;
@@ -48,6 +51,8 @@ export default function OrderDetail() {
   const toast = useToast();
   const qc = useQueryClient();
   const [edit, setEdit] = useState(false);
+  // correcting the issued PI in place (admin; the form replaces the page while open)
+  const [correcting, setCorrecting] = useState(false);
   // the print preview of the issued PI (Print / PDF)
   const [letterhead, setLetterhead] = useState(false);
   const [confirm, setConfirm] = useState<'issue' | 'send' | 'cancel' | null>(null);
@@ -66,6 +71,15 @@ export default function OrderDetail() {
   const draft = pi.state === 'draft';
   // recorded from an existing document (its own printed number): marked with a chip, otherwise printed, sent and paid like any PI
   const external = !!(pi.external ?? o.external);
+  // an administrator corrects the issued PI in place (same number); never once a tax invoice was made from it
+  const invoiced = o.invoice_no ?? o.invoice?.number ?? null;
+  const canCorrect = isAdmin && !draft && o.status !== 'cancelled' && hasRoute('PUT', `/orders/${PROBE_ID}/pi/correct`);
+  if (correcting && canCorrect && !invoiced) {
+    return <RecordExistingForm kind="pi" correct={{
+      kind: 'pi', order: o, onCancel: () => setCorrecting(false),
+      onDone: (u) => { setCorrecting(false); refresh(); const w = (u as { warnings?: string[] }).warnings; if (w?.length) toast(w.join(' ')); },
+    }} />;
+  }
   // a domestic order is shipped from the Dispatch card, not with the status button
   const step = o.type === 'domestic' && NEXT[o.status] === 'shipped' ? undefined : NEXT[o.status];
   // the buyer page and the quote are not open to every role: plain text then
@@ -158,7 +172,9 @@ export default function OrderDetail() {
               {draft && o.status === 'draft' && isAdmin && <Button onClick={() => setConfirm('issue')}>{s.issuePi}</Button>}
               {!draft && seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/pdf`) && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
               {!draft && o.status !== 'cancelled' && sells && <Button variant="secondary" onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
+              {canCorrect && !invoiced && <Button variant="secondary" onClick={() => setCorrecting(true)}>{cs.correctPi}</Button>}
             </div>
+            {canCorrect && invoiced && <p className="mt-2 text-xs text-ink-muted">{cs.piLockedInvoiced(invoiced)}</p>}
           </Card>
 
           {piDoc && <Card className="space-y-2 p-4 md:p-5">
@@ -178,6 +194,7 @@ export default function OrderDetail() {
                 .filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-line-soft py-[7px]"><dt className="shrink-0 text-ink-muted">{k}</dt><dd className="min-w-0 break-words text-right text-ink">{v}</dd></div>)}
             </dl>
           </Card>
+          <CorrectionsList list={pi.corrections} />
           {canSeeCommission(role) && o.commission !== undefined && o.status !== 'cancelled' && <CommissionCard orderId={o.id} commission={o.commission} issued={!draft} canSet={isAdmin} />}
           {!draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/lots`) && <LotsCard orderId={o.id} open={o.status === 'confirmed' || o.status === 'in_progress'} />}
           {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} canInvoice={canIssueInvoice(role)} canEdit={canDispatch(role)} seeMoney={seeMoney} canChallan={canPrintChallan(role)} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}

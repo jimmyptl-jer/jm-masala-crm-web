@@ -1,23 +1,28 @@
 /**
  * Print preview of every printed document (PIPrint board): the issued PI (Deal page), the tax invoice and the delivery challan (Dispatch
- * card), the payment receipt (Payments card) and the buyer's statement of account (Buyer page).
- * A full-screen view with a dark toolbar: the paper (colour letterhead, black and white, or, for the PI and the tax invoice only, the
- * pre-printed letterhead paper), the copy (Original / Duplicate / Triplicate), the page count, and Download PDF, Email to buyer (the
- * caller's existing send flow, with its confirm) and Print. Below it the page(s) exactly as the API lays them out.
+ * card), the payment receipt (Payments card), the buyer's statement of account (Buyer page) and the quotation.
+ * A full-screen view with a dark toolbar: the paper (colour letterhead, black and white, or the business's pre-printed letterhead paper,
+ * offered on every document whose route takes `paper=letterhead`), the copy (Original / Duplicate / Triplicate), the page count, and
+ * Download PDF, Email to buyer (the caller's existing send flow, with its confirm), Print from browser and Print. Below it the page(s)
+ * exactly as the API lays them out.
  * The preview is GET <docPath>?<query> and the PDF GET <pdfPath>?<query> with the SAME query, so the PDF and the printout are the page shown:
  *   variant=colour|bw & copy=original|duplicate|triplicate (when the API offers them; until then only the paper choice is shown), and
  *   paper=letterhead for the pre-printed paper (margins from Settings › Letterhead printing; that PDF is never e-mailed).
  * A path may carry its own query (the statement's ?from&to): the preview's options are then added with '&'.
  * onFirstLoad runs once per opening when the page first arrives (the challan and receipt are numbered on first print, so the caller
  * refreshes the order to show the new number).
- * Print opens the PDF in a new tab (with the sign-in token), where the browser prints it. Nothing is worked out here.
+ * Print opens the PDF in a new tab (with the sign-in token), where the browser prints it. When the server cannot make the PDF (502
+ * `pdf_failed`, or the network fails), Download PDF and Print fall back to printing the SAME page HTML through the browser (lib/browserPrint.ts:
+ * a hidden frame, then the print window, where "Save as PDF" makes the file), with a toast saying so. "Print from browser" does that directly.
+ * The page HTML carries its own A4 size and margins (the pre-printed paper's too), so the browser printout matches. Nothing is worked out here.
  */
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronLeft, Download, Mail, Printer } from 'lucide-react';
+import { ChevronLeft, Download, Mail, MonitorDown, Printer } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorNote, Spinner, errorMessage, useDialogFocus, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
+import { isPdfFailure, printHtml } from '@/lib/browserPrint';
 import { hasRoute } from '@/lib/config';
 import { t } from '@/strings';
 import { printPreview as p } from '@/strings/printPreview';
@@ -57,7 +62,7 @@ function Toggle<T extends string>({ label, value, options, onChange }: { label: 
  * @param props.open — shown or not. @param props.onClose — Back / Escape. @param props.title — the document's number (for the heading).
  * @param props.docPath — document route (HTML). @param props.pdfPath — PDF route. @param props.fileName — base name of the downloaded file.
  * @param props.onEmail — when given, "Email to buyer" closes the preview and runs it (the caller's send confirm).
- * @param props.prePrinted — offer the pre-printed paper when the route takes it (default true; false for the challan, receipt and statement).
+ * @param props.prePrinted — offer the pre-printed paper when the route takes it (default true: every document since 22 Dec 2026).
  * @param props.onFirstLoad — runs once per opening when the page first loads.
  */
 export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, fileName, onEmail, prePrinted = true, onFirstLoad }:
@@ -93,8 +98,19 @@ export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, f
 
   const suffix = [paper === 'letterhead' ? 'letterhead' : variants && paper === 'bw' ? 'bw' : '', variants && copy !== 'original' ? copy : ''].filter(Boolean).join('-');
   const name = `${fileName.replace(/[^A-Za-z0-9.-]+/g, '-')}${suffix ? `-${suffix}` : ''}.pdf`;
-  const download = () => void api.download(withQuery(pdfPath, q), name).catch((e) => toast(errorMessage(e), 'error'));
-  const print = () => void api.openFile(withQuery(pdfPath, q)).catch((e) => toast(errorMessage(e), 'error'));
+  // the page shown, printed by the browser: the HTML already loaded for this query (or fetched again with the same query)
+  const browserPrint = async () => {
+    try {
+      const html = doc.data?.html ?? (await api.get<{ html: string }>(withQuery(docPath, q))).html;
+      await printHtml(html, name.replace(/\.pdf$/, ''));
+    } catch (e) { toast(errorMessage(e) || p.browserFailed, 'error'); }
+  };
+  // the server's PDF; when the server cannot make it, the browser prints the same page instead
+  const orBrowser = (e: unknown) => {
+    if (isPdfFailure(e)) { toast(p.fallback); void browserPrint(); } else toast(errorMessage(e), 'error');
+  };
+  const download = () => void api.download(withQuery(pdfPath, q), name).catch(orBrowser);
+  const print = () => void api.openFile(withQuery(pdfPath, q)).catch(orBrowser);
   const papers: [Paper, string][] = [...(variants ? [['colour', p.paper.colour], ['bw', p.paper.bw]] as [Paper, string][] : [['colour', p.paper.colour]] as [Paper, string][]), ...(letterheadPaper ? [['letterhead', p.paper.letterhead]] as [Paper, string][] : [])];
   const btn = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-bold';
 
@@ -111,7 +127,8 @@ export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, f
           {doc.data && <span className="text-line" aria-live="polite">{p.pages(pages)}</span>}
           <button type="button" onClick={download} className={clsx(btn, 'border border-onpaprika hover:bg-ink-secondary')}><Download className="h-4 w-4" aria-hidden />{p.download}</button>
           {onEmail && paper !== 'letterhead' && <button type="button" onClick={() => { onClose(); onEmail(); }} className={clsx(btn, 'border border-onpaprika hover:bg-ink-secondary')}><Mail className="h-4 w-4" aria-hidden />{p.email}</button>}
-          <button type="button" onClick={print} title={p.printHint} className={clsx(btn, 'bg-paprika hover:bg-paprika-700')}><Printer className="h-4 w-4" aria-hidden />{p.print}</button>
+          <button type="button" onClick={() => void browserPrint()} disabled={!doc.data} title={p.browserHint} className={clsx(btn, 'border border-onpaprika hover:bg-ink-secondary disabled:opacity-60')}><MonitorDown className="h-4 w-4" aria-hidden />{p.browserPrint}</button>
+          <button type="button" onClick={print} title={p.printHint} className={clsx(btn, 'bg-paprika px-5 hover:bg-paprika-700')}><Printer className="h-4 w-4" aria-hidden />{p.print}</button>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-6 md:py-7">
@@ -124,7 +141,7 @@ export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, f
           {doc.isPending ? <div className="rounded-lg bg-surface"><Spinner /></div> : doc.isError ? <ErrorNote error={doc.error} onRetry={() => void doc.refetch()} /> : (
             <div className="shadow-pop"><ScaledPage key={q} html={doc.data.html} title={p.title(title)} onPages={setPages} /></div>
           )}
-          <p className="text-center text-xs text-line">{p.same} {p.printHint}</p>
+          <p className="text-center text-xs text-line">{p.same} {p.printHint} {p.browserHint}</p>
         </div>
       </div>
     </div>
