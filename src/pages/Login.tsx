@@ -24,10 +24,10 @@ const s = t.login;
  */
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-forest-900 px-4 py-8">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-desk px-4 py-8">
       <img src="/logo.png" alt="" className="h-20 w-20 rounded-xl bg-cream-50 object-contain p-1" />
       <p className="mt-3 font-display font-bold text-white text-3xl leading-9">{t.common.appName}</p>
-      <p className="mt-1 text-center text-sm text-gold-300">{s.subtitle}</p>
+      <p className="mt-1 text-center text-sm tracking-[0.12em] text-desk-muted">{s.subtitle}</p>
       <Card className="mt-6 w-full max-w-sm bg-cream-50 p-5">
         <h1 className="mb-4 text-2xl font-bold leading-8 tracking-tight text-ink">{title}</h1>
         {children}

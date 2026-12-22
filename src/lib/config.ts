@@ -65,6 +65,13 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)$/],
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send)$/],
   ['PATCH', /^\/orders\/[0-9a-f]{24}\/status$/],
+  // payments against an issued PI (record, correct, receive / reject, proof) and who still owes what
+  ['*', /^\/orders\/[0-9a-f]{24}\/payments(\/[0-9a-f]{24}(\/(receive|reject|proof))?)?$/],
+  ['GET', /^\/payments\/outstanding$/],
+  // administrators: the audit log and the daily backups
+  ['GET', /^\/audit(\/events)?(\?|$)/],
+  ['GET', /^\/backups\/status$/],
+  ['POST', /^\/backups\/run$/],
   // a draft quote for every open inquiry that has none
   ['POST', /^\/inquiries\/draft-quotes$/],
   // terms templates of the quote form

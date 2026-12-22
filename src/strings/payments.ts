@@ -1,0 +1,27 @@
+// Strings for payments: the Payments card on the order (Deal) page and the Payments page (who still owes what).
+export const payments = {
+  title: 'Payments', pageTitle: 'Payments',
+  pageSubtitle: 'Money in against issued PIs · a payment the buyer reports waits until an administrator sees it in the bank',
+  status: { not_due: 'Not due', unpaid: 'Unpaid', part_paid: 'Part paid', paid: 'Paid', overpaid: 'Overpaid' } as Record<string, string>,
+  state: { reported: 'Checking', received: 'Received', rejected: 'Rejected' } as Record<string, string>,
+  kind: { advance: 'Advance', balance: 'Balance', other: 'Other' } as Record<string, string>,
+  mode: { neft: 'NEFT', rtgs: 'RTGS', imps: 'IMPS', upi: 'UPI', cheque: 'Cheque', tt: 'TT', lc: 'LC', cash: 'Cash', other: 'Other' } as Record<string, string>,
+  piTotal: 'PI total', received: 'Received', reported: 'Reported, not yet checked', balance: 'Balance',
+  notIssued: 'Payments are recorded once the Proforma Invoice is issued.',
+  utr: (u: string) => `UTR ${u}`, by: (n: string) => `reported by ${n}`, decidedBy: (n: string) => `checked by ${n}`,
+  add: '+ Record a payment', edit: 'Correct', markReceived: 'Seen in bank', reject: 'Reject',
+  addProof: 'Add proof', replaceProof: 'Replace proof', proofSaved: 'Proof attached', tooBig: 'The file is larger than 5 MB.',
+  rule: 'Totals and balance come from the CRM. Nothing dispatches against a payment that is not seen in the bank.',
+  addTitle: 'Record a payment', editTitle: 'Correct the payment', save: 'Save',
+  kindLabel: 'For', amount: 'Amount', date: 'Paid on', modeLabel: 'How', utrLabel: 'Bank reference (UTR)', bankLabel: 'From bank', noteLabel: 'Note',
+  seenInBank: 'I have seen it in the bank statement (record as received)',
+  saved: 'Payment saved', receivedToast: 'Marked as received', rejectedToast: 'Payment rejected',
+  rejectTitle: 'Reject this payment?', rejectReason: 'Why (for example: not in the statement)',
+  // Payments page
+  toConfirm: (n: number) => `${n} reported payment${n === 1 ? '' : 's'} to check against the bank`,
+  owedTitle: 'Buyers owe you', colBuyer: 'Buyer', colPi: 'PI', colDate: 'PI date', colAge: 'Age', colTotal: 'PI total', colReceived: 'Received', colBalance: 'Balance', colStatus: 'Status',
+  days: (n: number) => `${n} d`, empty: 'Nobody owes anything on an issued PI.',
+  buckets: 'By age', bucket: { '0-15': '0–15 days', '16-30': '16–30 days', '31-60': '31–60 days', '60+': 'Over 60 days', all: 'Total' } as Record<string, string>,
+  remind: 'WhatsApp reminder', remindText: (pi: string, amount: string) => `Hello, a gentle reminder for PI ${pi}: ${amount} is still open. Please share the payment advice once sent. Thank you, JM Masala`,
+  unavailable: 'Payments are not switched on in this workspace yet.',
+};

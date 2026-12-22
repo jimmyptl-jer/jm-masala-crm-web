@@ -178,7 +178,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, d
           <button
             key={o.value} type="button" role="radio" aria-checked={value === o.value} disabled={disabled}
             onClick={() => onChange(o.value)}
-            className={clsx('tap rounded-md px-3 py-2 text-base font-semibold transition-colors disabled:opacity-60', value === o.value ? 'bg-forest-900 text-white shadow' : 'text-forest-900 hover:bg-brand-50')}
+            className={clsx('tap rounded-md px-3 py-2 text-base font-semibold transition-colors disabled:opacity-60', value === o.value ? 'bg-brandgreen text-white shadow' : 'text-forest-900 hover:bg-brand-50')}
           >{o.label}</button>
         ))}
       </div>

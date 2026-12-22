@@ -128,6 +128,11 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
     return out(MOCK_FX);
   }
   if (method === 'GET' && path === '/dashboard') return out(dashboard());
+  // payments, the audit log and backups need the real API: sample data answers with empty lists, never made-up money
+  if (method === 'GET' && path === '/payments/outstanding') return out({ today: today(), data: [], totals: {}, to_confirm: 0 });
+  if (method === 'GET' && path.startsWith('/audit/events')) return out({ data: [] });
+  if (method === 'GET' && path.startsWith('/audit')) return out({ data: [], next_before: null });
+  if (method === 'GET' && path === '/backups/status') return out({ enabled: false, last_run_at: null, last_error: null, documents: null });
 
   // ---- daily rates: new per-kg rates for several grades (the real API also writes the history) ----
   if (seg[0] === 'daily-rates' && method === 'PUT') {

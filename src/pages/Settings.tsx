@@ -18,6 +18,7 @@ import { TermsPanel } from '@/components/settings/TermsEditor';
 import { UsersPanel } from '@/components/settings/UsersPanel';
 import { AUTH_BYPASS, hasRoute } from '@/lib/config';
 import { ErrorNote, PageHeader, Spinner } from '@/components/ui';
+import { BackupsCard } from '@/components/settings/BackupsCard';
 import { useSettings } from '@/lib/hooks';
 import { t } from '@/strings';
 
@@ -52,6 +53,7 @@ export default function Settings() {
       <PageHeader title={s.title} subtitle={AUTH_BYPASS ? undefined : s.subtitle} />
       {query.isPending ? <Spinner /> : query.isError || !data ? <ErrorNote error={query.error} onRetry={() => void query.refetch()} /> : (
         <div className="space-y-3">
+          <BackupsCard />
           <Section title={s.company} open={open === 'company'} onToggle={() => toggle('company')}><CompanyPanel settings={data} /></Section>
           <Section title={s.bank} open={open === 'bank'} onToggle={() => toggle('bank')}><BankPanel settings={data} /></Section>
           <Section title={s.terms} open={open === 'terms'} onToggle={() => toggle('terms')}><TermsPanel settings={data} /></Section>

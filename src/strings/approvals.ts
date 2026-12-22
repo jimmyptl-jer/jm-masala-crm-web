@@ -1,7 +1,8 @@
 /** Words of the Approvals page (pages/Approvals.tsx) and the approval parts of the quote screens. */
 export const approvals = {
-  title: 'Ready to send',
-  subtitle: 'Quotations waiting for approval. Approving issues the quotation (it gets its number and PDF); "Approve & e-mail" also sends it to the buyer.',
+  title: 'Inbox & approvals',
+  subtitle: 'Everything the assistant or the team prepared, waiting for your OK. Nothing goes to a buyer until it is approved here.',
+  tabAll: 'Needs OK', tabQuotes: 'Quotes', tabEmails: 'E-mails',
   empty: 'Nothing is waiting for approval.',
   emptyHint: 'Drafts appear here when someone presses "Send for approval" on a quotation, or when Claude prepares one.',
   draft: 'New quotation',

@@ -1,22 +1,28 @@
 /**
- * Order detail (route `/orders/:id`): the order, its Proforma Invoice (PI) and the history.
+ * Order detail (route `/orders/:id`), the Deal page of the design: the buyer and order header, a stage strip (Quote → PI issued → Payment →
+ * Shipped → Closed), the Proforma Invoice (PI) with its lines and actions, and beside it Payments (components/orders/PaymentsCard.tsx),
+ * Terms and History; the PI page itself below.
  * A draft PI can be edited by anyone signed in; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
  * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi,
  * POST /orders/:id/pi/{issue,send}, GET /orders/:id/pi/{document,pdf}, PATCH /orders/:id/status.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { ExternalButton } from '@/components/quote/shared';
+import { PaymentsCard } from '@/components/orders/PaymentsCard';
+import clsx from 'clsx';
+import { Check } from 'lucide-react';
 import { api } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
-import type { OrderDetailT } from '@/lib/types';
+import type { OrderDetailT, PaymentSummary } from '@/lib/types';
 import { t } from '@/strings';
 
 const s = t.orders;
+const g = t.stages;
 const NEXT: Record<string, string> = { confirmed: 'in_progress', in_progress: 'shipped', shipped: 'closed' };
 
 export default function OrderDetail() {
@@ -41,54 +47,81 @@ export default function OrderDetail() {
   const draft = pi.state === 'draft';
   const step = NEXT[o.status];
   return (
-    <div className="space-y-4">
-      <Link to="/orders" className="tap inline-flex items-center gap-1 text-sm text-fg-secondary hover:text-fg"><ArrowLeft className="h-4 w-4" aria-hidden />{s.back}</Link>
-      <Card className="p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-xl font-bold text-fg">{o.order_no}</h1>
-          <span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium">{s.status[o.status] ?? o.status}</span>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <Link to="/orders" className="text-sm font-semibold text-brandgreen hover:underline">{g.allDeals}</Link>
+          <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-ink">
+            <Link to={`/buyers/${o.buyer_id}`} className="hover:underline">{o.buyer_name}</Link> <span className="font-normal text-ink-muted">· {o.order_no}</span>
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted">{[o.buyer_country, s.fromQuote(o.quote_number), date(o.created_at)].filter(Boolean).join(' · ')} · <Link to={`/quotes/${o.quote_id}`} className="font-semibold text-brandgreen hover:underline">{o.quote_number}</Link></p>
         </div>
-        <Link to={`/buyers/${o.buyer_id}`} className="text-base font-semibold text-crm-blue hover:underline">{o.buyer_name}</Link>
-        <div className="text-sm text-fg-muted"><Link to={`/quotes/${o.quote_id}`} className="text-crm-blue hover:underline">{s.fromQuote(o.quote_number)}</Link> · {date(o.created_at)}</div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {step && <Button variant="secondary" loading={act.isPending} onClick={() => act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: step }), msg: () => s.statusChanged })}>{s.next[o.status]}</Button>}
-          {isAdmin && (o.status === 'draft' || o.status === 'confirmed') && <Button variant="secondary" className="text-red-700" onClick={() => setConfirm('cancel')}>{s.cancelOrder}</Button>}
-        </div>
-      </Card>
-
-      <Card className="space-y-3 p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold">{s.piTitle}{pi.number ? ` ${pi.number}` : ''}</h2>
-          <span className="text-sm font-semibold tabular-nums">{money(pi.grand_total, pi.currency)}</span>
-        </div>
-        <p className="text-sm text-fg-secondary">{draft ? s.piDraftNote : s.piIssuedNote(pi.number ?? '', pi.issued_by_name ?? '')}{draft && !isAdmin ? ` ${s.needAdmin}` : ''}</p>
-        <div className="md:overflow-x-auto"><table className="rt w-full text-left text-sm">
-          <thead className="text-xs uppercase text-fg-muted"><tr><th className="py-1">{s.lines}</th><th className="py-1 text-right">{s.qty}</th><th className="py-1 text-right">{s.rate}</th><th className="py-1 text-right">{s.amount}</th></tr></thead>
-          <tbody className="divide-y divide-line">{pi.lines.map((l) => (
-            <tr key={l.id}><td className="py-1.5">{l.product_name}{l.grade ? ` – ${l.grade}` : ''}{l.packing ? <span className="block text-xs text-fg-muted">{l.packing}</span> : null}</td>
-              <td className="py-1.5 text-right tabular-nums">{l.quantity} {l.unit}</td><td className="py-1.5 text-right tabular-nums">{l.rate}</td><td className="py-1.5 text-right tabular-nums">{l.amount}</td></tr>
-          ))}</tbody>
-        </table></div>
         <div className="flex flex-wrap gap-2">
-          {draft && o.status === 'draft' && <Button variant="secondary" onClick={() => setEdit(true)}>{s.editPi}</Button>}
-          {draft && o.status === 'draft' && isAdmin && <Button onClick={() => setConfirm('issue')}>{s.issuePi}</Button>}
-          {!draft && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
-          {!draft && pi.drive_url && <ExternalButton href={pi.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden />{s.openInDrive}</ExternalButton>}
-          {!draft && o.status !== 'cancelled' && <Button onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
+          <span className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-secondary">{s.status[o.status] ?? o.status}</span>
+          {step && <Button variant="secondary" loading={act.isPending} onClick={() => act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: step }), msg: () => s.statusChanged })}>{s.next[o.status]}</Button>}
+          {isAdmin && (o.status === 'draft' || o.status === 'confirmed') && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('cancel')}>{s.cancelOrder}</Button>}
         </div>
-      </Card>
+      </div>
 
-      <Card className="space-y-2 p-4">
-        <h2 className="text-base font-semibold">{s.preview}</h2>
-        {doc.isPending ? <Spinner /> : doc.isError ? <ErrorNote error={doc.error} /> : (
-          <ScaledPage html={doc.data.html} title={s.piTitle} />
-        )}
-      </Card>
+      <StageStrip status={o.status} issued={!draft} pay={o.payments?.summary} />
 
-      <Card className="p-4">
-        <h2 className="mb-2 text-base font-semibold">{s.activity}</h2>
-        <ul className="space-y-1 text-sm">{o.activities.map((a) => <li key={a.id}><span className="text-fg-muted">{dateTime(a.happened_at)}</span> · {a.body}{a.user_name ? <span className="text-fg-muted"> ({a.user_name})</span> : null}</li>)}</ul>
-      </Card>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
+          <Card className="p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-[17px] font-semibold text-ink">{s.piTitle}{pi.number ? ` ${pi.number}` : ''}</h2>
+              <span className="text-xs text-ink-muted">{draft ? s.piNone : s.piIssued}</span>
+            </div>
+            <p className="mt-1 text-sm text-ink-muted">{draft ? s.piDraftNote : s.piIssuedNote(pi.number ?? '', pi.issued_by_name ?? '')}{draft && !isAdmin ? ` ${s.needAdmin}` : ''}</p>
+            <div className="mt-3 md:overflow-x-auto"><table className="rt w-full text-left text-[13.5px]">
+              <thead><tr className="border-b-[1.5px] border-line-strong text-xs font-semibold text-ink-muted"><th className="py-2 pr-3">{s.lines}</th><th className="py-2 pr-3 text-right">{s.qty}</th><th className="py-2 pr-3 text-right">{s.rate}</th><th className="py-2 text-right">{s.amount}</th></tr></thead>
+              <tbody className="divide-y divide-line-soft">{pi.lines.map((l) => (
+                <tr key={l.id}><td className="py-2.5 pr-3 font-semibold text-ink">{l.product_name}{l.grade ? ` · ${l.grade}` : ''}{l.packing ? <span className="block text-xs font-normal text-ink-muted">{l.packing}</span> : null}</td>
+                  <td className="py-2.5 pr-3 text-right tabular-nums">{l.quantity} {l.unit}</td><td className="py-2.5 pr-3 text-right tabular-nums">{l.rate}</td><td className="py-2.5 text-right tabular-nums">{l.amount}</td></tr>
+              ))}</tbody>
+            </table></div>
+            <dl className="mt-2 border-t border-line-soft pt-2 text-sm">
+              {Number(pi.gst_total) > 0 && <div className="flex justify-between py-1"><dt className="text-ink-muted">GST</dt><dd className="tabular-nums">{money(pi.gst_total, pi.currency)}</dd></div>}
+              {Number(pi.freight) > 0 && <div className="flex justify-between py-1"><dt className="text-ink-muted">{s.freight}</dt><dd className="tabular-nums">{money(pi.freight, pi.currency)}</dd></div>}
+              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-surface-muted px-3 py-2.5">
+                <dt className="text-xs text-ink-muted">{pi.amount_words ?? s.total}</dt>
+                <dd className="text-lg font-bold tabular-nums text-ink">{money(pi.grand_total, pi.currency)}</dd>
+              </div>
+            </dl>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {draft && o.status === 'draft' && <Button variant="secondary" onClick={() => setEdit(true)}>{s.editPi}</Button>}
+              {draft && o.status === 'draft' && isAdmin && <Button onClick={() => setConfirm('issue')}>{s.issuePi}</Button>}
+              {!draft && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
+              {!draft && pi.drive_url && <ExternalButton href={pi.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden />{s.openInDrive}</ExternalButton>}
+              {!draft && o.status !== 'cancelled' && <Button onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
+            </div>
+          </Card>
+
+          <Card className="space-y-2 p-5">
+            <h2 className="text-[17px] font-semibold text-ink">{s.preview}</h2>
+            {doc.isPending ? <Spinner /> : doc.isError ? <ErrorNote error={doc.error} /> : (
+              <ScaledPage html={doc.data.html} title={s.piTitle} />
+            )}
+          </Card>
+        </div>
+
+        <div className="min-w-0 space-y-5">
+          {o.payments && <PaymentsCard orderId={o.id} block={o.payments} isAdmin={isAdmin} issued={!draft && o.status !== 'cancelled'} />}
+          <Card className="p-5">
+            <h2 className="text-[17px] font-semibold text-ink">{g.terms}</h2>
+            <dl className="mt-2 text-sm">
+              {[[g.basis, [pi.incoterm, pi.port_loading].filter(Boolean).join(' ')], [g.paymentTerms, pi.payment_terms], [g.delivery, pi.delivery_time], [g.validity, g.validityDays(pi.validity_days)]]
+                .filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-line-soft py-2 first:border-t-0"><dt className="text-ink-muted">{k}</dt><dd className="text-right text-ink">{v}</dd></div>)}
+            </dl>
+          </Card>
+          <Card className="p-5">
+            <h2 className="text-[17px] font-semibold text-ink">{s.activity}</h2>
+            <ul className="mt-2 space-y-2.5 text-sm">{o.activities.map((a) => (
+              <li key={a.id} className="flex gap-2"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brandgreen-400" aria-hidden /><span><span className="text-ink-muted">{dateTime(a.happened_at)}</span> · {a.body}{a.user_name ? <span className="text-ink-muted"> ({a.user_name})</span> : null}</span></li>
+            ))}</ul>
+          </Card>
+        </div>
+      </div>
 
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}
       <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : s.cancelTitle}
@@ -172,5 +205,29 @@ function ScaledPage({ html, title }: { html: string; title: string }) {
     <div ref={box} className="overflow-hidden rounded-lg border border-line bg-white" style={{ height: 1123 * scale }}>
       <iframe title={title} srcDoc={html} sandbox="allow-same-origin" scrolling="no" style={{ width: 794, height: 1123, border: 0, transform: `scale(${scale})`, transformOrigin: 'top left' }} />
     </div>
+  );
+}
+
+/** The deal's stages as chips: done (green tick), now (gold), to come (muted). Payment comes from the API's summary. */
+function StageStrip({ status, issued, pay }: { status: string; issued: boolean; pay?: PaymentSummary }) {
+  const paid = pay ? pay.status === 'paid' || pay.status === 'overpaid' : false;
+  const shipped = status === 'shipped' || status === 'closed';
+  const steps: { label: string; state: 'done' | 'now' | 'next' }[] = status === 'cancelled' ? [] : [
+    { label: g.quote, state: 'done' },
+    { label: g.pi, state: issued ? 'done' : 'now' },
+    { label: pay?.to_confirm ? g.paymentChecking : pay?.status === 'part_paid' ? g.paymentPart : g.payment, state: !issued ? 'next' : paid || shipped ? 'done' : 'now' },
+    { label: g.shipped, state: shipped ? 'done' : issued && (paid || status === 'in_progress') ? 'now' : 'next' },
+    { label: g.closed, state: status === 'closed' ? 'done' : status === 'shipped' ? 'now' : 'next' },
+  ];
+  if (steps.length === 0) return null;
+  return (
+    <ol aria-label={g.label} className="flex flex-wrap gap-2">
+      {steps.map((st) => (
+        <li key={st.label} className={clsx('inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold',
+          st.state === 'done' ? 'bg-success-bg text-success-ink' : st.state === 'now' ? 'bg-harvest-100 text-harvest-700 ring-1 ring-harvest-300' : 'bg-surface-muted text-ink-muted')}>
+          {st.state === 'done' && <Check className="h-3.5 w-3.5" aria-hidden />}{st.label}<span className="sr-only"> ({g[st.state]})</span>
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -1,8 +1,8 @@
 /**
- * Dashboard (route `/`): a daily sales cockpit. Who to chase today, which products buyers want, and who is going cold.
- * Layout follows the supplied dashboard mockup and DESIGN_SYSTEM.md (white + paprika). The four cards at the top are buttons: each opens its
- * own tab below (chase list, overdue follow-ups, new enquiries, going cold); a fifth tab, Daily rates, holds the per-kg rate of every grade
- * (components/products/DailyRates.tsx, the same table as the Daily rates page).
+ * Dashboard (route `/`): a daily sales cockpit. Top: components/today/TodayDesk.tsx (the design canvas's Today: tiles for waiting
+ * approvals, follow-ups due, open deals value and payment awaited, the Needs you list, today's rates and the pipeline; DESIGN_SYSTEM.md v3).
+ * Below, under "Follow-ups and buyers": today's dollar rate and tabs for the chase list, overdue follow-ups, new enquiries, going cold
+ * and Daily rates (components/products/DailyRates.tsx, the same table as the Price list page).
  *
  * API: GET /buyers (useBuyers), GET /dashboard (quote follow-ups due), GET /quotes?limit=100 (sent quotes that end soon),
  * GET /products (reference prices). The box at the top is today's dollar rate (components/FxRateBar.tsx: GET and PUT /fx-rate). Marking a buyer done / logging a contact does POST /buyers/:id/activities (a logged
@@ -22,6 +22,7 @@ import { ContactSheet } from '@/components/buyers/ContactSheet';
 import { FxRateBar } from '@/components/FxRateBar';
 import { DailyRates } from '@/components/products/DailyRates';
 import { ColdPanel, IconAction, NewEnquiriesPanel, wantsOf } from '@/components/today/TodayPanels';
+import { TodayDesk } from '@/components/today/TodayDesk';
 import { Button, EmptyState, ErrorNote, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { buildChase, goingCold, type ChaseKind, type ChaseRow, type ChaseTone } from '@/lib/chase';
@@ -62,23 +63,6 @@ function useDoneToday(today: string) {
   return { done: ids, add };
 }
 
-/** One KPI card; the hero card has the paprika border and number and an optional progress bar. */
-function Kpi({ label, value, sub, hero, tone, progress, subTone, active, onOpen }: { label: string; value: number; sub: string; hero?: boolean; tone?: 'danger'; progress?: number; subTone?: 'warning'; active?: boolean; onOpen: () => void }) {
-  return (
-    <button type="button" onClick={onOpen} aria-pressed={active} aria-label={c.openCard(label)}
-      className={clsx('block w-full rounded-xl border bg-surface p-5 text-left shadow-card transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paprika/40', active ? 'border-paprika ring-1 ring-paprika/30' : hero ? 'border-paprika-200' : 'border-line')}>
-      <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted">{label}</p>
-      <p className={clsx('mt-2 text-[28px] font-bold leading-8 tabular-nums', hero ? 'text-paprika' : tone === 'danger' ? 'text-danger-ink' : 'text-ink')}>{value}</p>
-      <p className={clsx('mt-1 text-sm', subTone === 'warning' ? 'text-warning-ink' : 'text-ink-muted')}>{sub}</p>
-      {progress !== undefined && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-muted" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={c.kpiProgress(0, 0)}>
-          <div className="h-full rounded-full bg-paprika" style={{ width: `${Math.round(progress * 100)}%` }} />
-        </div>
-      )}
-    </button>
-  );
-}
-
 /** Dashboard screen. Local state: Me/Team, the chase filter, and which contact sheet is open. */
 export default function Today() {
   const { me } = useAuth();
@@ -88,7 +72,7 @@ export default function Today() {
   const [filter, setFilter] = useState<Filter>('all');
   const [tab, setTab] = useState<Tab>('chase');
   const [sheet, setSheet] = useState<{ mode: 'done' | 'log'; buyer?: Buyer; quoteId?: string } | null>(null);
-  const { done, add } = useDoneToday(today);
+  const { add } = useDoneToday(today);
 
   const buyersQ = useBuyers({ archived: 'false' });
   // routes that may not be live yet (config.ts hasRoute): without them the quote follow-ups and "log contact" are left out
@@ -105,14 +89,9 @@ export default function Today() {
   const chase = useMemo(() => buildChase(mine, quotes.filter((q) => mineIds.has(q.buyer_id)), (dash.data?.due ?? []).filter((d) => mineIds.has(d.buyer_id)), today), [mine, mineIds, quotes, dash.data, today]);
   const cold = useMemo(() => goingCold(mine, today), [mine, today]);
 
-  // buyers marked done today that have left the list (one still listed, e.g. for another reason, is counted once, in `left`)
-  const chaseIds = useMemo(() => new Set(chase.map((r) => r.buyer.id)), [chase]);
-  const doneNow = done.filter((id) => mineIds.has(id) && !chaseIds.has(id)).length;
   const left = chase.length;
-  const total = doneNow + left;
   const overdue = chase.filter((r) => r.kind === 'overdue').length;
   const newBuyers = mine.filter((b) => b.stage === 'new_lead');
-  const notReplied = newBuyers.filter((b) => !b.last_contact_at).length;
   const waiting = quotes.filter((q) => mineIds.has(q.buyer_id) && q.status === 'sent').length;
   const shown = filter === 'all' ? chase : chase.filter((r) => r.kind === filter);
   const overdueRows = chase.filter((r) => r.kind === 'overdue');
@@ -131,20 +110,17 @@ export default function Today() {
 
   return (
     <div className="space-y-5">
-      <FxRateBar />
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold leading-8 tracking-tight text-ink">{c.greeting(dayPart(), name)}</h1>
-          <p className="mt-0.5 text-sm text-ink-muted">{loading ? ' ' : c.summary(left, waiting)}</p>
-        </div>
+      <TodayDesk greeting={c.greeting(dayPart(), name)} chase={chase} dash={dash.data} onSearch={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))} />
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <h2 className="text-[17px] font-semibold text-ink">{c.followTitle}<span className="ml-2 text-sm font-normal text-ink-muted">{loading ? ' ' : c.summary(left, waiting)}</span></h2>
         <div className="flex items-center gap-2">
           <div role="group" aria-label={c.scopeLabel} className="inline-flex rounded-lg border border-line bg-surface p-0.5">
             {(['me', 'team'] as const).map((s) => (
               <button key={s} type="button" aria-pressed={scope === s} onClick={() => setScope(s)}
-                className={clsx('tap rounded-md px-4 text-sm font-bold', scope === s ? 'bg-ink text-white' : 'text-ink-secondary hover:bg-surface-hover')}>{s === 'me' ? c.scopeMe : c.scopeTeam}</button>
+                className={clsx('tap rounded-md px-4 text-sm font-semibold', scope === s ? 'bg-brandgreen text-white' : 'text-ink-secondary hover:bg-surface-hover')}>{s === 'me' ? c.scopeMe : c.scopeTeam}</button>
             ))}
           </div>
-          {logOn && <Button onClick={() => setSheet({ mode: 'log' })}>{c.logContact}</Button>}
+          {logOn && <Button variant="secondary" onClick={() => setSheet({ mode: 'log' })}>{c.logContact}</Button>}
         </div>
       </div>
 
@@ -158,13 +134,8 @@ export default function Today() {
 
       {!loading && !buyersQ.isError && (
         <>
-          <section aria-label={c.kpiLabel} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <Kpi hero label={c.kpiChase} value={left} sub={c.kpiChaseSub(doneNow, left)} progress={total > 0 ? doneNow / total : 0} active={tab === 'chase'} onOpen={() => { setFilter('all'); setTab('chase'); }} />
-            <Kpi label={c.kpiOverdue} value={overdue} tone="danger" sub={c.kpiOverdueSub} active={tab === 'overdue'} onOpen={() => setTab('overdue')} />
-            <Kpi label={c.kpiNew} value={newBuyers.length} sub={notReplied > 0 ? c.kpiNewSub(notReplied) : c.kpiNewNone} subTone={notReplied > 0 ? 'warning' : undefined} active={tab === 'new'} onOpen={() => setTab('new')} />
-            <Kpi label={c.kpiCold} value={cold.length} sub={c.kpiColdSub} active={tab === 'cold'} onOpen={() => setTab('cold')} />
-          </section>
 
+          <FxRateBar />
           {/* the tabs: the cards above open the first four, "Daily rates" is the fifth */}
           <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-card" aria-label={c.tabsLabel}>
             <div role="tablist" aria-label={c.tabsLabel} className="flex flex-wrap gap-x-1 border-b border-line px-3 md:flex-nowrap md:overflow-x-auto">

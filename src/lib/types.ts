@@ -596,7 +596,14 @@ export interface Dashboard {
   expiring: ExpiringRow[];
   /** Counts for the summary tiles; the two "this month" counts start on the 1st (IST). */
   counts: { drafts: number; awaiting_reply: number; negotiating: number; won_this_month: number; lost_this_month: number };
+  /** Open quotes (sent and valid, or negotiating): grand totals per currency, added up by the API. Absent from older API answers. */
+  open_value?: CurrencyTotal[];
+  /** Issued PIs with money still owed (balance per currency) and payments waiting for an administrator. Absent from older API answers. */
+  payments?: { awaited: CurrencyTotal[]; to_confirm: number };
 }
+
+/** A money total per currency, worked out by the API. */
+export interface CurrencyTotal { currency: string; total: string; count: number }
 
 /**
  * Company settings printed on every quote, from GET /settings and returned by PUT /settings and
@@ -958,7 +965,33 @@ export interface TermsTemplate {
 export interface OrderRow {
   id: string; order_no: string; quote_number: string; quote_id: string; buyer_id: string; buyer_name: string | null; type: QuoteType; status: string;
   pi_no: string | null; pi_state: 'draft' | 'issued'; currency: string; grand_total: string; created_at: string; updated_at: string;
+  /** Paid and balance of the issued PI, worked out by the API (absent from older answers). */
+  payment?: PaymentSummary;
 }
+
+export type PaymentKind = 'advance' | 'balance' | 'other';
+export type PaymentMode = 'neft' | 'rtgs' | 'imps' | 'upi' | 'cheque' | 'tt' | 'lc' | 'cash' | 'other';
+export type PaymentState = 'reported' | 'received' | 'rejected';
+/** Paid, waiting to be confirmed and balance of an order (all decimal text from the API). */
+export interface PaymentSummary { currency: string; total: string; received: string; reported: string; balance: string; status: 'not_due' | 'unpaid' | 'part_paid' | 'paid' | 'overpaid'; to_confirm: number }
+/** One payment against an issued PI. `proof.url` is an API path. */
+export interface Payment {
+  id: string; kind: PaymentKind; amount: string; date: string; mode: PaymentMode; utr: string | null; bank: string | null; note: string | null; status: PaymentState;
+  proof: { name: string; content_type: string; size: number; url: string } | null;
+  reported_by_name: string; reported_at: string; decided_by_name: string | null; decided_at: string | null; rejected_reason: string | null;
+}
+export interface PaymentsBlock { summary: PaymentSummary; data: Payment[] }
+/** GET /payments/outstanding */
+export interface OutstandingRow extends PaymentSummary {
+  order_id: string; order_no: string; pi_no: string | null; order_status: string; buyer_id: string; buyer_name: string; buyer_phone: string | null; buyer_whatsapp: string | null;
+  pi_date: string; days: number; bucket: '0-15' | '16-30' | '31-60' | '60+';
+}
+export interface Outstanding { today: string; data: OutstandingRow[]; totals: Record<string, Record<'0-15' | '16-30' | '31-60' | '60+' | 'all', string>>; to_confirm: number }
+/** GET /audit */
+export interface AuditRow { id: string; at: string; event: string; user_id: string | null; user_name: string | null; person_id: string | null; person_name: string | null; fields: Record<string, unknown> }
+export interface AuditPage { data: AuditRow[]; next_before: string | null }
+/** GET /backups/status */
+export interface BackupStatus { enabled: boolean; last_run_at: string | null; last_error: string | null; documents: number | null }
 /** An order with its Proforma Invoice (GET /orders/:id): no cost, no margin. */
 export interface OrderDetailT {
   id: string; order_no: string; quote_id: string; quote_number: string; buyer_id: string; buyer_name: string | null; buyer_email: string | null; buyer_country: string | null;
@@ -970,4 +1003,6 @@ export interface OrderDetailT {
     lines: { id: string; product_id: string; product_name: string; grade: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
   };
   activities: { id: string; kind: string; body: string; happened_at: string; user_name: string | null }[];
+  /** The payments against the issued PI (absent from older API answers). */
+  payments?: PaymentsBlock;
 }

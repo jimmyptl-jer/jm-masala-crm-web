@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import type { OrderRow, QuoteList } from '@/lib/types';
 import { t } from '@/strings';
+import { PAY_TONE } from '@/components/orders/PaymentsCard';
 
 const o = t.orders;
 
@@ -35,7 +36,7 @@ export default function Orders() {
         <h2 className="text-base font-semibold text-fg">{o.ordersHeading}</h2>
         {orders.isPending ? <Spinner /> : orders.isError ? <ErrorNote error={orders.error} onRetry={() => void orders.refetch()} /> : !orders.data.data.length ? <div className="rounded-lg border border-line px-4 py-8 text-center text-sm text-fg-muted">{o.empty}</div> : (
           <div className="rounded-lg border-line md:overflow-x-auto md:border md:bg-surface"><table className="rt w-full text-left text-sm md:min-w-[720px]">
-            <thead className="text-xs uppercase tracking-wide text-fg-muted"><tr><th className={th}>{o.colOrder}</th><th className={th}>{o.colBuyer}</th><th className={th}>{o.colQuote}</th><th className={th}>{o.colPi}</th><th className={th}>{o.colValue}</th><th className={th}>{o.colStatus}</th></tr></thead>
+            <thead className="text-xs uppercase tracking-wide text-fg-muted"><tr><th className={th}>{o.colOrder}</th><th className={th}>{o.colBuyer}</th><th className={th}>{o.colQuote}</th><th className={th}>{o.colPi}</th><th className={th}>{o.colValue}</th><th className={th}>{o.colPaid}</th><th className={th}>{o.colStatus}</th></tr></thead>
             <tbody className="divide-y divide-line">{orders.data.data.map((r) => (
               <tr key={r.id} tabIndex={0} onClick={() => navigate(`/orders/${r.id}`)} onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/orders/${r.id}`); }} className="cursor-pointer hover:bg-brand-50">
                 <td className="px-4 py-3 font-bold text-fg">{r.order_no}</td>
@@ -43,6 +44,7 @@ export default function Orders() {
                 <td className="px-4 py-3"><Link to={`/quotes/${r.quote_id}`} onClick={(e) => e.stopPropagation()} className="text-crm-blue hover:underline">{r.quote_number}</Link></td>
                 <td className="px-4 py-3 text-fg-secondary">{r.pi_no ?? o.piNone}</td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">{money(r.grand_total, r.currency)}</td>
+                <td className="whitespace-nowrap px-4 py-3">{r.payment && r.payment.status !== 'not_due' ? <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${PAY_TONE[r.payment.status]}`}>{t.payments.status[r.payment.status]}{r.payment.status === 'part_paid' ? ` · ${money(r.payment.received, r.payment.currency)}` : ''}</span> : <span className="text-ink-muted">—</span>}</td>
                 <td className="px-4 py-3"><span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium">{o.status[r.status] ?? r.status}</span></td>
               </tr>
             ))}</tbody>

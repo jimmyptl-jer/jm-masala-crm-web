@@ -1,5 +1,6 @@
 /**
- * "Ready to send" (route `/approvals`): the approval queue. Each card is a draft quotation (new, or a revision) that someone, or Claude,
+ * Inbox & approvals (route `/approvals`, the design's Inbox screen): everything waiting for an OK, with tabs Needs OK / Quotes / E-mails.
+ * The approval queue: Each card is a draft quotation (new, or a revision) that someone, or Claude,
  * sent for approval: buyer, who sent it, the lines and totals exactly as the API worked them out, terms. An administrator approves it
  * (issue only, or issue and e-mail to the buyer) or returns it with a note; the sender can take it back.
  * The e-mails waiting for approval are listed below the quotations (components/emails/EmailQueue.tsx).
@@ -7,6 +8,7 @@
  * Every money figure is shown as the API sent it (money() only formats). Approving cannot be undone, so it asks first.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -32,6 +34,8 @@ export default function Approvals() {
   const invalidate = useInvalidateQuote();
   const [pending, setPending] = useState<Pending>(null);
   const [note, setNote] = useState('');
+  const [tab, setTab] = useState<'all' | 'quotes' | 'emails'>('all');
+  const mailCount = useQuery({ queryKey: ['emails', 'queue'], queryFn: () => api.get<{ data: { status: string }[]; total: number }>('/emails'), enabled: hasRoute('GET', '/emails') }).data?.data.filter((m) => m.status === 'pending').length ?? 0;
   const q = useQuery({ queryKey: ['approvals'], queryFn: () => api.get<{ data: ApprovalRow[]; total: number }>('/approvals') });
 
   const close = () => { setPending(null); setNote(''); };
@@ -60,6 +64,13 @@ export default function Approvals() {
     <div className="space-y-4">
       <PageHeader title={a.title} subtitle={a.subtitle} />
       {!isAdmin && <p className="text-sm text-fg-muted">{a.adminOnly}</p>}
+      <div role="tablist" aria-label={a.title} className="flex flex-wrap gap-1.5">
+        {([['all', a.tabAll, rows.length + mailCount], ['quotes', a.tabQuotes, rows.length], ['emails', a.tabEmails, mailCount]] as const).map(([k, l, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={clsx('tap rounded-full px-4 text-sm font-semibold', tab === k ? 'bg-brandgreen text-white' : 'border border-line bg-surface text-ink-secondary hover:bg-surface-hover')}>{l} · {n}</button>
+        ))}
+      </div>
+      {tab !== 'emails' && <>
       <h2 className="text-lg font-semibold text-fg">{t.emails.sectionQuotes}</h2>
       {q.isPending ? <Spinner /> : q.isError ? <ErrorNote error={q.error} onRetry={() => void q.refetch()} /> : !rows.length ? (
         <EmptyState title={a.empty}>{a.emptyHint}</EmptyState>
@@ -112,8 +123,9 @@ export default function Approvals() {
           </div>
         </Card>
       ))}
+      </>}
 
-      {hasRoute('GET', '/emails') && <EmailQueue />}
+      {tab !== 'quotes' && hasRoute('GET', '/emails') && <EmailQueue />}
 
       <Sheet
         open={pending !== null} onClose={close}

@@ -1,10 +1,10 @@
 // Strings for the Orders screens (orders made from Won quotations, and their Proforma Invoice).
 export const orders = {
-  title: 'Orders',
-  subtitle: 'Won quotations become orders with a Proforma Invoice (PI).',
+  title: 'Deals',
+  subtitle: 'Every order with its PI and payment · Won quotations become orders with a Proforma Invoice (PI).',
   note: 'Make an order from a Won quotation, check its Proforma Invoice, and an administrator issues it. Only an issued PI can be sent to the buyer.',
   ordersHeading: 'Orders', wonHeading: 'Won quotations without an order',
-  colOrder: 'Order', colQuote: 'Winning quote', colBuyer: 'Buyer', colProducts: 'Products', colValue: 'Value', colOutcome: 'Outcome', colStatus: 'Status', colPi: 'Proforma Invoice',
+  colOrder: 'Order', colQuote: 'Winning quote', colBuyer: 'Buyer', colProducts: 'Products', colValue: 'Value', colOutcome: 'Outcome', colStatus: 'Status', colPaid: 'Paid', colPi: 'Proforma Invoice',
   wonQuote: 'Won quote',
   openAria: (buyer: string) => `Open winning quotation for ${buyer}`,
   empty: 'No orders yet.',
@@ -14,7 +14,7 @@ export const orders = {
   all: 'All',
   piNone: 'Draft', piIssued: 'Issued',
   // detail
-  back: 'Back to orders', fromQuote: (n: string) => `From quotation ${n}`,
+  back: 'Back to deals', fromQuote: (n: string) => `From quotation ${n}`,
   piTitle: 'Proforma Invoice', piDraftNote: 'This is a draft. Check the quantities, rates and terms, then an administrator issues it.',
   piIssuedNote: (n: string, by: string) => `${n} issued by ${by}.`,
   editPi: 'Edit Proforma Invoice', savePi: 'Save', piSaved: 'Proforma Invoice saved',

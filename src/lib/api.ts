@@ -113,6 +113,32 @@ export const api = {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
+  /**
+   * Sends one file as the raw request body (the payment advice): its type as Content-Type, its name in X-File-Name.
+   * @param path — e.g. `/orders/:id/payments/:pid/proof`. @returns the JSON body as T. @throws ApiError.
+   */
+  async putFile<T>(path: string, file: File): Promise<T> {
+    if (!isLive('PUT', path)) throw new ApiError(501, 'not_available', 'This is not available yet');
+    const token = getToken();
+    const res = await fetch(`${API_URL}${path}`, { method: 'PUT', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
+    const data = (res.headers.get('content-type') ?? '').includes('application/json') ? await res.json().catch(() => null) : null;
+    if (!res.ok) throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? `Upload failed (${res.status})`, data?.error?.fields);
+    return data as T;
+  },
+  /**
+   * Opens a stored file (image or PDF) that needs the bearer token in a new tab.
+   * Side effects: opens the tab first (so pop-up blockers allow it), then points it at an in-memory blob, released after a minute.
+   */
+  async openFile(path: string): Promise<void> {
+    if (!isLive('GET', path)) throw new ApiError(501, 'not_available', 'This is not available yet');
+    const tab = window.open('', '_blank');
+    const token = getToken();
+    const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) { tab?.close(); throw new ApiError(res.status, 'error', 'The file could not be opened.'); }
+    const url = URL.createObjectURL(await res.blob());
+    if (tab) tab.location.href = url; else window.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
 };
 
 /**

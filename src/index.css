@@ -1,13 +1,13 @@
 /*
  * Global stylesheet, imported once by src/main.tsx.
- * Loads the two design-system fonts from Google Fonts (Lato for all UI, Cormorant Garamond only for the sidebar wordmark
+ * Loads the two design-system fonts from Google Fonts (Inter for all UI, Cormorant Garamond only for the sidebar wordmark
  * and PDF titles), pulls in Tailwind's layers and defines the few custom classes the app needs (.card, .tap,
  * .safe-bottom, .has-tabbar). The colour tokens below are the JM Masala design system (DESIGN_SYSTEM.md); keep them
  * identical to tailwind.config.js and src/lib/design-tokens.ts. Everything else is styled with Tailwind utility
  * classes directly in the components.
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Lato:wght@400;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Inter:wght@400;500;600;700&display=swap');
 /*
  * Tailwind's three layers: base (browser reset + element defaults), components (our .card/.tap classes) and
  * utilities (the bg-*, px-*, text-* classes used in the TSX files).
@@ -17,29 +17,35 @@
 @tailwind utilities;
 
 :root {
-  /* brand: paprika */
-  --paprika-50: #FFF4ED; --paprika-100: #FFE4D3; --paprika-200: #FDC5A5; --paprika-300: #F99A6B; --paprika-400: #EE6F38;
-  --paprika-500: #DC5419; --paprika-600: #C2410C; --paprika-700: #A1350B; --paprika-800: #7F2B0D; --paprika-900: #5E220D;
-  /* neutrals (warm stone) */
-  --bg: #FAFAF9; --surface: #FFFFFF; --surface-muted: #F5F5F4; --surface-hover: #F0EFEE;
-  --border: #E7E5E4; --border-strong: #D6D3D1;
-  --ink: #1C1917; --ink-secondary: #44403C; --ink-muted: #78716C; --ink-placeholder: #A8A29E;
+  /* brand: forest green (the v2 name --paprika-* is kept and points at the same scale) */
+  --forest-50: #EEF3EC; --forest-100: #DDEBD9; --forest-200: #C9D4C5; --forest-300: #A9B8A4; --forest-400: #8FAE6B;
+  --forest-500: #4A6741; --forest-600: #203D2D; --forest-700: #2C4A38; --forest-800: #1A2E1A; --forest-900: #132213;
+  --paprika-50: var(--forest-50); --paprika-100: var(--forest-100); --paprika-200: var(--forest-200); --paprika-300: var(--forest-300); --paprika-400: var(--forest-400);
+  --paprika-500: var(--forest-500); --paprika-600: var(--forest-600); --paprika-700: var(--forest-700); --paprika-800: var(--forest-800); --paprika-900: var(--forest-900);
+  /* accent: harvest gold */
+  --harvest: #C9A84C; --harvest-ink: #7E6026; --harvest-bg: #F6EBC8;
+  /* sidebar ("desk") */
+  --desk: #1A2E1A; --desk-raised: #203D2D; --desk-hover: #2C4A38; --desk-text: #D9E2D6; --desk-muted: #A9B8A4;
+  /* neutrals (cream and olive-grey) */
+  --bg: #F4F1EA; --surface: #FDFBF7; --surface-muted: #EFEBE0; --surface-hover: #F1EDE2;
+  --border: #E4DDCC; --border-soft: #ECE6D8; --border-strong: #D8D0BD;
+  --ink: #292B27; --ink-secondary: #3A3B36; --ink-muted: #5E6658; --ink-placeholder: #8C9087;
   /* status */
-  --success: #15803D; --success-ink: #166534; --success-bg: #DCFCE7;
-  --warning: #D97706; --warning-ink: #92400E; --warning-bg: #FEF3C7;
-  --danger: #BE123C; --danger-ink: #BE123C; --danger-bg: #FFE4E6;
-  --info: #2563EB; --info-ink: #1D4ED8; --info-bg: #DBEAFE;
+  --success: #2D5226; --success-ink: #2D5226; --success-bg: #DDEBD9;
+  --warning: #7E6026; --warning-ink: #5B4300; --warning-bg: #F6EBC8;
+  --danger: #7A2E1E; --danger-ink: #7A2E1E; --danger-bg: #F7E3DC;
+  --info: #1F4B6E; --info-ink: #1F4B6E; --info-bg: #DDEAF4;
 
-  --ring: var(--paprika-600);
-  --radius: 0.5rem;
-  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.04);
-  --shadow-pop: 0 10px 30px rgba(28, 25, 23, 0.10), 0 2px 6px rgba(28, 25, 23, 0.06);
+  --ring: var(--forest-500);
+  --radius: 0.75rem;
+  --shadow-card: 0 1px 2px rgba(41, 43, 39, 0.04);
+  --shadow-pop: 0 10px 30px rgba(41, 43, 39, 0.12), 0 2px 6px rgba(41, 43, 39, 0.06);
 
-  /* rgb triples behind the older crm-* Tailwind names (tailwind.config.js): navy = ink, blue = paprika (primary actions, links) */
-  --brand-navy-rgb: 28 25 23;
-  --brand-ink-rgb: 28 25 23;
-  --brand-blue-rgb: 194 65 12;
-  --brand-green-rgb: 21 128 61;
+  /* rgb triples behind the older crm-* Tailwind names (tailwind.config.js): navy = ink, blue = forest (primary actions, links) */
+  --brand-navy-rgb: 41 43 39;
+  --brand-ink-rgb: 41 43 39;
+  --brand-blue-rgb: 32 61 45;
+  --brand-green-rgb: 45 82 38;
   --motion-fast: 180ms;
 }
 
@@ -47,7 +53,7 @@
 @layer base {
   /* Stops mobile browsers from enlarging text after rotation. */
   html { -webkit-text-size-adjust: 100%; }
-  /* Cream page background, warm text, Lato. overscroll-behavior-y: none stops the rubber-band bounce / pull-to-refresh. */
+  /* Cream page background, warm text, Inter. overscroll-behavior-y: none stops the rubber-band bounce / pull-to-refresh. */
   body {
     @apply font-sans antialiased;
     background-color: var(--bg);
@@ -61,7 +67,7 @@
   ::placeholder { color: var(--ink-placeholder); }
   /* touch-action: manipulation removes the 300 ms tap delay and double-tap zoom on buttons. */
   button { touch-action: manipulation; }
-  /* Visible gold focus outline for keyboard users only. */
+  /* Visible green focus outline for keyboard users only. */
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 

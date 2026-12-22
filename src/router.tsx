@@ -21,6 +21,8 @@ import ResetPassword from '@/pages/ResetPassword';
 const QuoteForm = lazy(() => import('@/pages/QuoteForm'));
 const QuoteTemplate = lazy(() => import('@/pages/QuoteTemplate'));
 const Settings = lazy(() => import('@/pages/Settings'));
+const Payments = lazy(() => import('@/pages/Payments'));
+const AuditLog = lazy(() => import('@/pages/AuditLog'));
 const PartnerDetail = lazy(() => import('@/pages/PartnerDetail'));
 const ProductEdit = lazy(() => import('@/pages/ProductEdit'));
 const QuoteDetail = lazy(() => import('@/pages/QuoteDetail'));
@@ -105,7 +107,8 @@ export const router = createBrowserRouter([
               { path: '/partners/:id', element: <PartnerDetail /> },
               { path: '/orders', element: <Orders /> },
               { path: '/orders/:id', element: <OrderDetail /> },
-              { element: <RequireAdmin />, children: [{ path: '/settings', element: <Settings /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
+              { path: '/payments', element: <Payments /> },
+              { element: <RequireAdmin />, children: [{ path: '/settings', element: <Settings /> }, { path: '/settings/audit', element: <AuditLog /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
               { path: '*', element: <Navigate to="/" replace /> },
             ],
           },
