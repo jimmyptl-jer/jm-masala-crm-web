@@ -972,6 +972,29 @@ export interface OrderRow {
   dispatched_on?: string | null;
 }
 
+/** A lot's worked-out kg (decimal text from the API). */
+export interface LotFigures { bought_kg: string; after_cleaning_kg: string; cleaned_kg: string; wastage_kg: string; wastage_pct: string | null; dispatched_kg: string; stock_kg: string; reserved_kg: string; free_kg: string }
+/** ADMIN ONLY: a lot's cost (absent for everyone else). */
+export interface LotCost { cost_rate: string | null; cost_charges: string | null; total_cost: string | null; cost_per_kg: string | null }
+export interface LotProductT { id: string; name: string; grade: string | null; unit: string }
+/** GET /lots/:id */
+export interface Lot {
+  id: string; lot_no: string; product: LotProductT; bought_product: LotProductT; mandi: string; bought_on: string; bought_kg: string;
+  seller: string | null; farmer: string | null; village: string | null; note: string | null; figures: LotFigures;
+  cleaning_runs: { id: string; date: string; input_kg: string; output_kg: string; wastage_kg: string; output_product: LotProductT; note: string | null; by_name: string }[];
+  allocations: { id: string; order_id: string; order_no: string; buyer_name: string; kg: string; status: 'reserved' | 'dispatched' | 'released'; by_name: string; at: string; closed_at: string | null }[];
+  lab_report: { name: string; content_type: string; size: number; at: string; by_name: string; url: string } | null;
+  created_by_name: string; created_at: string; updated_at: string; cost?: LotCost;
+}
+/** GET /lots */
+export interface LotRow { id: string; lot_no: string; product: LotProductT; bought_on: string; mandi: string; farmer: string | null; village: string | null; seller: string | null; figures: LotFigures; lab_report: boolean; cost?: LotCost }
+export interface LotList { data: LotRow[]; totals: { stock_kg: string; lots: number; reserved_kg: string; orders: number; lab_missing: number; loss_pct_month: string | null } }
+/** GET /orders/:id/lots */
+export interface OrderLots {
+  allocations: { id: string; lot_id: string; lot_no: string; product: string; kg: string; status: 'reserved' | 'dispatched'; by_name: string; at: string }[];
+  candidates: { id: string; lot_no: string; product: string; bought_on: string; free_kg: string; lab_report: boolean }[];
+}
+
 export type DispatchFileKind = 'weight_slip' | 'lr_copy';
 /** The truck of a domestic order (one per order). Files carry an API path in `url`. */
 export interface Dispatch {

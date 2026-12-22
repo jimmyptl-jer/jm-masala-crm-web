@@ -80,7 +80,7 @@ export const nav = {
   paletteTitle: 'Search', palettePlaceholder: 'Search pages, buyers, quotations…',
   palettePages: 'Pages', paletteBuyers: 'Buyers', palettePartners: 'Partners', paletteQuotes: 'Quotations', paletteNone: 'Nothing found',
   roleOwner: 'Owner', roleSales: 'Sales',
-  proforma: 'Proforma invoices', samples: 'Samples', shipments: 'Shipments', payments: 'Payments', dispatch: 'Dispatch',
+  proforma: 'Proforma invoices', samples: 'Samples', shipments: 'Shipments', payments: 'Payments', dispatch: 'Dispatch', stock: 'Stock',
   demoWorkspace: 'Demo workspace · sample data', sampleWorkspace: 'Sample data workspace', sampleBadge: 'Sample data', fallbackName: 'JM Masala',
   soon: 'Soon', soonHint: 'Coming soon', quoteTemplate: 'Quotation template',
 };

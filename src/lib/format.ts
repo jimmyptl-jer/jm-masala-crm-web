@@ -100,3 +100,11 @@ export const digits = (s: string | null | undefined) => (s ?? '').replace(/\D/g,
  */
 export const waLink = (phone: string | null | undefined, text?: string) =>
   `https://wa.me/${digits(phone)}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+
+/** A kg figure from the API ('12000.000') for display: '12,000 kg'; at 1,000 kg and above with `mt` also '(12 MT)'. Display only. */
+export function kgs(value: string | null | undefined, mt = false): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const n = Number(value);
+  const t = `${n.toLocaleString('en-IN', { maximumFractionDigits: 3 })} kg`;
+  return mt && Math.abs(n) >= 1000 ? `${t} (${(n / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} MT)` : t;
+}

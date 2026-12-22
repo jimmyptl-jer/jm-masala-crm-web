@@ -68,6 +68,10 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // payments against an issued PI (record, correct, receive / reject, proof) and who still owes what
   ['*', /^\/orders\/[0-9a-f]{24}\/payments(\/[0-9a-f]{24}(\/(receive|reject|proof))?)?$/],
   ['GET', /^\/payments\/outstanding$/],
+  // stock and lots: mandi purchase, cleaning, lab report, allocation to orders
+  ['*', /^\/lots(\?|$)/],
+  ['*', /^\/lots\/[0-9a-f]{24}(\/(cleaning|lab-report|allocations(\/[0-9a-f]{24}\/release)?))?$/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/lots$/],
   // domestic dispatch and the tax invoice
   ['GET', /^\/dispatch$/],
   ['*', /^\/orders\/[0-9a-f]{24}\/dispatch(\/done|\/files\/(weight_slip|lr_copy))?$/],

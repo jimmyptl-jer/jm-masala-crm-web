@@ -129,6 +129,8 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
   }
   if (method === 'GET' && path === '/dashboard') return out(dashboard());
   // payments, the audit log and backups need the real API: sample data answers with empty lists, never made-up money
+  if (method === 'GET' && path === '/lots') return out({ data: [], totals: { stock_kg: '0.000', lots: 0, reserved_kg: '0.000', orders: 0, lab_missing: 0, loss_pct_month: null } });
+  if (method === 'GET' && /^\/orders\/[^/]+\/lots$/.test(path)) return out({ allocations: [], candidates: [] });
   if (method === 'GET' && path === '/dispatch') return out({ ready: [], done: [] });
   if (method === 'GET' && path === '/payments/outstanding') return out({ today: today(), data: [], totals: {}, to_confirm: 0 });
   if (method === 'GET' && path.startsWith('/audit/events')) return out({ data: [] });

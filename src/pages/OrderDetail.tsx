@@ -1,7 +1,8 @@
 /**
  * Order detail (route `/orders/:id`), the Deal page of the design: the buyer and order header, a stage strip (Quote → PI issued → Payment →
  * Shipped → Closed), the Proforma Invoice (PI) with its lines and actions, and beside it Payments (components/orders/PaymentsCard.tsx),
- * Dispatch and tax invoice for a domestic order (components/orders/DispatchCard.tsx), Terms and History; the PI page itself below.
+ * Lots allocated to the order (components/orders/LotsCard.tsx), Dispatch and tax invoice for a domestic order (components/orders/DispatchCard.tsx),
+ * Terms and History; the PI page itself below.
  * A domestic order is shipped only from the Dispatch card (the API refuses Mark shipped for it).
  * A draft PI can be edited by anyone signed in; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
  * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi,
@@ -16,6 +17,8 @@ import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage,
 import { ExternalButton } from '@/components/quote/shared';
 import { PaymentsCard } from '@/components/orders/PaymentsCard';
 import { DispatchCard } from '@/components/orders/DispatchCard';
+import { LotsCard } from '@/components/orders/LotsCard';
+import { hasRoute, PROBE_ID } from '@/lib/config';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -110,6 +113,7 @@ export default function OrderDetail() {
 
         <div className="min-w-0 space-y-5">
           {o.payments && <PaymentsCard orderId={o.id} block={o.payments} isAdmin={isAdmin} issued={!draft && o.status !== 'cancelled'} />}
+          {!draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/lots`) && <LotsCard orderId={o.id} open={o.status === 'confirmed' || o.status === 'in_progress'} />}
           {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} isAdmin={isAdmin} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
           <Card className="p-5">
             <h2 className="text-[17px] font-semibold text-ink">{g.terms}</h2>
