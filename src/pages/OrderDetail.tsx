@@ -1,7 +1,8 @@
 /**
  * Order detail (route `/orders/:id`), the Deal page of the design: the buyer and order header, a stage strip (Quote → PI issued → Payment →
  * Shipped → Closed), the Proforma Invoice (PI) with its lines and actions, and beside it Payments (components/orders/PaymentsCard.tsx),
- * Terms and History; the PI page itself below.
+ * Dispatch and tax invoice for a domestic order (components/orders/DispatchCard.tsx), Terms and History; the PI page itself below.
+ * A domestic order is shipped only from the Dispatch card (the API refuses Mark shipped for it).
  * A draft PI can be edited by anyone signed in; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
  * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi,
  * POST /orders/:id/pi/{issue,send}, GET /orders/:id/pi/{document,pdf}, PATCH /orders/:id/status.
@@ -14,6 +15,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { ExternalButton } from '@/components/quote/shared';
 import { PaymentsCard } from '@/components/orders/PaymentsCard';
+import { DispatchCard } from '@/components/orders/DispatchCard';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -45,7 +47,8 @@ export default function OrderDetail() {
   const o = q.data;
   const pi = o.pi;
   const draft = pi.state === 'draft';
-  const step = NEXT[o.status];
+  // a domestic order is shipped from the Dispatch card, not with the status button
+  const step = o.type === 'domestic' && NEXT[o.status] === 'shipped' ? undefined : NEXT[o.status];
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -107,6 +110,7 @@ export default function OrderDetail() {
 
         <div className="min-w-0 space-y-5">
           {o.payments && <PaymentsCard orderId={o.id} block={o.payments} isAdmin={isAdmin} issued={!draft && o.status !== 'cancelled'} />}
+          {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} isAdmin={isAdmin} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
           <Card className="p-5">
             <h2 className="text-[17px] font-semibold text-ink">{g.terms}</h2>
             <dl className="mt-2 text-sm">

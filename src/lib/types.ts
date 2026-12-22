@@ -967,7 +967,37 @@ export interface OrderRow {
   pi_no: string | null; pi_state: 'draft' | 'issued'; currency: string; grand_total: string; created_at: string; updated_at: string;
   /** Paid and balance of the issued PI, worked out by the API (absent from older answers). */
   payment?: PaymentSummary;
+  /** Domestic orders: the tax invoice number and the day the truck left (absent from older answers). */
+  invoice_no?: string | null;
+  dispatched_on?: string | null;
 }
+
+export type DispatchFileKind = 'weight_slip' | 'lr_copy';
+/** The truck of a domestic order (one per order). Files carry an API path in `url`. */
+export interface Dispatch {
+  truck_no: string | null; driver_name: string | null; driver_phone: string | null; transporter: string | null; eway_bill_no: string | null; lr_no: string | null;
+  weight_kg: string | null; lot: string | null; note: string | null; dispatched_on: string | null; dispatched_at: string | null; dispatched_by_name: string | null;
+  updated_by_name: string; updated_at: string;
+  files: Record<DispatchFileKind, { name: string; content_type: string; size: number; url: string } | null>;
+}
+/** The GST tax invoice of a domestic order: every figure is the PI's own, from the API. */
+export interface TaxInvoice {
+  number: string; date: string; issued_by_name: string; issued_at: string; currency: string; tax_mode: string; place_of_supply: string;
+  taxable_total: string; cgst_total: string; sgst_total: string; igst_total: string; gst_total: string; round_off: string; grand_total: string; amount_words: string; pdf_ready: boolean;
+}
+/** What the dispatch still needs, worked out by the API. */
+export interface DispatchChecks {
+  paid: boolean; eway_needed: boolean; eway_limit: string; invoiced: boolean; dispatched: boolean; ready_to_invoice: boolean; ready_to_dispatch: boolean; missing: string[];
+}
+/** GET /orders/:id/dispatch (also the answer of every dispatch action). */
+export interface DispatchBlock { order_id: string; status: string; dispatch: Dispatch | null; invoice: TaxInvoice | null; dispatch_checks: DispatchChecks | null; message: string | null; pdf?: { status: string; error?: string } }
+/** GET /dispatch */
+export interface DispatchRow {
+  order_id: string; order_no: string; pi_no: string | null; invoice_no: string | null; status: string; buyer_id: string; buyer_name: string; buyer_place: string | null;
+  goods: { name: string; quantity: string; unit: string }[]; lot: string | null; truck_no: string | null; lr_no: string | null; dispatched_on: string | null;
+  payment: { status: PaymentSummary['status']; currency: string; total: string; balance: string };
+}
+export interface DispatchList { ready: DispatchRow[]; done: DispatchRow[] }
 
 export type PaymentKind = 'advance' | 'balance' | 'other';
 export type PaymentMode = 'neft' | 'rtgs' | 'imps' | 'upi' | 'cheque' | 'tt' | 'lc' | 'cash' | 'other';
@@ -994,7 +1024,7 @@ export interface AuditPage { data: AuditRow[]; next_before: string | null }
 export interface BackupStatus { enabled: boolean; last_run_at: string | null; last_error: string | null; documents: number | null }
 /** An order with its Proforma Invoice (GET /orders/:id): no cost, no margin. */
 export interface OrderDetailT {
-  id: string; order_no: string; quote_id: string; quote_number: string; buyer_id: string; buyer_name: string | null; buyer_email: string | null; buyer_country: string | null;
+  id: string; order_no: string; quote_id: string; quote_number: string; buyer_id: string; buyer_name: string | null; buyer_email: string | null; buyer_country: string | null; buyer_phone?: string | null;
   type: QuoteType; status: string; tolerance_pct: number; pi_no: string | null; created_by_name: string; created_at: string; updated_at: string;
   pi: {
     state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; pdf_ready: boolean; drive_url?: string | null; currency: string; incoterm: string | null;
@@ -1005,4 +1035,9 @@ export interface OrderDetailT {
   activities: { id: string; kind: string; body: string; happened_at: string; user_name: string | null }[];
   /** The payments against the issued PI (absent from older API answers). */
   payments?: PaymentsBlock;
+  /** Domestic orders: dispatch, tax invoice and checks (absent from older API answers). */
+  invoice_no?: string | null;
+  dispatch?: Dispatch | null;
+  invoice?: TaxInvoice | null;
+  dispatch_checks?: DispatchChecks | null;
 }

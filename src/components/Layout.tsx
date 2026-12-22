@@ -4,7 +4,7 @@
  *
  *  - Desktop sidebar: 248 px expanded, 64 px icon rail. It collapses automatically under 1280 px and by the collapse button;
  *    the choice is remembered in localStorage ('jm.nav'). Main entries in the design's order: Today, Inbox & approvals (gold count of
- *    quotes and e-mails waiting), Deals (orders and their PI), Buyers, Quotes & PIs, Price list, Payments; then a "More" group with the
+ *    quotes and e-mails waiting), Deals (orders and their PI), Buyers, Quotes & PIs, Price list, Payments, Dispatch; then a "More" group with the
  *    other pages; Settings (admin only), the Assistant note and the signed-in person at the bottom; a Search button (Ctrl/Cmd + K).
  *  - Top bar (md and up): breadcrumb, the bell (dot when follow-ups are due) and a "+ New" menu.
  *  - Phone: header with the page title (a Back button instead of the logo inside a section), search and sign-out, and a bottom bar:
@@ -14,7 +14,7 @@
  */
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, BadgeCheck, Bell, Megaphone, ChevronLeft, Columns3, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Users, Workflow } from 'lucide-react';
+import { Banknote, BadgeCheck, Bell, Megaphone, ChevronLeft, Columns3, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Truck, Users, Workflow } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -34,7 +34,7 @@ interface Item { to: string; label: string; icon: ElementType; end?: boolean; co
 
 /** Breadcrumb label of the first path segment. */
 const SECTION: Record<string, string> = {
-  payments: n.payments, '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
+  payments: n.payments, dispatch: n.dispatch, '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
   products: n.products, 'daily-rates': n.dailyRates, partners: n.partners, orders: n.orders, settings: n.settings,
 };
 
@@ -86,6 +86,7 @@ export function Layout() {
       { to: '/quotes', label: n.quotes, icon: FileText, count: drafts || undefined },
       { to: '/daily-rates', label: n.dailyRates, icon: IndianRupee },
       { to: '/payments', label: n.payments, icon: Banknote, soon: !hasRoute('GET', '/payments/outstanding') },
+      { to: '/dispatch', label: n.dispatch, icon: Truck, soon: !hasRoute('GET', '/dispatch') },
     ] },
     { label: n.groupMore, items: [
       { to: '/pipeline', label: n.pipeline, icon: Columns3 },
