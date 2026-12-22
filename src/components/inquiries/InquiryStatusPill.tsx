@@ -6,7 +6,7 @@ import { t } from '@/strings';
 const STYLE: Record<InquiryStatus, string> = {
   new: 'bg-info-bg text-info-ink',
   reviewing: 'bg-warning-bg text-warning-ink',
-  quoted: 'bg-surface-muted text-fg-secondary',
+  quoted: 'bg-surface-muted text-ink-secondary',
   won: 'bg-success-bg text-success-ink',
   lost: 'bg-danger-bg text-danger-ink',
 };

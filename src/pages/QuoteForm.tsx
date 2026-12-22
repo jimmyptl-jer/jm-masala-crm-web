@@ -35,11 +35,11 @@ import {
   formFromRevision, isOtherPayment, mapServerFields, newLine, shippingComplete, validateForm, type FormState, type LineState,
 } from '@/components/quoteform/model';
 import { ApiError, api } from '@/lib/api';
-import { isLive } from '@/lib/config';
+import { hasRoute, isLive, PROBE_ID } from '@/lib/config';
 import { money, qty } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts, useSendChannels, useSettings, useTermsTemplates, useUnsavedChanges } from '@/lib/hooks';
 import { CONTAINER_TYPES } from '@/lib/types';
-import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
+import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, InquiryDetail, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
 import { isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
 
@@ -351,6 +351,39 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buyersQ.data, quoteId, sp]);
+
+  /**
+   * `?inquiry=<id>` prefill (new quotes only): GET /inquiries/:id (key ['inquiry', id]), then each requested product becomes a
+   * line: the inquiry line's own product id when it is in the catalogue, otherwise the catalogue grade with the same name and
+   * grade, otherwise that product's first active grade. The quantity is copied only when the inquiry's unit is the product's unit
+   * (no conversion here); the rate stays blank (highlighted) for the user to fill. Runs once, after the ?buyer= preselect, and
+   * only while the form still has no product chosen. Not marked dirty.
+   */
+  const inquiryId = !quoteId ? sp.get('inquiry') : null;
+  const inquiryQ = useQuery({
+    queryKey: ['inquiry', inquiryId],
+    queryFn: () => api.get<InquiryDetail>(`/inquiries/${inquiryId}`),
+    enabled: !!inquiryId && hasRoute('GET', `/inquiries/${PROBE_ID}`),
+  });
+  const inquiryApplied = useRef(false);
+  useEffect(() => {
+    const inq = inquiryQ.data;
+    if (!inq || inquiryApplied.current || !productsQ.data) return;
+    if (sp.get('buyer') && !preselected.current) return;
+    inquiryApplied.current = true;
+    const active = [...productMap.values()].filter((p) => !p.archived && (p.status ?? 'active') === 'active');
+    const lower = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
+    const lines: LineState[] = inq.products.map((l) => {
+      const p = (l.product_id ? active.find((x) => x.id === l.product_id) : undefined)
+        ?? active.find((x) => lower(x.name) === lower(l.product_name) && lower(x.grade) === lower(l.grade))
+        ?? active.find((x) => lower(x.name) === lower(l.product_name));
+      if (!p) return null;
+      return { ...newLine(), product_id: p.id, packing: p.packing_options[0] ?? '', quantity: lower(p.unit) === lower(l.unit) ? l.quantity : '' };
+    }).filter((x): x is LineState => !!x);
+    if (!lines.length) return;
+    setForm((f) => (f.lines.some((l) => l.product_id) ? f : { ...f, lines }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inquiryQ.data, productsQ.data, buyersQ.data]);
 
   /**
    * Effect: for a NEW quote, pre-fills "validity days" from Settings (`validity_days`) once Settings have
@@ -710,11 +743,14 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const saveText = { saved: s.savedState, saving: s.savingState, unsaved: s.unsavedState, failed: s.autosaveFailed, new: s.notSavedYet }[saveState];
   // checklist of what is missing before the quote can be finalised, and the "14 MT . 2 items" line under the total
   const doneLines = form.lines.filter((l) => !!l.product_id && !!l.quantity && !!l.rate);
+  // every line with a product needs a rate before the quote can be issued (blank rates are highlighted on the line)
+  const ratesOk = form.lines.some((l) => l.product_id) && form.lines.every((l) => !l.product_id || !!l.rate);
   const portOk = needDischarge ? !!form.port_discharge.trim() : !!form.port_loading.trim();
   const checklist: CheckItem[] = [
     { label: s.checkBuyer, ok: !!form.buyer_id },
     ...(domestic ? [] : [{ label: needDischarge ? s.checkPortDischarge : s.checkPortLoading, ok: portOk }]),
     { label: s.checkProduct, ok: doneLines.length > 0 },
+    { label: s.checkRates, ok: ratesOk },
     { label: s.checkTerms, ok: !!form.payment_terms.trim() },
   ];
   const lineUnits = [...new Set(doneLines.map((l) => productMap.get(l.product_id)?.unit))];
@@ -727,10 +763,10 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     <div className="mx-auto max-w-7xl pb-56 md:pb-10">
       {/* top bar: back, title, status, lifecycle stepper */}
       <div className="glass-panel mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <Link to="/quotes" aria-label={s.back} title={s.back} className="tap grid place-items-center rounded-lg text-fg-secondary hover:bg-brand-50"><ArrowLeft className="h-5 w-5" /></Link>
+        <Link to="/quotes" aria-label={s.back} title={s.back} className="tap grid place-items-center rounded-lg text-ink-secondary hover:bg-surface-hover"><ArrowLeft className="h-5 w-5" /></Link>
         <div className="min-w-0">
           <h1 className="text-2xl font-bold leading-8 tracking-tight text-ink">{quoteId ? s.editTitle : s.newTitle}</h1>
-          {quoteId && revNumber && <p className="text-sm text-fg-muted">{s.revisingSubtitle(revNumber)}</p>}
+          {quoteId && revNumber && <p className="text-sm text-ink-muted">{s.revisingSubtitle(revNumber)}</p>}
         </div>
         <StatusBadge status={detail?.status ?? 'draft'} />
         <span className={clsx('ml-auto text-sm', saveState === 'failed' ? 'text-danger-ink' : 'text-ink-muted')} role="status">{saveText}</span>
@@ -752,9 +788,9 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                 <div className="flex items-center gap-2 rounded-lg bg-cream-100 px-3 py-2 text-base font-semibold text-forest-900">
                   <Lock className="h-4 w-4 shrink-0" aria-hidden />
                   <span className="min-w-0 truncate">{detail?.buyer.company_name}</span>
-                  <span className="ml-auto text-sm font-normal text-fg-muted">{t.common.type[form.type]}</span>
+                  <span className="ml-auto text-sm font-normal text-ink-muted">{t.common.type[form.type]}</span>
                 </div>
-                <p className="text-sm text-fg-secondary">{s.buyerLockedNote}</p>
+                <p className="text-sm text-ink-secondary">{s.buyerLockedNote}</p>
               </div>
             ) : (
               <SearchSelect
@@ -861,7 +897,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
               </Button>
             )}
           >
-            {errors.lines && <p role="alert" className="text-sm text-red-700">{errors.lines}</p>}
+            {errors.lines && <p role="alert" className="text-sm text-danger-ink">{errors.lines}</p>}
             {form.lines.map((l, i) => (
               <LineCard
                 key={l.uid} index={i} line={l} product={productMap.get(l.product_id)} catalogue={catalogue}
@@ -878,11 +914,11 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
             </div>
 
             {domestic && calc && calc.tax_mode && (
-              <p className="text-sm text-fg-secondary">{s.taxMode[calc.tax_mode] ?? calc.tax_mode}</p>
+              <p className="text-sm text-ink-secondary">{s.taxMode[calc.tax_mode] ?? calc.tax_mode}</p>
             )}
-            {calc?.warnings?.map((w) => <p key={w} role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{w}</p>)}
+            {calc?.warnings?.map((w) => <p key={w} role="status" className="rounded-lg bg-warning-bg px-3 py-2 text-sm text-amber-900">{w}</p>)}
             {showCost && calc && (
-              <div className="space-y-1 rounded-lg border border-dashed border-amber-600 bg-amber-50 p-3 text-amber-900">
+              <div className="space-y-1 rounded-lg border border-dashed border-amber-600 bg-warning-bg p-3 text-amber-900">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="font-medium">{s.totalMargin}</span>
                   <span className="text-lg font-bold tabular-nums">
@@ -925,7 +961,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
       {/* totals and buttons are fixed to the bottom of the viewport: see TotalsBar */}
       <div className="md:hidden"><TotalsBar
         calc={calc} currency={currency} type={form.type} pending={calcPending} calcError={calcError} hasInput={!!calcInput}
-        busy={busy} onSave={() => void onSave()} onIssue={onIssue}
+        busy={busy} onSave={() => void onSave()} onIssue={onIssue} blocked={checklist.find((c) => !c.ok)?.label}
       /></div>
 
       {/* Preview PDF: the quotation document on the letterhead */}

@@ -60,12 +60,12 @@ export function PdfPanel({ quoteId, revision }: { quoteId: string; revision: Rev
   });
 
   // draft revision: nothing to show yet
-  if (!issued) return <p className="text-sm text-fg-muted">{d.pdfDraftHint}</p>;
+  if (!issued) return <p className="text-sm text-ink-muted">{d.pdfDraftHint}</p>;
 
   // issued but no PDF file: offer Retry (the revision stays issued either way)
   if (!revision.pdf_ready) {
     return (
-      <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4">
+      <div role="alert" className="rounded-xl border border-amber-300 bg-warning-bg p-4">
         <div className="flex items-start gap-3 text-amber-900">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
           <p className="text-base">{d.pdfNotReady}</p>

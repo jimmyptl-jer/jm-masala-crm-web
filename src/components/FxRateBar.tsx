@@ -47,19 +47,20 @@ export function FxRateBar() {
 
   const stale = !!fx?.rate && !fx.is_today;
   return (
-    <section aria-label={c.fxTitle} className={clsx('flex flex-wrap items-end justify-between gap-4 rounded-xl border bg-surface p-4 shadow-card', !fx?.rate || stale ? 'border-warning' : 'border-line')}>
-      <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted">{c.fxTitle}</p>
-        <p className="mt-1 text-[28px] font-bold leading-8 tabular-nums text-ink" aria-live="polite">
+    <section aria-label={c.fxTitle} className={clsx('flex flex-wrap items-end justify-between gap-x-4 gap-y-3 rounded-xl border bg-surface px-4 py-3.5 sm:px-5 sm:py-4', !fx?.rate || stale ? 'border-warning' : 'border-line')}>
+      <div className="min-w-0 flex-[1_1_14rem]">
+        <p className="text-[12.5px] font-bold text-ink-muted">{c.fxTitle}</p>
+        <p className="mt-1 text-[26px] font-black leading-8 tabular-nums text-ink sm:text-[28px] md:font-bold" aria-live="polite">
           {fx?.rate ? <>₹{shown(fx.rate)} <span className="text-base font-medium text-ink-muted">{c.fxPer}</span></> : <span className="text-ink-placeholder">{q.isPending ? ' ' : c.fxNotSet}</span>}
         </p>
-        <p className={clsx('mt-1 text-sm', !fx?.rate || stale ? 'text-warning-ink' : 'text-ink-muted')}>
+        <p className={clsx('mt-1 break-words text-[13px] leading-snug', !fx?.rate || stale ? 'font-bold text-warning-ink' : 'text-ink-muted')}>
           {q.isError ? errorMessage(q.error) : !fx?.rate ? (q.isPending ? ' ' : c.fxNotSetHint) : stale ? c.fxStale(date(fx.rate_date)) : c.fxSetBy(fx.updated_by_name ?? '', date(fx.updated_at))}
         </p>
       </div>
-      <form onSubmit={submit} className="flex items-start gap-2" noValidate>
-        <NumberInput label={c.fxLabel} decimals={4} value={value} error={error} wrapperClassName="w-40" onChange={(v) => { setValue(v); setDirty(true); setError(undefined); }} />
-        <Button type="submit" className="mt-[1.65rem]" loading={save.isPending} disabled={!dirty && !!fx?.rate && fx.is_today}>{c.fxSave}</Button>
+      {/* the button lines up with the input: the label above the input is 18 px + 4 px (Field in ui.tsx) */}
+      <form onSubmit={submit} className="flex w-full items-start gap-2 sm:w-auto" noValidate>
+        <NumberInput label={c.fxLabel} decimals={4} value={value} error={error} wrapperClassName="min-w-0 flex-1 sm:w-40 sm:flex-none" onChange={(v) => { setValue(v); setDirty(true); setError(undefined); }} />
+        <Button type="submit" className="mt-[22px] shrink-0" loading={save.isPending} disabled={!dirty && !!fx?.rate && fx.is_today}>{c.fxSave}</Button>
       </form>
     </section>
   );

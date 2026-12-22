@@ -29,6 +29,7 @@
  * @param props.onChange / onProduct / onDuplicate / onRemove - see above.
  * Local state: none (all state lives in QuoteForm); the Specifications section is a native <details>.
  */
+import clsx from 'clsx';
 import { Copy, Trash2 } from 'lucide-react';
 import { money, qty } from '@/lib/format';
 import type { CalcResult, Currency, Product, QuoteType } from '@/lib/types';
@@ -70,6 +71,10 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
   const unit = product?.unit ?? '';
   const options = product?.packing_options ?? [];
   const other = isOtherPacking(line, product);
+  // tariff code shown in the header: HSN on domestic quotes, HS on export quotes (whichever the product has)
+  const code = product ? (type === 'domestic' ? (product.hsn_code ? s.hsn(product.hsn_code) : '') : (product.hs_code ? s.hs(product.hs_code) : product.hsn_code ? s.hsn(product.hsn_code) : '')) : '';
+  // a chosen product with no rate yet: the rate box is highlighted yellow until it is filled (the quote cannot be issued)
+  const rateBlank = !!line.product_id && !line.rate;
 
   // product names in catalogue order, and the grade records of the chosen product
   const names = [...new Set(catalogue.map((p) => p.name))];
@@ -80,23 +85,23 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
     <div className="rounded-xl border border-line bg-surface p-4 shadow-card" role="group" aria-label={s.productN(n)}>
       <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
         <div className="min-w-0">
-          <h3 className="truncate text-base font-bold text-ink">{nn} {'·'} {product?.name ?? s.productN(n)}</h3>
-          <p className="text-sm text-ink-muted">{product ? `${product.grade ?? s.standardGrade} · ${s.productLine}` : s.productLine}</p>
+          <h3 className="break-words text-base font-bold text-ink">{nn} {'·'} {product?.name ?? s.productN(n)}</h3>
+          <p className="break-words text-sm text-ink-muted">{product ? [product.grade ?? s.standardGrade, code, unit && `${currency}/${unit}`].filter(Boolean).join(' · ') : s.productLine}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
           <button type="button" onClick={onDuplicate} aria-label={s.duplicateAria(n)}
-            className="tap inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-bold text-ink hover:border-line-strong hover:bg-surface-hover">
+            className="tap inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-bold text-ink hover:border-line-strong hover:bg-surface-hover">
             <Copy className="h-4 w-4" aria-hidden />{s.duplicate}
           </button>
           {canRemove && (
-            <button type="button" onClick={onRemove} aria-label={s.removeProduct(n)} className="tap grid place-items-center rounded-md text-danger-ink hover:bg-danger-bg">
+            <button type="button" onClick={onRemove} aria-label={s.removeProduct(n)} className="tap grid min-h-[44px] min-w-[44px] place-items-center rounded-md text-danger-ink hover:bg-danger-bg">
               <Trash2 className="h-4 w-4" aria-hidden />
             </button>
           )}
         </div>
       </div>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-2 md:gap-x-4">
+      <div className="mt-3 grid gap-3 md:grid-cols-2 md:gap-x-4 2xl:grid-cols-3">
         <Select
           label={s.product} value={product?.name ?? ''} error={errors.product_id}
           onChange={(e) => {
@@ -137,7 +142,12 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
         )) : <div className="hidden md:block" />}
 
         <NumberInput label={s.quantity(unit)} decimals={3} value={line.quantity} error={errors.quantity} onChange={(v) => onChange({ quantity: v }, ['quantity'])} />
-        <NumberInput label={s.rate(currency, unit)} decimals={2} value={line.rate} error={errors.rate} onChange={(v) => onChange({ rate: v }, ['rate'])} />
+        <NumberInput
+          label={s.rate(currency, unit)} decimals={2} value={line.rate} error={errors.rate}
+          hint={rateBlank && !errors.rate ? s.rateMissing : undefined}
+          className={clsx(rateBlank && !errors.rate && 'border-harvest bg-harvest-100')}
+          onChange={(v) => onChange({ rate: v }, ['rate'])}
+        />
 
         <div>
           <p className="mb-1.5 text-xs font-bold text-ink-secondary">{s.lineAmount}{type === 'domestic' && calcLine && <span className="ml-2 font-normal text-ink-muted">{s.lineGst(qty(calcLine.gst_rate) || '0')}</span>}</p>

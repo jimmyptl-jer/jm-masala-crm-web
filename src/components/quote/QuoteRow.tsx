@@ -6,7 +6,7 @@
  */
 import clsx from 'clsx';
 import { Link } from 'react-router-dom';
-import { date, money, todayIST } from '@/lib/format';
+import { date, moneyShort, todayIST } from '@/lib/format';
 import type { QuoteListRow } from '@/lib/types';
 import { StatusBadge } from '@/components/ui';
 import { t } from '@/strings';
@@ -40,23 +40,23 @@ export function QuoteRow({ q }: { q: QuoteListRow }) {
     <Link
       to={neverIssued ? `/quotes/${q.id}/edit` : `/quotes/${q.id}`}
       aria-label={t.quotes.rowAria(label, q.buyer_name)}
-      className="card block min-h-tap p-4 transition-colors hover:bg-forest-50 active:bg-forest-50"
+      className="card block min-h-tap p-4 transition-colors hover:bg-surface-hover active:bg-surface-hover"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-bold text-forest-900">{label}</span>
-            {revisionDraft && <span className="rounded-full bg-gold-100 px-2 py-0.5 text-xs font-semibold text-wood-800">{t.quotes.revisionDraft}</span>}
+            <span className="text-base font-bold text-ink">{label}</span>
+            {revisionDraft && <span className="rounded-full bg-warning-bg px-2 py-0.5 text-xs font-bold text-warning-ink">{t.quotes.revisionDraft}</span>}
           </div>
-          <div className="truncate text-base text-ink">{q.buyer_name}</div>
+          <div className="break-words text-base text-ink">{q.buyer_name}</div>
         </div>
         <StatusBadge status={q.status} />
       </div>
-      <div className="mt-1 truncate text-sm text-fg-muted">{q.products || t.quotes.noProducts}</div>
+      <div className="mt-1 break-words text-sm text-ink-muted">{q.products || t.quotes.noProducts}</div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span className="text-base font-semibold tabular-nums text-forest-900">{money(q.grand_total, q.currency)}</span>
+        <span className="text-base font-bold tabular-nums text-ink">{moneyShort(q.grand_total, q.currency)}</span>
         {open && q.next_followup && (
-          <span className={clsx('text-sm', overdue ? 'font-semibold text-red-700' : 'text-fg-muted')}>
+          <span className={clsx('text-sm', overdue ? 'font-bold text-danger-ink' : 'text-ink-muted')}>
             {overdue ? t.quotes.followupOverdue(date(q.next_followup)) : t.quotes.followup(date(q.next_followup))}
           </span>
         )}

@@ -24,7 +24,7 @@ export function RevisionTabs({ revisions, selected, onSelect }: { revisions: Rev
           <button
             key={r.id} type="button" role="tab" aria-selected={on} onClick={() => onSelect(r.revision)}
             className={clsx('tap flex shrink-0 items-center gap-2 rounded-lg border px-4 py-2 text-base font-semibold',
-              on ? 'border-forest-900 bg-forest-900 text-white' : 'border-forest-900/25 bg-white text-forest-900 hover:bg-forest-50')}
+              on ? 'border-forest-900 bg-forest-900 text-white' : 'border-forest-900/25 bg-white text-forest-900 hover:bg-paprika-50')}
           >
             {t.quoteDetail.revisionTab(r.revision)}
             {r.state === 'draft' && (

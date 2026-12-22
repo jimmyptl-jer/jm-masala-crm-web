@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { BuyerCrmFields } from '@/components/buyers/BuyerCrmFields';
 import { ApiError, api } from '@/lib/api';
 import { revealFirstError } from '@/lib/formFeedback';
-import { GSTIN_RE, INDIAN_STATES } from '@/lib/india';
+import { INDIAN_STATES } from '@/lib/india';
 import { isApprovedProduct } from '@/lib/products';
 import type { Buyer, BuyerInput, Currency, Incoterm, QuoteType } from '@/lib/types';
 import { t } from '@/strings';
@@ -22,6 +22,11 @@ import { Button, ErrorNote, Input, Segmented, Select, Textarea, errorMessage, us
 
 // Shorthand for this form's strings.
 const s = t.buyerForm;
+const sb = t.buyers;
+// the API's own checks (api/src/validators/buyer.validator.ts), copied so mistakes show while typing; nothing stricter than the API
+const API_GSTIN = /^\d{2}[A-Z0-9]{13}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_MAX = 40;
 // Currencies selectable for an export buyer. Domestic buyers are always INR (BR-09), so INR is not offered
 // here.
 const EXPORT_CURRENCIES: Currency[] = ['USD', 'EUR', 'GBP', 'AED'];
@@ -72,6 +77,9 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
   const [busy, setBusy] = useState(false);
   // A non-field error (network or server) to show in an ErrorNote.
   const [fatal, setFatal] = useState<unknown>(null);
+  // Fields the user has left at least once: their format messages show from then on (GSTIN also as soon as 15 characters are typed).
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const blur = (k: string) => () => setTouched((x) => (x[k] ? x : { ...x, [k]: true }));
 
   /** Update one form field: set('city', 'Rajkot'). Keeps the other values. */
   const set = <K extends keyof BuyerInput>(k: K, v: BuyerInput[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -101,15 +109,26 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
     const e: Record<string, string> = {};
     if (!f.company_name.trim()) e.company_name = `${s.companyName} ${t.common.required}`;
     const email = text('email').trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = 'Enter a valid email address';
+    if (email && !EMAIL_RE.test(email)) e.email = sb.formEmail;
     if (domestic) {
       if (!f.state_code) e.state = s.chooseState;
       const g = text('gstin').trim().toUpperCase();
-      if (g && !GSTIN_RE.test(g)) e.gstin = s.gstinHint;
-      else if (g && f.state_code && g.slice(0, 2) !== f.state_code) e.gstin = `GSTIN starts with ${g.slice(0, 2)} but the state code is ${f.state_code}`;
+      const ge = gstinError(g);
+      if (ge) e.gstin = ge;
     } else if (!text('country').trim()) e.country = `${s.country} ${t.common.required}`;
     return e;
   };
+
+  /** GSTIN message for a typed value ('' = fine): the API's 15-character pattern, then the first two digits against the chosen state. */
+  function gstinError(g: string): string {
+    if (!g) return '';
+    if (!API_GSTIN.test(g)) return sb.formGstinPattern;
+    if (f.state_code && g.slice(0, 2) !== f.state_code) return sb.formGstinState(g.slice(0, 2), f.state_code);
+    return '';
+  }
+  // messages shown while typing (an error from Save or from the API wins)
+  const liveGstin = (() => { const g = text('gstin').trim().toUpperCase(); return g && (touched.gstin || g.length >= 15) ? gstinError(g) : ''; })();
+  const liveEmail = touched.email && text('email').trim() && !EMAIL_RE.test(text('email').trim()) ? sb.formEmail : '';
 
   /**
    * Form submit handler (Save button or Enter key).
@@ -152,9 +171,9 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
       <Input label={s.companyName} value={f.company_name} onChange={(e) => set('company_name', e.target.value)} error={errors.company_name} autoComplete="organization" />
       <div className="grid gap-3 sm:grid-cols-2">
         <Input label={s.contactName} optional value={text('contact_name')} onChange={(e) => set('contact_name', e.target.value)} />
-        <Input label={s.phone} optional type="tel" inputMode="tel" value={text('phone')} onChange={(e) => set('phone', e.target.value)} error={errors.phone} />
-        <Input label={s.whatsapp} optional type="tel" inputMode="tel" value={text('whatsapp')} onChange={(e) => set('whatsapp', e.target.value)} hint="With country code, e.g. +971…" />
-        <Input label={s.email} optional type="email" inputMode="email" value={text('email')} onChange={(e) => set('email', e.target.value)} error={errors.email} />
+        <Input label={s.phone} optional type="tel" inputMode="tel" autoComplete="tel" maxLength={PHONE_MAX} value={text('phone')} onChange={(e) => set('phone', e.target.value)} error={errors.phone} />
+        <Input label={s.whatsapp} optional type="tel" inputMode="tel" maxLength={PHONE_MAX} value={text('whatsapp')} onChange={(e) => set('whatsapp', e.target.value)} hint={sb.formWhatsappHint} error={errors.whatsapp} />
+        <Input label={s.email} optional type="email" inputMode="email" value={text('email')} onChange={(e) => set('email', e.target.value)} onBlur={blur('email')} error={errors.email ?? (liveEmail || undefined)} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Textarea label={s.address} optional value={text('address')} onChange={(e) => set('address', e.target.value)} rows={2} />
@@ -172,7 +191,7 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
             <option value="">{s.chooseState}</option>
             {INDIAN_STATES.map((st) => <option key={st.code} value={st.code}>{st.name} ({st.code})</option>)}
           </Select>
-          <Input label={s.gstin} optional value={text('gstin')} onChange={(e) => set('gstin', e.target.value.toUpperCase())} maxLength={15} autoCapitalize="characters" hint={s.gstinHint} error={errors.gstin} />
+          <Input label={s.gstin} optional value={text('gstin')} onChange={(e) => set('gstin', e.target.value.toUpperCase())} maxLength={15} autoCapitalize="characters" onBlur={blur('gstin')} hint={s.gstinHint} error={errors.gstin ?? (liveGstin || undefined)} />
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -192,7 +211,7 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
       {/* Buyer CRM: pipeline, lead source, what the buyer wants, follow-up (always visible) */}
       <div className="border-t border-forest-900/15 pt-4">
         <h3 className="text-[17px] font-bold leading-6 text-ink">{t.crm.moreDetails}</h3>
-        <p className="mb-3 text-sm text-fg-muted">{t.crm.moreDetailsHint}</p>
+        <p className="mb-3 text-sm text-ink-muted">{t.crm.moreDetailsHint}</p>
         <BuyerCrmFields f={f} set={set} errors={errors} />
       </div>
 

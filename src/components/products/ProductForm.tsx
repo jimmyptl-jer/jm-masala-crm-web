@@ -76,7 +76,7 @@ function FormCard({ id, n, title, hint, action, children }: { id: string; n: num
   return (
     <section id={id} className="scroll-mt-2 rounded-2xl border border-line bg-surface-muted p-4 shadow-sm">
       <div className="mb-3 flex items-start justify-between gap-3">
-        <div><h3 className="text-base font-bold text-crm-ink">{n}. {title}</h3>{hint && <p className="text-sm text-slate-500">{hint}</p>}</div>
+        <div><h3 className="text-base font-bold text-ink">{n}. {title}</h3>{hint && <p className="text-sm text-ink-muted">{hint}</p>}</div>
         {action}
       </div>
       <div className="space-y-3">{children}</div>
@@ -84,7 +84,7 @@ function FormCard({ id, n, title, hint, action, children }: { id: string; n: num
   );
 }
 
-const cell = 'h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm text-crm-ink';
+const cell = 'h-10 w-full min-w-0 rounded-lg border border-line-input bg-white px-2 text-sm text-ink';
 const numberOk = (v: string, decimals: number) => new RegExp(`^\\d*(\\.\\d{0,${decimals}})?$`).test(v);
 
 /**
@@ -302,9 +302,9 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
             {FORM_STEPS.map((st, i) => (
               <li key={st.id} className="shrink-0">
                 <button type="button" onClick={() => document.getElementById(st.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                  className="tap flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-brand-50">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest-900 text-sm font-bold text-white">{i + 1}</span>
-                  <span className="min-w-0"><span className="block whitespace-nowrap text-sm font-semibold text-crm-ink">{st.title}</span><span className="hidden text-xs text-slate-500 md:block">{st.hint}</span></span>
+                  className="tap flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-surface-hover">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paprika text-sm font-bold text-onpaprika">{i + 1}</span>
+                  <span className="min-w-0"><span className="block whitespace-nowrap text-sm font-semibold text-ink">{st.title}</span><span className="hidden text-xs text-ink-muted md:block">{st.hint}</span></span>
                 </button>
               </li>
             ))}
@@ -327,22 +327,22 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
                 <Input label={s.hsCode} optional value={hs} onChange={(e) => setHs(e.target.value)} error={errors.hs_code} autoComplete="off" />
                 <Input label={s.hsnCode} optional value={hsn} onChange={(e) => setHsn(e.target.value)} error={errors.hsn_code} autoComplete="off" />
               </div>
-              <p className="text-xs text-slate-500">{s.codesShared}</p>
-              <p className="text-sm text-slate-500">{s.basicHint}</p>
+              <p className="text-xs text-ink-muted">{s.codesShared}</p>
+              <p className="text-sm text-ink-muted">{s.basicHint}</p>
             </FormCard>
             <FormCard id="pf-images" n={4} title={s.imageTitle}>
-              {!primary ? <p className="text-sm text-slate-500">{s.imageSaveFirst}</p> : (
+              {!primary ? <p className="text-sm text-ink-muted">{s.imageSaveFirst}</p> : (
                 <>
-                  <div className="grid h-32 w-full place-items-center overflow-hidden rounded-lg border border-slate-200 bg-forest-50">
+                  <div className="grid h-32 w-full place-items-center overflow-hidden rounded-lg border border-line bg-surface-muted">
                     {imageUrl ? <img src={imageUrl} alt={s.imageAlt(primary.name)} className="h-full w-full object-cover" /> : <ImagePlus className="h-7 w-7 text-fg-muted" aria-hidden />}
                   </div>
-                  {!imageUrl && <p className="text-sm text-slate-500">{canImage ? s.imageNone : s.imageUnavailable}</p>}
+                  {!imageUrl && <p className="text-sm text-ink-muted">{canImage ? s.imageNone : s.imageUnavailable}</p>}
                   <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => void pickImage(e.target.files?.[0])} />
                   <div className="flex flex-wrap gap-2">
                     {canImage && <Button variant="secondary" loading={imageBusy} onClick={() => fileRef.current?.click()}>{imageUrl ? s.imageChange : s.imageChoose}</Button>}
                     {imageUrl && canRemoveImage && <Button variant="secondary" className="text-red-700" disabled={imageBusy} onClick={() => void removeImage()}>{s.imageRemove}</Button>}
                   </div>
-                  {canImage && <p className="text-xs text-slate-500">{s.imageHint}</p>}
+                  {canImage && <p className="text-xs text-ink-muted">{s.imageHint}</p>}
                   {imageError && <p role="alert" className="text-sm text-red-700">{imageError}</p>}
                   {imageFatal !== null && <ErrorNote error={imageFatal} />}
                 </>
@@ -358,7 +358,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
             <div className="overflow-x-auto">
               <table className="rt w-full min-w-[1040px] border-separate border-spacing-y-1 text-left text-sm">
                 <thead>
-                  <tr className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <tr className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     <th className="w-8 px-1 py-1">#</th><th className="px-1 py-1">{s.grade}</th><th className="px-1 py-1">{s.cleaning}</th>
                     <th className="px-1 py-1">{s.purity}</th><th className="px-1 py-1">{s.moisture}</th><th className="px-1 py-1">{s.unit}</th>
                     <th className="w-20 px-1 py-1">{s.gstRate}</th>
@@ -394,7 +394,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
             ))}
             {packingError && <p role="alert" className="text-sm text-red-700">{packingError}</p>}
             <Button variant="secondary" className="w-full" onClick={() => setPacking((x) => [...x, ''])}><Plus className="h-5 w-5" aria-hidden />{s.addPacking}</Button>
-            {grades.length > 1 && <p className="text-xs text-slate-500">{s.packingShared}</p>}
+            {grades.length > 1 && <p className="text-xs text-ink-muted">{s.packingShared}</p>}
           </FormCard>
         </div>
       </div>
@@ -407,12 +407,12 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
 
       {/* Archive / restore the whole product (edit only): a button, then a confirm box before anything is sent. */}
       {editing && (
-        <div className="border-t border-slate-200/80 pt-4">
+        <div className="border-t border-line pt-4">
           {!confirming ? (
             <Button variant="secondary" className="w-full" disabled={busy} onClick={() => setConfirming(true)}>{everyArchived ? s.restore : s.archive}</Button>
           ) : (
             <div role="alertdialog" aria-label={everyArchived ? s.restoreQuestion : s.archiveQuestion} className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-              <p className="font-semibold text-forest-900">{everyArchived ? s.restoreQuestion : s.archiveQuestion}</p>
+              <p className="font-semibold text-ink">{everyArchived ? s.restoreQuestion : s.archiveQuestion}</p>
               <p className="mt-1 text-base text-fg-secondary">{everyArchived ? s.restoreExplain : s.archiveExplain}</p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <Button variant={everyArchived ? 'primary' : 'danger'} className="flex-1" loading={busy} onClick={() => void setAllArchived(!everyArchived)}>
@@ -439,7 +439,7 @@ function GradeTableRow({ r, n, err, onChange, onRemove, onDelete, busy }: {
   return (
     <>
       <tr className={r.archived ? 'opacity-60' : ''}>
-        <td className="px-1 text-slate-500">{n}</td>
+        <td className="px-1 text-ink-muted">{n}</td>
         <td className="px-1">{text('grade', s.grade)}{err('grade') && <p role="alert" className="text-xs text-red-700">{err('grade')}</p>}</td>
         <td className="px-1">{text('cleaning', s.cleaning)}</td>
         <td className="px-1">{text('purity', s.purity)}</td>
@@ -463,8 +463,8 @@ function GradeTableRow({ r, n, err, onChange, onRemove, onDelete, busy }: {
           </td>
         ))}
         <td className="px-1">
-          <label className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-emerald-800">
-            <input type="checkbox" checked={!r.archived} onChange={(e) => onChange({ archived: !e.target.checked })} className="h-4 w-4 accent-forest-700" aria-label={`${s.gradeStatus} ${n}`} />
+          <label className="inline-flex items-center gap-2 whitespace-nowrap text-xs font-semibold text-success-ink">
+            <input type="checkbox" checked={!r.archived} onChange={(e) => onChange({ archived: !e.target.checked })} className="h-4 w-4 accent-paprika" aria-label={`${s.gradeStatus} ${n}`} />
             {r.archived ? s.archivedBadge : s.statusActive}
           </label>
         </td>

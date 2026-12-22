@@ -15,7 +15,8 @@
  */
 
 /** Who a signed-in user is: 'admin' can manage products, users, settings and imports; 'sales' cannot. */
-export type Role = 'admin' | 'sales';
+/** The four roles (22 Dec 2026); what each may do is in lib/roles.ts. */
+export type Role = 'admin' | 'sales' | 'accounts' | 'warehouse';
 /** Whether a buyer or quote is for export (foreign currency, no GST) or domestic (INR with GST). */
 export type QuoteType = 'export' | 'domestic';
 /** Quote currencies. Domestic quotes are always INR (BR-09); export offers USD, EUR, GBP and AED. */
@@ -560,6 +561,10 @@ export interface CalcResult {
   freight: string;
   insurance: string;
   gst_total: string;
+  /** Sums of the lines' CGST, SGST and IGST (API maths). */
+  cgst_total: string;
+  sgst_total: string;
+  igst_total: string;
   round_off: string;
   grand_total: string;
   amount_words: string;
@@ -1007,6 +1012,8 @@ export interface Dispatch {
   truck_no: string | null; driver_name: string | null; driver_phone: string | null; transporter: string | null; eway_bill_no: string | null; lr_no: string | null;
   weight_kg: string | null; lot: string | null; note: string | null; dispatched_on: string | null; dispatched_at: string | null; dispatched_by_name: string | null;
   updated_by_name: string; updated_at: string;
+  /** Delivery challan number (JM/DC/NNN/YY-YY) and date: null until the challan is first printed. */
+  challan_no?: string | null; challan_date?: string | null;
   files: Record<DispatchFileKind, { name: string; content_type: string; size: number; url: string } | null>;
 }
 /** The GST tax invoice of a domestic order: every figure is the PI's own, from the API. */
@@ -1038,6 +1045,8 @@ export interface Payment {
   id: string; kind: PaymentKind; amount: string; date: string; mode: PaymentMode; utr: string | null; bank: string | null; note: string | null; status: PaymentState;
   proof: { name: string; content_type: string; size: number; url: string } | null;
   reported_by_name: string; reported_at: string; decided_by_name: string | null; decided_at: string | null; rejected_reason: string | null;
+  /** Receipt number and date of a received payment: null until the receipt is first printed. */
+  receipt_no?: string | null; receipt_date?: string | null;
 }
 export interface PaymentsBlock { summary: PaymentSummary; data: Payment[] }
 /** GET /payments/outstanding */
@@ -1059,7 +1068,7 @@ export interface OrderDetailT {
     state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; pdf_ready: boolean; drive_url?: string | null; currency: string; incoterm: string | null;
     port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
     freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
-    lines: { id: string; product_id: string; product_name: string; grade: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
+    lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
   };
   activities: { id: string; kind: string; body: string; happened_at: string; user_name: string | null }[];
   /** The payments against the issued PI (absent from older API answers). */

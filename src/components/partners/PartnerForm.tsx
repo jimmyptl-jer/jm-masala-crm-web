@@ -35,7 +35,16 @@ export function PartnerForm({ initial, onSaved, onCancel }: { initial?: Partner;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [fatal, setFatal] = useState<unknown>(null);
-  const text = (key: keyof Form) => ({ value: f[key] as string, error: errors[key], onChange: (e: { target: { value: string } }) => setF((c) => ({ ...c, [key]: e.target.value })) });
+  // GSTIN and PAN checked as typed with the API's own rules, after leaving the field (or once the full length is typed)
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const liveCheck = (key: keyof Form): string | undefined => {
+    const v = String(f[key] ?? '').trim().toUpperCase();
+    if (!v) return undefined;
+    if (key === 'gstin' && (touched.gstin || v.length >= 15) && !GSTIN_RE.test(v)) return 'A GST number has 15 characters.';
+    if (key === 'pan' && (touched.pan || v.length >= 10) && !PAN_RE.test(v)) return 'A PAN has 10 characters, like ABCDE1234F.';
+    return undefined;
+  };
+  const text = (key: keyof Form) => ({ value: f[key] as string, error: errors[key] ?? liveCheck(key), onBlur: () => setTouched((c) => ({ ...c, [key]: true })), onChange: (e: { target: { value: string } }) => setF((c) => ({ ...c, [key]: e.target.value })) });
   const toggleRole = (role: PartnerRole) => setF((c) => ({ ...c, roles: c.roles.includes(role) ? c.roles.filter((r) => r !== role) : [...c.roles, role] }));
 
   function validate(): Record<string, string> {

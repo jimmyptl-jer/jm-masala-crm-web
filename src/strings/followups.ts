@@ -1,7 +1,17 @@
 // Strings for the Follow-ups screen: overdue and due-today quote follow-ups, upcoming ones, and buyer reminders.
 export const followups = {
   title: 'Follow-ups',
-  subtitle: 'Keep every open buyer conversation moving.',
+  subtitle: 'Everyone to chase, overdue first · mark done or move the date.',
+  quotesTitle: 'Quotation follow-ups', tabsLabel: 'Show follow-ups',
+  weekTitle: 'This week', weekHint: 'Due in the next 7 days', weekEmpty: 'Nothing due in the next 7 days.',
+  laterTitle: 'Later',
+  todayChip: 'Today',
+  colWhen: 'When', colBuyer: 'Buyer', colAbout: 'About', colAction: 'Action',
+  done: 'Done', move: 'Move', moveTitle: 'Move follow-up', moveSave: 'Save date', moved: 'Follow-up date moved.',
+  lastNoteLabel: (body: string) => `Last note: ${body}`,
+  overdueOn: (d: string) => `Overdue · ${d}`,
+  whatsapp: 'WhatsApp', call: 'Call',
+  whatsappAria: (buyer: string) => `WhatsApp ${buyer}`, callAria: (buyer: string) => `Call ${buyer}`,
   logContact: 'Log contact',
   overdueTitle: 'Overdue', overdueHint: 'Needs attention first', overdueEmpty: 'No overdue follow-ups.',
   todayTitle: 'Due today', todayHint: 'Quotes awaiting a buyer response', todayEmpty: 'No follow-ups due today.',

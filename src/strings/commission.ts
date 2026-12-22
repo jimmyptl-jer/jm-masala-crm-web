@@ -23,7 +23,7 @@ export const commission = {
   accountName: 'Account name',
   accountNumber: 'Account number / IBAN',
   swift: 'SWIFT code',
-  adminOnly: 'The commission and bank details are shown to administrators only.',
+  adminOnly: 'The commission and bank details are shown to accounts and administrators only.',
   saved: 'Agent terms saved',
   // introduced buyers and commission on the profile
   introduced: 'Buyers introduced',

@@ -22,8 +22,8 @@ export default function InquiryEdit() {
   const back = id ? `/inquiries/${id}` : '/inquiries';
   return (
     <div className="space-y-4">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-slate-600">
-        <Link to="/inquiries" className="inline-flex items-center gap-1 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.title}</Link>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-ink-secondary">
+        <Link to="/inquiries" className="inline-flex min-h-tap items-center gap-1 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.title}</Link>
         {query.data && <><span aria-hidden>/</span><Link to={back} className="hover:underline">{query.data.inquiry_code}</Link></>}
       </nav>
       <PageHeader title={id ? s.editTitle : s.addTitle} subtitle={id ? s.editSub : s.addSub} />

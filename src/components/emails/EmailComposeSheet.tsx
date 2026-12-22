@@ -61,11 +61,11 @@ export function EmailComposeSheet({ open, onClose, buyerId, buyerName, to, reply
       }
     >
       <div className="space-y-3">
-        <p className="text-sm text-fg-muted">{s.fromLine}</p>
+        <p className="text-sm text-ink-muted">{s.fromLine}</p>
         <Input label={s.to} value={to} readOnly />
         <Input label={s.subject} value={subject} maxLength={200} onChange={(e) => { setSubject(e.target.value); setConfirmNow(false); }} />
         <Textarea label={s.body} hint={s.bodyHint} value={body} rows={10} maxLength={10000} onChange={(e) => { setBody(e.target.value); setConfirmNow(false); }} />
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
       </div>
     </Sheet>
   );

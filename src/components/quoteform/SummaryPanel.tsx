@@ -1,6 +1,6 @@
 /**
  * The sticky summary panel on the right of the quotation builder (below the form on phones), laid out like the supplied
- * mockup: QUOTE TOTAL (grey until there is one), the quantity line, the subtotal / GST rows, a checklist of what is still
+ * mockup: QUOTE TOTAL (grey until there is one), the quantity line, the subtotal and the CGST / SGST or IGST rows (taxRows.ts), a checklist of what is still
  * missing, the paprika "Finalise and send" button (disabled until the checklist is complete), "Save draft" and a small
  * "Preview PDF" link. Used by pages/QuoteForm.tsx.
  * No API calls: every figure is a decimal string from POST /quotes/calculate (key ['quote-calc', ...]), only formatted
@@ -8,9 +8,11 @@
  */
 import clsx from 'clsx';
 import { Check, Loader2 } from 'lucide-react';
+import { Fragment } from 'react';
 import { Button } from '@/components/ui';
 import { money } from '@/lib/format';
 import type { CalcResult, Currency, QuoteType } from '@/lib/types';
+import { taxRows } from './taxRows';
 import { t } from '@/strings';
 
 const s = t.quoteForm;
@@ -76,7 +78,7 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
           {!isZero(calc.discount) && row(s.previewDiscount, money(calc.discount, cur, { symbol: false }))}
           {!isZero(calc.freight) && row(s.previewFreight, money(calc.freight, cur, { symbol: false }))}
           {!isZero(calc.insurance) && row(s.previewInsurance, money(calc.insurance, cur, { symbol: false }))}
-          {domestic && row(s.gst, money(calc.gst_total, cur, { symbol: false }))}
+          {domestic && taxRows(calc).map(([label, value]) => <Fragment key={label}>{row(label, money(value, cur, { symbol: false }))}</Fragment>)}
           {domestic && !isZero(calc.round_off) && row(s.roundOff, money(calc.round_off, cur, { symbol: false }))}
         </dl>
       )}
@@ -98,7 +100,7 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
 
       <div className="mt-4 space-y-2">
         <Button className="w-full" onClick={onFinalise} loading={busy === 'issue'} disabled={busy !== null || missing > 0}>{s.finaliseSend}</Button>
-        {missing > 0 && <p className="text-center text-sm text-ink-secondary">{s.completeItems(missing)}</p>}
+        {missing > 0 && <p className="text-center text-sm text-ink-secondary">{s.completeItems(missing)}{': '}<span className="font-bold text-warning-ink">{checklist.filter((c) => !c.ok).map((c) => c.label).join(', ')}</span></p>}
         <Button variant="secondary" className="w-full" onClick={onSave} loading={busy === 'save'} disabled={busy !== null}>{s.saveDraft}</Button>
         <button type="button" onClick={onPreview} disabled={busy !== null} className="tap block w-full text-center text-sm font-bold text-paprika hover:underline disabled:opacity-50">{s.previewPdf}</button>
       </div>

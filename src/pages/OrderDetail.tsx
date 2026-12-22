@@ -1,15 +1,19 @@
 /**
- * Order detail (route `/orders/:id`), the Deal page of the design: the buyer and order header, a stage strip (Quote → PI issued → Payment →
- * Shipped → Closed), the Proforma Invoice (PI) with its lines and actions, and beside it Payments (components/orders/PaymentsCard.tsx),
- * Lots allocated to the order (components/orders/LotsCard.tsx), the agent's commission for administrators (components/orders/CommissionCard.tsx), Dispatch and tax invoice for a domestic order (components/orders/DispatchCard.tsx),
+ * Order detail (route `/orders/:id`), the Deal page of the design: the buyer and order header (on a phone the paprika header of PhoneDeal), a
+ * stage strip (Quote → PI issued → Payment → Shipped → Closed; thin bars on a phone), the Proforma Invoice (PI) with its lines and actions, and beside it Payments (components/orders/PaymentsCard.tsx),
+ * Lots allocated to the order (components/orders/LotsCard.tsx), the agent's commission for administrators and accounts (components/orders/CommissionCard.tsx), Dispatch and tax invoice for a domestic order (components/orders/DispatchCard.tsx),
  * Terms and History; the PI page itself below.
  * A domestic order is shipped only from the Dispatch card (the API refuses Mark shipped for it).
- * A draft PI can be edited by anyone signed in; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
+ * A draft PI can be edited by sales and administrators; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
  * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi,
  * POST /orders/:id/pi/{issue,send}, GET /orders/:id/pi/{document,pdf}, PATCH /orders/:id/status.
+ * Roles (lib/roles.ts): editing and sending the PI and the status button are sales work (canSell); issuing it and cancelling stay admin.
+ * Warehouse sees no money: the API leaves every amount out of its answer (the fields are missing, not null), so this page then shows the
+ * lines as product, grade, packing and quantity only, with no rates, totals, payments, PI page, PDF or print. Commission for admin and
+ * accounts (canSeeCommission); Lots for the stock roles (hasRoute); amounts on screen with moneyShort (no decimals).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink } from 'lucide-react';
+import { Check, ChevronLeft, ExternalLink, MessageCircle, Phone, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -22,12 +26,13 @@ import { CommissionCard } from '@/components/orders/CommissionCard';
 import { ScaledPage } from '@/components/orders/ScaledPage';
 import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
 import { hasRoute, PROBE_ID } from '@/lib/config';
+import { canConfirmPayments, canDispatch, canIssueInvoice, canPrintChallan, canPrintReceipt, canReadBuyers, canRecordPayments, canSeeCommission, canSeeMoney, canSell } from '@/lib/roles';
 import clsx from 'clsx';
-import { Check } from 'lucide-react';
 import { api } from '@/lib/api';
-import { date, dateTime, money } from '@/lib/format';
+import { date, dateTime, moneyShort, waLink } from '@/lib/format';
 import type { OrderDetailT, PaymentSummary } from '@/lib/types';
 import { t } from '@/strings';
+import { printPreview as pp } from '@/strings/printPreview';
 
 const s = t.orders;
 const g = t.stages;
@@ -35,15 +40,19 @@ const NEXT: Record<string, string> = { confirmed: 'in_progress', in_progress: 's
 
 export default function OrderDetail() {
   const { id = '' } = useParams();
-  const { isAdmin } = useAuth();
+  const { isAdmin, role } = useAuth();
+  // warehouse: no amounts anywhere (the API leaves them out); sales work: edit / send the PI and move the status
+  const seeMoney = canSeeMoney(role);
+  const sells = canSell(role);
+  const piDoc = seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/document`);
   const toast = useToast();
   const qc = useQueryClient();
   const [edit, setEdit] = useState(false);
-  // the "Print on letterhead" preview of the issued PI
+  // the print preview of the issued PI (Print / PDF)
   const [letterhead, setLetterhead] = useState(false);
   const [confirm, setConfirm] = useState<'issue' | 'send' | 'cancel' | null>(null);
   const q = useQuery({ queryKey: ['orders', id], queryFn: () => api.get<OrderDetailT>(`/orders/${id}`) });
-  const doc = useQuery({ queryKey: ['orders', id, 'document', q.data?.pi.state, q.data?.updated_at], enabled: !!q.data, queryFn: () => api.get<{ html: string }>(`/orders/${id}/pi/document`) });
+  const doc = useQuery({ queryKey: ['orders', id, 'document', q.data?.pi.state, q.data?.updated_at], enabled: !!q.data && piDoc, queryFn: () => api.get<{ html: string }>(`/orders/${id}/pi/document`) });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['orders'] }); };
   const act = useMutation({
     mutationFn: (a: { call: () => Promise<unknown>; msg: (r: never) => string }) => a.call().then((r) => ({ r, msg: a.msg })),
@@ -57,88 +66,137 @@ export default function OrderDetail() {
   const draft = pi.state === 'draft';
   // a domestic order is shipped from the Dispatch card, not with the status button
   const step = o.type === 'domestic' && NEXT[o.status] === 'shipped' ? undefined : NEXT[o.status];
+  // the buyer page and the quote are not open to every role: plain text then
+  const title = <>{canReadBuyers(role) ? <Link to={`/buyers/${o.buyer_id}`} className="hover:underline">{o.buyer_name}</Link> : o.buyer_name} <span className="font-normal opacity-80">· {o.order_no}</span></>;
+  const quoteLink = hasRoute('GET', `/quotes/${PROBE_ID}`);
+  const subline = [o.buyer_country, s.fromQuote(o.quote_number), date(o.created_at)].filter(Boolean).join(' · ');
+  const taxMode = o.type === 'domestic' && pi.tax_mode && pi.tax_mode !== 'none' ? t.quoteForm.taxMode[pi.tax_mode] ?? pi.tax_mode : null;
+  const phone = o.buyer_phone;
+  const contact = phone && (
+    <>
+      <a href={`tel:${phone}`} aria-label={g.callAria(o.buyer_name ?? '')} className="tap inline-flex items-center justify-center gap-1.5 rounded-lg border border-paprika bg-surface px-3 text-sm font-semibold text-paprika hover:bg-paprika-50"><Phone className="h-4 w-4" aria-hidden />{g.call}</a>
+      <a href={waLink(phone)} target="_blank" rel="noopener noreferrer" aria-label={g.whatsappAria(o.buyer_name ?? '')} className="tap inline-flex items-center justify-center gap-1.5 rounded-lg border border-paprika bg-surface px-3 text-sm font-semibold text-paprika hover:bg-paprika-50"><MessageCircle className="h-4 w-4" aria-hidden />{g.whatsapp}</a>
+    </>
+  );
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      <span className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-secondary">{s.status[o.status] ?? o.status}</span>
+      {step && sells && <Button variant="secondary" loading={act.isPending} onClick={() => act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: step }), msg: () => s.statusChanged })}>{s.next[o.status]}</Button>}
+      {isAdmin && (o.status === 'draft' || o.status === 'confirmed') && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('cancel')}>{s.cancelOrder}</Button>}
+      {/* the one main action once the PI is issued (owner's UI rules): the print preview */}
+      {!draft && piDoc && <Button onClick={() => setLetterhead(true)}><Printer className="h-4 w-4" aria-hidden />{pp.open}</Button>}
+    </div>
+  );
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-4 md:space-y-5">
+      {/* phone: the paprika deal header of the design (PhoneDeal) */}
+      <div className="rounded-2xl bg-paprika px-4 pb-4 pt-3 text-onpaprika md:hidden">
+        <Link to="/orders" className="tap -ml-1 inline-flex items-center gap-1 text-sm font-semibold text-onpaprika"><ChevronLeft className="h-5 w-5" aria-hidden />{g.allDeals.replace(/^←\s*/, '')}</Link>
+        <h1 className="mt-1 break-words text-[22px] font-black leading-tight">{title}</h1>
+        <p className="mt-1 break-words text-[13px] text-onpaprika-soft">{subline}{quoteLink && <> · <Link to={`/quotes/${o.quote_id}`} className="font-semibold text-onpaprika underline">{o.quote_number}</Link></>}</p>
+        {contact && <div className="mt-3 grid grid-cols-2 gap-2">{contact}</div>}
+      </div>
+      <div className="md:hidden">{actions}</div>
+
+      {/* desktop header */}
+      <div className="hidden flex-wrap items-end justify-between gap-3 md:flex">
         <div className="min-w-0">
-          <Link to="/orders" className="text-sm font-semibold text-brandgreen hover:underline">{g.allDeals}</Link>
-          <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-tight text-ink">
-            <Link to={`/buyers/${o.buyer_id}`} className="hover:underline">{o.buyer_name}</Link> <span className="font-normal text-ink-muted">· {o.order_no}</span>
-          </h1>
-          <p className="mt-1 text-sm text-ink-muted">{[o.buyer_country, s.fromQuote(o.quote_number), date(o.created_at)].filter(Boolean).join(' · ')} · <Link to={`/quotes/${o.quote_id}`} className="font-semibold text-brandgreen hover:underline">{o.quote_number}</Link></p>
+          <Link to="/orders" className="text-[13px] font-semibold text-paprika hover:underline">{g.allDeals}</Link>
+          <h1 className="mt-1.5 break-words text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
+          <p className="mt-1 text-[13.5px] text-ink-muted">{subline}{quoteLink && <> · <Link to={`/quotes/${o.quote_id}`} className="font-semibold text-paprika hover:underline">{o.quote_number}</Link></>}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-secondary">{s.status[o.status] ?? o.status}</span>
-          {step && <Button variant="secondary" loading={act.isPending} onClick={() => act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: step }), msg: () => s.statusChanged })}>{s.next[o.status]}</Button>}
-          {isAdmin && (o.status === 'draft' || o.status === 'confirmed') && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('cancel')}>{s.cancelOrder}</Button>}
-        </div>
+        <div className="flex flex-wrap gap-2">{contact}{actions}</div>
       </div>
 
-      <StageStrip status={o.status} issued={!draft} pay={o.payments?.summary} />
+      <StageStrip status={o.status} issued={!draft} pay={o.payments?.summary} showPay={seeMoney} />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-5">
-          <Card className="p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-[17px] font-semibold text-ink">{s.piTitle}{pi.number ? ` ${pi.number}` : ''}</h2>
-              <span className="text-xs text-ink-muted">{draft ? s.piNone : s.piIssued}</span>
+      <div className="grid items-start gap-4 md:gap-[18px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-4 md:space-y-[18px]">
+          <Card className="p-4 md:px-[22px] md:py-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="break-words text-base font-bold text-ink md:text-[17px]">{s.piTitle}{pi.number ? ` ${pi.number}` : ''}</h2>
+              <span className="flex flex-wrap gap-1.5">
+                {taxMode && <span className="rounded-md bg-success-bg px-2 py-0.5 text-xs font-semibold text-success-ink">{taxMode}</span>}
+                <span className={clsx('rounded-md px-2 py-0.5 text-xs font-semibold', draft ? 'bg-surface-muted text-ink-muted' : 'bg-paprika-50 text-paprika-700')}>{draft ? s.piNone : s.piIssued}</span>
+              </span>
             </div>
-            <p className="mt-1 text-sm text-ink-muted">{draft ? s.piDraftNote : s.piIssuedNote(pi.number ?? '', pi.issued_by_name ?? '')}{draft && !isAdmin ? ` ${s.needAdmin}` : ''}</p>
-            <div className="mt-3 md:overflow-x-auto"><table className="rt w-full text-left text-[13.5px]">
-              <thead><tr className="border-b-[1.5px] border-line-strong text-xs font-semibold text-ink-muted"><th className="py-2 pr-3">{s.lines}</th><th className="py-2 pr-3 text-right">{s.qty}</th><th className="py-2 pr-3 text-right">{s.rate}</th><th className="py-2 text-right">{s.amount}</th></tr></thead>
-              <tbody className="divide-y divide-line-soft">{pi.lines.map((l) => (
-                <tr key={l.id}><td className="py-2.5 pr-3 font-semibold text-ink">{l.product_name}{l.grade ? ` · ${l.grade}` : ''}{l.packing ? <span className="block text-xs font-normal text-ink-muted">{l.packing}</span> : null}</td>
-                  <td className="py-2.5 pr-3 text-right tabular-nums">{l.quantity} {l.unit}</td><td className="py-2.5 pr-3 text-right tabular-nums">{l.rate}</td><td className="py-2.5 text-right tabular-nums">{l.amount}</td></tr>
+            <p className="mt-1 text-sm text-ink-muted">{draft ? s.piDraftNote : s.piIssuedNote(pi.number ?? '', pi.issued_by_name ?? '')}{draft && sells && !isAdmin ? ` ${s.needAdmin}` : ''}</p>
+
+            {/* phone: one row per line (PhoneDeal) */}
+            <ul className="mt-3 divide-y divide-line-soft border-t border-line-soft md:hidden">{pi.lines.map((l) => (
+              <li key={l.id} className="flex justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="break-words text-[14.5px] font-bold text-ink">{l.product_name}{l.grade ? ` · ${l.grade}` : ''}</div>
+                  <div className="mt-0.5 break-words text-[12.5px] text-ink-muted">{seeMoney && l.rate != null ? g.lineSub(l.quantity, l.unit, l.rate) : `${l.quantity} ${l.unit}`}{l.packing ? ` · ${l.packing}` : ''}</div>
+                </div>
+                {seeMoney && <div className="shrink-0 text-right text-[14.5px] font-bold tabular-nums text-ink">{moneyShort(l.amount, pi.currency)}</div>}
+              </li>
+            ))}</ul>
+            {/* desktop: the lines table */}
+            <div className="mt-3.5 hidden overflow-x-auto md:block"><table className="w-full text-left text-sm">
+              <thead><tr className="text-[12.5px] text-ink-muted"><th className="border-b-[1.5px] border-ink px-1.5 py-2 font-semibold">{s.lines}</th><th className="border-b-[1.5px] border-ink px-1.5 py-2 text-right font-semibold">{s.qty}</th>{seeMoney && <><th className="border-b-[1.5px] border-ink px-1.5 py-2 text-right font-semibold">{s.rate}</th><th className="border-b-[1.5px] border-ink px-1.5 py-2 text-right font-semibold">{s.amount}</th></>}</tr></thead>
+              <tbody>{pi.lines.map((l) => (
+                <tr key={l.id}><td className="border-b border-line-soft px-1.5 py-2.5 font-bold text-ink">{l.product_name}{l.grade ? ` · ${l.grade}` : ''}{l.packing ? <span className="block text-[12.5px] font-normal text-ink-muted">{l.packing}</span> : null}</td>
+                  <td className="whitespace-nowrap border-b border-line-soft px-1.5 py-2.5 text-right tabular-nums">{l.quantity} {l.unit}</td>{seeMoney && <><td className="whitespace-nowrap border-b border-line-soft px-1.5 py-2.5 text-right tabular-nums">{l.rate ?? '—'}</td><td className="whitespace-nowrap border-b border-line-soft px-1.5 py-2.5 text-right tabular-nums">{moneyShort(l.amount, pi.currency)}</td></>}</tr>
               ))}</tbody>
             </table></div>
-            <dl className="mt-2 border-t border-line-soft pt-2 text-sm">
-              {Number(pi.gst_total) > 0 && <div className="flex justify-between py-1"><dt className="text-ink-muted">GST</dt><dd className="tabular-nums">{money(pi.gst_total, pi.currency)}</dd></div>}
-              {Number(pi.freight) > 0 && <div className="flex justify-between py-1"><dt className="text-ink-muted">{s.freight}</dt><dd className="tabular-nums">{money(pi.freight, pi.currency)}</dd></div>}
-              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-surface-muted px-3 py-2.5">
-                <dt className="text-xs text-ink-muted">{pi.amount_words ?? s.total}</dt>
-                <dd className="text-lg font-bold tabular-nums text-ink">{money(pi.grand_total, pi.currency)}</dd>
+            {seeMoney && pi.grand_total != null && <>
+              <dl className="ml-auto mt-1.5 max-w-sm text-sm">
+                {pi.gst_total != null && Number(pi.gst_total) > 0 && <div className="flex justify-between gap-3 py-1.5"><dt className="text-ink-muted">GST</dt><dd className="tabular-nums">{moneyShort(pi.gst_total, pi.currency)}</dd></div>}
+                {pi.freight != null && Number(pi.freight) > 0 && <div className="flex justify-between gap-3 border-t border-line-soft py-1.5"><dt className="text-ink-muted">{s.freight}</dt><dd className="tabular-nums">{moneyShort(pi.freight, pi.currency)}</dd></div>}
+              </dl>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-paprika px-4 py-3.5 text-onpaprika">
+                <span className="min-w-0 break-words text-[13px] text-onpaprika-soft">{pi.amount_words ?? g.grandTotal}</span>
+                <span className="break-words text-xl font-bold tabular-nums md:text-[22px]">{moneyShort(pi.grand_total, pi.currency)}</span>
               </div>
-            </dl>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {draft && o.status === 'draft' && <Button variant="secondary" onClick={() => setEdit(true)}>{s.editPi}</Button>}
+            </>}
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              {draft && o.status === 'draft' && sells && <Button variant="secondary" onClick={() => setEdit(true)}>{s.editPi}</Button>}
               {draft && o.status === 'draft' && isAdmin && <Button onClick={() => setConfirm('issue')}>{s.issuePi}</Button>}
-              {!draft && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
-              {!draft && <Button variant="secondary" onClick={() => setLetterhead(true)}>{t.letterhead.button}</Button>}
-              {!draft && pi.drive_url && <ExternalButton href={pi.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden />{s.openInDrive}</ExternalButton>}
-              {!draft && o.status !== 'cancelled' && <Button onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
+              {!draft && seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/pdf`) && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
+              {!draft && seeMoney && pi.drive_url && <ExternalButton href={pi.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden />{s.openInDrive}</ExternalButton>}
+              {!draft && o.status !== 'cancelled' && sells && <Button variant="secondary" onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
             </div>
           </Card>
 
-          <Card className="space-y-2 p-5">
-            <h2 className="text-[17px] font-semibold text-ink">{s.preview}</h2>
+          {piDoc && <Card className="space-y-2 p-4 md:p-5">
+            <h2 className="text-base font-bold text-ink md:text-[17px]">{s.preview}</h2>
             {doc.isPending ? <Spinner /> : doc.isError ? <ErrorNote error={doc.error} /> : (
               <ScaledPage html={doc.data.html} title={s.piTitle} />
             )}
-          </Card>
+          </Card>}
         </div>
 
-        <div className="min-w-0 space-y-5">
-          {isAdmin && o.commission !== undefined && o.status !== 'cancelled' && <CommissionCard orderId={o.id} commission={o.commission} issued={!draft} />}
-          {o.payments && <PaymentsCard orderId={o.id} block={o.payments} isAdmin={isAdmin} issued={!draft && o.status !== 'cancelled'} />}
-          {!draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/lots`) && <LotsCard orderId={o.id} open={o.status === 'confirmed' || o.status === 'in_progress'} />}
-          {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} isAdmin={isAdmin} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
-          <Card className="p-5">
-            <h2 className="text-[17px] font-semibold text-ink">{g.terms}</h2>
-            <dl className="mt-2 text-sm">
-              {[[g.basis, [pi.incoterm, pi.port_loading].filter(Boolean).join(' ')], [g.paymentTerms, pi.payment_terms], [g.delivery, pi.delivery_time], [g.validity, g.validityDays(pi.validity_days)]]
-                .filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-line-soft py-2 first:border-t-0"><dt className="text-ink-muted">{k}</dt><dd className="text-right text-ink">{v}</dd></div>)}
+        <div className="min-w-0 space-y-4 md:space-y-[18px]">
+          {seeMoney && o.payments && <PaymentsCard orderId={o.id} block={o.payments} canConfirm={canConfirmPayments(role)} canRecord={canRecordPayments(role)} canReceipt={canPrintReceipt(role)} issued={!draft && o.status !== 'cancelled'} />}
+          <Card className="p-4 md:px-5 md:py-[18px]">
+            <h2 className="mb-2 text-base font-bold text-ink">{g.terms}</h2>
+            <dl className="text-sm">
+              {[[g.basis, [pi.incoterm, pi.port_loading].filter(Boolean).join(' ')], [g.paymentTerms, pi.payment_terms], [g.delivery, pi.delivery_time], [g.validity, pi.validity_days != null ? g.validityDays(pi.validity_days) : null]]
+                .filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-line-soft py-[7px]"><dt className="shrink-0 text-ink-muted">{k}</dt><dd className="min-w-0 break-words text-right text-ink">{v}</dd></div>)}
             </dl>
           </Card>
-          <Card className="p-5">
-            <h2 className="text-[17px] font-semibold text-ink">{s.activity}</h2>
-            <ul className="mt-2 space-y-2.5 text-sm">{o.activities.map((a) => (
-              <li key={a.id} className="flex gap-2"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brandgreen-400" aria-hidden /><span><span className="text-ink-muted">{dateTime(a.happened_at)}</span> · {a.body}{a.user_name ? <span className="text-ink-muted"> ({a.user_name})</span> : null}</span></li>
-            ))}</ul>
+          {canSeeCommission(role) && o.commission !== undefined && o.status !== 'cancelled' && <CommissionCard orderId={o.id} commission={o.commission} issued={!draft} canSet={isAdmin} />}
+          {!draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/lots`) && <LotsCard orderId={o.id} open={o.status === 'confirmed' || o.status === 'in_progress'} />}
+          {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} canInvoice={canIssueInvoice(role)} canEdit={canDispatch(role)} seeMoney={seeMoney} canChallan={canPrintChallan(role)} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
+          <Card className="p-4 md:px-5 md:py-[18px]">
+            <h2 className="mb-2.5 text-base font-bold text-ink">{s.activity}</h2>
+            {o.activities.length === 0 ? <p className="text-sm text-ink-muted">{g.noHistory}</p> : (
+              <ol className="space-y-1">{o.activities.map((a) => (
+                <li key={a.id} className="flex items-start gap-2.5 py-1.5">
+                  <span className="mt-0.5 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-paprika text-onpaprika" aria-hidden><Check className="h-3 w-3" /></span>
+                  <div className="min-w-0 text-[13.5px]">
+                    <div className="break-words font-bold text-ink">{a.body}</div>
+                    <div className="mt-0.5 text-xs text-ink-muted">{dateTime(a.happened_at)}{a.user_name ? ` · ${a.user_name}` : ''}</div>
+                  </div>
+                </li>
+              ))}</ol>
+            )}
           </Card>
         </div>
       </div>
 
-      {!draft && <LetterheadPrintSheet open={letterhead} onClose={() => setLetterhead(false)} title={t.letterhead.piTitle} docPath={`/orders/${id}/pi/document`} pdfPath={`/orders/${id}/pi/pdf`} fileName={pi.number ?? 'PI'} />}
+      {!draft && piDoc && <LetterheadPrintSheet open={letterhead} onClose={() => setLetterhead(false)} title={pi.number ?? s.piTitle} docPath={`/orders/${id}/pi/document`} pdfPath={`/orders/${id}/pi/pdf`} fileName={pi.number ?? 'PI'} onEmail={o.status !== 'cancelled' && sells ? () => setConfirm('send') : undefined} />}
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}
       <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : s.cancelTitle}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button>
@@ -203,26 +261,44 @@ function EditPi({ order, onClose, onSaved }: { order: OrderDetailT; onClose: () 
 }
 
 
-/** The deal's stages as chips: done (green tick), now (gold), to come (muted). Payment comes from the API's summary. */
-function StageStrip({ status, issued, pay }: { status: string; issued: boolean; pay?: PaymentSummary }) {
+/**
+ * The deal's stages (Deal design): on a computer a row of equal cells (done = paprika with a tick, now = gold tint with a gold ring, to come =
+ * muted); on a phone thin bars with the stage names under them (PhoneDeal). Payment comes from the API's summary; without `showPay`
+ * (warehouse, which sees no payments) the Payment stage is left out.
+ */
+function StageStrip({ status, issued, pay, showPay }: { status: string; issued: boolean; pay?: PaymentSummary; showPay: boolean }) {
   const paid = pay ? pay.status === 'paid' || pay.status === 'overpaid' : false;
   const shipped = status === 'shipped' || status === 'closed';
-  const steps: { label: string; state: 'done' | 'now' | 'next' }[] = status === 'cancelled' ? [] : [
+  const all: { label: string; state: 'done' | 'now' | 'next'; pay?: true }[] = status === 'cancelled' ? [] : [
     { label: g.quote, state: 'done' },
     { label: g.pi, state: issued ? 'done' : 'now' },
-    { label: pay?.to_confirm ? g.paymentChecking : pay?.status === 'part_paid' ? g.paymentPart : g.payment, state: !issued ? 'next' : paid || shipped ? 'done' : 'now' },
+    { pay: true, label: pay?.to_confirm ? g.paymentChecking : pay?.status === 'part_paid' ? g.paymentPart : g.payment, state: !issued ? 'next' : paid || shipped ? 'done' : 'now' },
     { label: g.shipped, state: shipped ? 'done' : issued && (paid || status === 'in_progress') ? 'now' : 'next' },
     { label: g.closed, state: status === 'closed' ? 'done' : status === 'shipped' ? 'now' : 'next' },
   ];
+  const steps = showPay ? all : all.filter((st) => !st.pay);
   if (steps.length === 0) return null;
+  const cols = steps.length === 4 ? 'grid-cols-4' : 'grid-cols-5';
   return (
-    <ol aria-label={g.label} className="flex flex-wrap gap-2">
-      {steps.map((st) => (
-        <li key={st.label} className={clsx('inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold',
-          st.state === 'done' ? 'bg-success-bg text-success-ink' : st.state === 'now' ? 'bg-harvest-100 text-harvest-700 ring-1 ring-harvest-300' : 'bg-surface-muted text-ink-muted')}>
-          {st.state === 'done' && <Check className="h-3.5 w-3.5" aria-hidden />}{st.label}<span className="sr-only"> ({g[st.state]})</span>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol aria-label={g.label} className={clsx('hidden gap-1.5 text-center text-[12.5px] font-semibold md:grid', cols)}>
+        {steps.map((st) => (
+          <li key={st.label} className={clsx('flex min-h-10 items-center justify-center gap-1 rounded-md px-1 py-2 leading-tight',
+            st.state === 'done' ? 'bg-paprika text-onpaprika' : st.state === 'now' ? 'bg-harvest-100 text-harvest-700 ring-[1.5px] ring-inset ring-harvest' : 'bg-surface-muted text-ink-muted')}>
+            <span className="break-words">{st.label}</span>{st.state === 'done' && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}<span className="sr-only"> ({g[st.state]})</span>
+          </li>
+        ))}
+      </ol>
+      <Card className="px-4 py-3.5 md:hidden">
+        <ol aria-label={g.label} className={clsx('grid gap-1', cols)}>
+          {steps.map((st) => (
+            <li key={st.label} className="min-w-0">
+              <span className={clsx('block h-1.5 rounded-full', st.state === 'done' ? 'bg-paprika' : st.state === 'now' ? 'bg-harvest' : 'bg-line')} aria-hidden />
+              <span className={clsx('mt-1.5 block break-words text-center text-[11px] leading-tight', st.state === 'now' ? 'font-bold text-harvest-700' : 'text-ink-muted')}>{st.label}<span className="sr-only"> ({g[st.state]})</span></span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </>
   );
 }

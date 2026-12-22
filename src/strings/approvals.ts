@@ -17,6 +17,8 @@ export const approvals = {
   giveBack: 'Return',
   takeBack: 'Take back',
   open: 'Open',
+  listLabel: 'Waiting for your OK', kindQuote: 'Quote', kindEmail: 'E-mail', pickOne: 'Choose an item on the left to see it here.',
+  emailsOff: 'E-mails are not available yet.',
   adminOnly: 'An administrator approves these.',
   confirmTitle: 'Approve and e-mail?',
   confirmText: (number: string, to: string) => `${number} will be issued and e-mailed to ${to}. This cannot be undone.`,

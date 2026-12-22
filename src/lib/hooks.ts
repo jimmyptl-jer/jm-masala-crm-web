@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { api, qs } from './api';
-import { hasRoute } from './config';
+import { hasRoute, PROBE_ID } from './config';
 import type { Partner, PartnerDetail } from './partners';
 import type { Sample } from './samples';
 import type { Buyer, BuyerSummary, FxRate, Inquiry, Product, SendChannels, Settings, TeamMember, TermsTemplate } from './types';
@@ -94,6 +94,8 @@ export const useBuyers = (opts: { q?: string; type?: string; archived?: 'true' |
   useQuery({
     queryKey: ['buyers', opts],
     queryFn: () => api.get<{ data: Buyer[] }>(`/buyers${qs(opts)}`).then((r) => r.data),
+    // warehouse may not read buyers (the API answers 403): the query stays idle instead
+    enabled: hasRoute('GET', '/buyers'),
   });
 
 /**
@@ -122,7 +124,7 @@ export const useSettings = () =>
  * Today's dollar rate: GET /fx-rate (key ['fx-rate']), rupees for one US dollar, shared by the whole team and edited on the dashboard
  * (PUT /fx-rate, see components/FxRateBar.tsx). Only the API uses it for calculations; the screens show it and the rupee value it gives.
  */
-export const useFxRate = () => useQuery({ queryKey: ['fx-rate'], queryFn: () => api.get<FxRate>('/fx-rate'), staleTime: 60_000 });
+export const useFxRate = () => useQuery({ queryKey: ['fx-rate'], queryFn: () => api.get<FxRate>('/fx-rate'), staleTime: 60_000, enabled: hasRoute('GET', '/fx-rate') });
 
 /**
  * GET /send-channels: which of Email / WhatsApp the server can send directly (key ['send-channels']).
@@ -164,7 +166,7 @@ export interface RateHistoryRow { date: string; ref_rate_usd: string | null; ref
 
 /** GET /products/:id/rate-history: the day-by-day rates of one grade, newest first (key ['rate-history', id]; the rate changes invalidate it). */
 export const useRateHistory = (id: string | null) =>
-  useQuery({ queryKey: ['rate-history', id], queryFn: () => api.get<{ data: RateHistoryRow[] }>(`/products/${id}/rate-history`).then((r) => r.data), enabled: !!id });
+  useQuery({ queryKey: ['rate-history', id], queryFn: () => api.get<{ data: RateHistoryRow[] }>(`/products/${id}/rate-history`).then((r) => r.data), enabled: !!id && hasRoute('GET', `/products/${PROBE_ID}/rate-history`) });
 
 /** The terms templates (GET /terms-templates, key ['terms-templates']): the quote form offers the active ones that fit the deal. */
 export const useTermsTemplates = () =>

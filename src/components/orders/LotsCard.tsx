@@ -23,7 +23,7 @@ export function LotsCard({ orderId, open }: { orderId: string; open: boolean }) 
   const [lot, setLot] = useState('');
   const [kg, setKg] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['orders', orderId] }); void qc.invalidateQueries({ queryKey: ['lots'] }); };
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['orders', orderId] }); void qc.invalidateQueries({ queryKey: ['lots'] }); void qc.invalidateQueries({ queryKey: ['dispatch'] }); };
   const add = useMutation({
     mutationFn: () => api.post(`/lots/${lot}/allocations`, { order_id: orderId, kg: kg.trim() }),
     onSuccess: () => { refresh(); setLot(''); setKg(''); setFields({}); toast(s.allocated); },
@@ -34,13 +34,13 @@ export function LotsCard({ orderId, open }: { orderId: string; open: boolean }) 
     onSuccess: () => { refresh(); toast(s.released); },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
-  if (q.isPending) return <Card className="p-5"><Spinner /></Card>;
-  if (q.isError || !q.data) return <Card className="p-5"><ErrorNote error={q.error} onRetry={() => void q.refetch()} /></Card>;
+  if (q.isPending) return <Card className="p-4 md:px-5 md:py-[18px]"><Spinner /></Card>;
+  if (q.isError || !q.data) return <Card className="p-4 md:px-5 md:py-[18px]"><ErrorNote error={q.error} onRetry={() => void q.refetch()} /></Card>;
   const { allocations, candidates } = q.data;
   if (!open && allocations.length === 0) return null;
   return (
-    <Card className="p-5">
-      <h2 className="text-[17px] font-semibold text-ink">{s.cardTitle}</h2>
+    <Card className="p-4 md:px-5 md:py-[18px]">
+      <h2 className="text-base font-bold text-ink">{s.cardTitle}</h2>
       <p className="mt-1 text-sm text-ink-muted">{s.cardNote}</p>
       {allocations.length > 0 && (
         <ul className="mt-3 divide-y divide-line-soft border-t border-line-soft text-sm">{allocations.map((a) => (
@@ -49,7 +49,7 @@ export function LotsCard({ orderId, open }: { orderId: string; open: boolean }) 
             <span className="text-ink-muted">{a.product}</span>
             <span className="ml-auto tabular-nums">{kgs(a.kg)}</span>
             <span className={clsx('rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.06em]', a.status === 'reserved' ? 'bg-warning-bg text-warning-ink' : 'bg-success-bg text-success-ink')}>{s.state[a.status]}</span>
-            {a.status === 'reserved' && open && <Button variant="secondary" className="h-9 text-xs" loading={rel.isPending} onClick={() => rel.mutate({ lot: a.lot_id, id: a.id })}>{s.release}</Button>}
+            {a.status === 'reserved' && open && <Button variant="secondary" className="min-h-10 text-xs" loading={rel.isPending} onClick={() => rel.mutate({ lot: a.lot_id, id: a.id })}>{s.release}</Button>}
           </li>
         ))}</ul>
       )}

@@ -27,7 +27,11 @@ import { t } from '@/strings';
 const s = t.products;
 const numberOk = (v: string) => /^\d*(\.\d{0,2})?$/.test(v);
 const CELL = 'border-t border-line px-3 py-2.5';
-const input = 'h-10 w-28 rounded-lg border border-line-strong bg-surface px-2 text-right text-sm tabular-nums text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20';
+const input = 'h-10 w-28 rounded-lg border border-line-input bg-surface px-2 text-right text-sm tabular-nums text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20';
+/** A blank rate is shown in gold ("fill this in", PhoneRates). */
+const blank = 'border-[1.5px] border-harvest bg-harvest-50';
+/** The phone input: bigger, 16 px text so the phone does not zoom. */
+const phoneInput = 'min-h-[46px] w-full min-w-0 rounded-[10px] border border-line-input bg-surface px-3 text-right text-base font-bold tabular-nums text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20';
 
 interface Draft { usd: string; inr: string }
 const draftOf = (p: Product): Draft => ({ usd: p.ref_rate_usd ?? '', inr: p.ref_rate_inr ?? '' });
@@ -95,12 +99,12 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
   return (
     <section className={clsx('min-w-0', !embedded && 'card')} aria-labelledby="daily-rates-heading">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
-        <div><h2 id="daily-rates-heading" className="text-lg font-bold tracking-tight text-ink">{s.dailyTitle}</h2><p className="max-w-2xl text-sm text-ink-muted">{s.dailySub}</p>{!isAdmin && <p className="mt-1 text-xs text-ink-muted">{s.dailyAdminOnly}</p>}</div>
+        <div><h2 id="daily-rates-heading" className="text-base font-bold tracking-tight text-ink md:text-[17px]">{s.dailyTitle}</h2><p className="max-w-2xl text-sm text-ink-muted">{s.dailySub}</p>{!isAdmin && <p className="mt-1 text-xs text-ink-muted">{s.dailyAdminOnly}</p>}</div>
         <div className="flex flex-wrap gap-2">
           {hasRoute('GET', '/price-list') && LIVE_MODE && <Button variant="secondary" onClick={() => setListOpen(true)}>{s.priceListButton}</Button>}
         {isAdmin && (
           <>
-            <Link to="/products/new" className="tap inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-secondary hover:bg-surface-hover"><Plus className="h-4 w-4" aria-hidden />{s.dailyAddProduct}</Link>
+            <Link to="/products/new" className="tap inline-flex items-center gap-2 rounded-lg border border-paprika bg-surface px-3 text-sm font-semibold text-paprika hover:bg-paprika-50"><Plus className="h-4 w-4" aria-hidden />{s.dailyAddProduct}</Link>
             <Button variant="ghost" disabled={changed.length === 0 || busy} onClick={() => setEdits({})}>{s.dailyDiscard}</Button>
             <Button loading={busy} disabled={changed.length === 0} onClick={() => void save()}>{s.dailySave(changed.length)}</Button>
           </>
@@ -110,16 +114,61 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
       <PriceListSheet open={listOpen} onClose={() => setListOpen(false)} />
       <div className="border-b border-line p-4">
         <label className="relative block max-w-md"><span className="sr-only">{s.dailySearch}</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.dailySearch} className="h-11 w-full rounded-lg border border-line-strong bg-surface pl-10 pr-3 text-sm text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20" /></label>
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.dailySearch} className="h-11 w-full rounded-lg border border-line-input bg-surface pl-10 pr-3 text-sm text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20" /></label>
       </div>
       {fatal !== null && <div className="p-4"><ErrorNote error={fatal} /></div>}
 
       {query.isPending ? <Spinner /> : query.isError ? <div className="p-4"><ErrorNote error={query.error} onRetry={() => void query.refetch()} /></div> : groups.length === 0 ? (
         <div className="px-4 py-12"><EmptyState title={needle ? s.dailyNoMatch : s.dailyNone} /></div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="rt w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm">
-            <thead className="bg-surface-muted"><tr className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        <>
+        {/* phone: one row per grade with the rate boxes on the right (PhoneRates) */}
+        <div className="md:hidden">
+          {groups.map((g) => (
+            <section key={g.name} aria-label={g.name} className="border-t border-line px-4 py-3 first:border-t-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Link to={`/products/${encodeURIComponent(g.name)}`} className="min-h-10 content-center break-words text-[15px] font-bold text-ink hover:underline">{g.name}</Link>
+                <span className="text-xs text-ink-muted">{s.grades(g.rows.length)}</span>
+                {isAdmin && <Link to={`/products/${encodeURIComponent(g.name)}/edit`} className="ml-auto inline-flex min-h-10 items-center text-xs font-semibold text-paprika hover:underline">{s.dailyAddGrade}</Link>}
+              </div>
+              <ul className="mt-1">{g.rows.map((p) => {
+                const v = value(p);
+                const dirty = v.usd !== (p.ref_rate_usd ?? '') || v.inr !== (p.ref_rate_inr ?? '');
+                return (
+                  <li key={p.id} className={clsx('border-t border-line-soft py-2.5', dirty && '-mx-2 rounded-lg bg-warning-bg/40 px-2')}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="break-words text-[14.5px] font-bold text-ink">{gradeLabel(p)}{p.status === 'draft' && <span className="ml-2 rounded-md bg-warning-bg px-2 py-0.5 text-xs font-semibold text-warning-ink">{s.dailyDraft}</span>}</div>
+                        <div className="text-xs text-ink-muted">{p.rate_date ? s.dailySetOn(date(p.rate_date)) : s.dailyNever}</div>
+                      </div>
+                      <button type="button" onClick={() => setHistory(p)} aria-label={`${s.dailyHistory}: ${g.name} ${gradeLabel(p)}`} className="tap -mr-2 grid shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-surface-hover"><History className="h-4 w-4" aria-hidden /></button>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      {(['usd', 'inr'] as const).map((k) => (
+                        <label key={k} className="block min-w-0">
+                          <span className="mb-1 block text-[12px] font-bold text-ink-muted">{k === 'usd' ? s.dailyUsd : s.dailyInr}</span>
+                          {isAdmin
+                            ? <input inputMode="decimal" placeholder="0.00" value={v[k]} className={clsx(phoneInput, !v[k] && blank)}
+                                onChange={(e) => { const x = e.target.value.replace(',', '.'); if (numberOk(x)) set(p, { [k]: x }); }} />
+                            : <span className="block break-words text-right text-base font-bold tabular-nums text-ink">{money(k === 'usd' ? p.ref_rate_usd : p.ref_rate_inr, k === 'usd' ? 'USD' : 'INR')}</span>}
+                        </label>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}</ul>
+            </section>
+          ))}
+          {isAdmin && (
+            <div className="space-y-2 border-t border-line p-4">
+              <Button className="min-h-[50px] w-full text-[15px]" loading={busy} disabled={changed.length === 0} onClick={() => void save()}>{s.dailySave(changed.length)}</Button>
+              <p className="text-[12.5px] text-ink-muted">{s.dailyBlankNote}</p>
+            </div>
+          )}
+        </div>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[760px] border-separate border-spacing-0 text-left text-sm">
+            <thead><tr className="text-xs font-semibold text-ink-muted">
               <th className="px-4 py-3">{s.dailyGrade}</th><th className="px-3 py-3 text-right">{s.dailyUsd}</th><th className="px-3 py-3 text-right">{s.dailyInr}</th><th className="px-3 py-3">{s.dailySet}</th><th className="px-3 py-3 text-right">{s.dailyActions}</th>
             </tr></thead>
             {groups.map((g) => (
@@ -142,7 +191,7 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
                       {(['usd', 'inr'] as const).map((k) => (
                         <td key={k} className={clsx(CELL, 'text-right')}>
                           {isAdmin
-                            ? <input inputMode="decimal" placeholder="0.00" value={v[k]} aria-label={s.dailyRateAria(k === 'usd' ? s.dailyUsd : s.dailyInr, `${g.name} ${gradeLabel(p)}`)} className={input}
+                            ? <input inputMode="decimal" placeholder="0.00" value={v[k]} aria-label={s.dailyRateAria(k === 'usd' ? s.dailyUsd : s.dailyInr, `${g.name} ${gradeLabel(p)}`)} className={clsx(input, !v[k] && blank)}
                                 onChange={(e) => { const x = e.target.value.replace(',', '.'); if (numberOk(x)) set(p, { [k]: x }); }} />
                             : <span className="tabular-nums">{money(k === 'usd' ? p.ref_rate_usd : p.ref_rate_inr, k === 'usd' ? 'USD' : 'INR')}</span>}
                         </td>
@@ -156,6 +205,7 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
             ))}
           </table>
         </div>
+        </>
       )}
       <HistorySheet grade={history} onClose={() => setHistory(null)} />
     </section>

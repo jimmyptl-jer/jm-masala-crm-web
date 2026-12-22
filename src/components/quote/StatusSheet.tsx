@@ -144,7 +144,7 @@ function StatusForm({ onClose, quote }: { onClose: () => void; quote: QuoteDetai
       ) : undefined}
     >
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-sm text-fg-secondary">{d.statusCurrent}: <StatusBadge status={quote.status} /></div>
+        <div className="flex items-center gap-2 text-sm text-ink-secondary">{d.statusCurrent}: <StatusBadge status={quote.status} /></div>
 
         {hint && <p className="rounded-lg bg-gold-100 p-3 text-sm text-forest-900">{hint}</p>}
 
@@ -157,10 +157,10 @@ function StatusForm({ onClose, quote }: { onClose: () => void; quote: QuoteDetai
                   key={o.to} type="button" role="radio" aria-checked={to === o.to} disabled={save.isPending}
                   onClick={() => { setTo(o.to); setErrs({}); }}
                   className={clsx('tap block w-full rounded-lg border px-4 py-3 text-left',
-                    to === o.to ? 'border-forest-900 bg-forest-900 text-white' : 'border-forest-900/25 bg-white text-forest-900 hover:bg-forest-50')}
+                    to === o.to ? 'border-forest-900 bg-forest-900 text-white' : 'border-forest-900/25 bg-white text-forest-900 hover:bg-paprika-50')}
                 >
                   <span className="block text-base font-semibold">{o.label}</span>
-                  <span className={clsx('block text-sm', to === o.to ? 'text-white/80' : 'text-fg-muted')}>{o.hint}</span>
+                  <span className={clsx('block text-sm', to === o.to ? 'text-white/80' : 'text-ink-muted')}>{o.hint}</span>
                 </button>
               ))}
             </div>
@@ -185,7 +185,7 @@ function StatusForm({ onClose, quote }: { onClose: () => void; quote: QuoteDetai
                 </button>
               ))}
             </div>
-            {errs.lost_reason && <p role="alert" className="mt-1 text-sm text-red-700">{errs.lost_reason}</p>}
+            {errs.lost_reason && <p role="alert" className="mt-1 text-sm text-danger-ink">{errs.lost_reason}</p>}
             {reason === 'other' && (
               <Textarea
                 wrapperClassName="mt-3" label={d.statusLostNote} value={note} maxLength={300} rows={2}

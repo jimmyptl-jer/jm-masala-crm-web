@@ -83,16 +83,16 @@ export function BuyerCrmFields({ f, set, errors }: {
         <fieldset>
           <legend className="mb-1 flex w-full items-center justify-between gap-2 text-sm font-medium text-forest-900">
             <span>{c.interestedProducts}</span>
-            <span className="font-normal text-fg-muted">{c.productsSelected(chosen.length)}</span>
+            <span className="font-normal text-ink-muted">{c.productsSelected(chosen.length)}</span>
           </legend>
-          <p className="mb-2 text-sm text-fg-muted">{c.productsHint}</p>
+          <p className="mb-2 text-sm text-ink-muted">{c.productsHint}</p>
           <Input label={c.productsFind} type="search" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} autoComplete="off" />
           <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-forest-900/20 bg-white p-1">
-            {shown.length === 0 ? <p className="p-3 text-sm text-fg-muted">{c.productsNone}</p> : (
+            {shown.length === 0 ? <p className="p-3 text-sm text-ink-muted">{c.productsNone}</p> : (
               <ul className="grid sm:grid-cols-2">
                 {shown.map((n) => (
                   <li key={n}>
-                    <label className="flex min-h-[40px] cursor-pointer items-center gap-3 rounded-md px-2 py-1 text-base text-forest-900 hover:bg-forest-50">
+                    <label className="flex min-h-[40px] cursor-pointer items-center gap-3 rounded-md px-2 py-1 text-base text-forest-900 hover:bg-paprika-50">
                       <input type="checkbox" className="h-5 w-5 shrink-0 accent-forest-700" checked={chosen.includes(n)} onChange={() => toggle(n)} />
                       <span className="min-w-0 break-words">{n}</span>
                     </label>
@@ -120,7 +120,7 @@ export function BuyerCrmFields({ f, set, errors }: {
         </div>
         <label className="tap flex items-start gap-3 text-base text-forest-900">
           <input type="checkbox" className="mt-1 h-5 w-5 accent-forest-700" checked={!!f.marketing_opt_out} onChange={(e) => set('marketing_opt_out', e.target.checked)} />
-          <span>{c.optOut}<span className="block text-sm text-fg-muted">{c.optOutHint}</span></span>
+          <span>{c.optOut}<span className="block text-sm text-ink-muted">{c.optOutHint}</span></span>
         </label>
       </section>
 

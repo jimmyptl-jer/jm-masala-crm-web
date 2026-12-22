@@ -139,12 +139,12 @@ export function Section({ title, open, onToggle, children }: { title: string; op
   return (
     <Card>
       <h2>
-        <button type="button" aria-expanded={open} onClick={onToggle} className="tap flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
-          <span className="text-[17px] font-bold leading-6 text-ink">{title}</span>
-          <ChevronDown className={`h-6 w-6 shrink-0 text-forest-800 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+        <button type="button" aria-expanded={open} onClick={onToggle} className={`tap flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-left hover:bg-surface-hover md:px-5 ${open ? 'rounded-b-none' : ''}`}>
+          <span className={`min-w-0 break-words text-base font-bold leading-6 ${open ? 'text-paprika' : 'text-ink'}`}>{title}</span>
+          <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${open ? 'rotate-180 text-paprika' : 'text-ink-muted'}`} aria-hidden />
         </button>
       </h2>
-      <div hidden={!open} className="border-t border-cream-200 px-4 py-4">{children}</div>
+      <div hidden={!open} className="border-t border-line-soft px-4 py-4 md:px-5">{children}</div>
     </Card>
   );
 }
@@ -158,7 +158,7 @@ export function Section({ title, open, onToggle, children }: { title: string; op
  */
 export function SaveBar({ busy, fatal, label }: { busy: boolean; fatal: unknown; label?: string }) {
   return (
-    <div className="sticky bottom-[4.5rem] z-10 -mx-4 mt-4 space-y-2 border-t border-cream-200 bg-surface px-4 py-3 md:bottom-0">
+    <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 mt-4 space-y-2 border-t border-line-soft bg-surface px-4 py-3 md:bottom-0 md:-mx-5 md:px-5">
       {fatal !== null && <ErrorNote error={fatal} />}
       <Button type="submit" className="w-full" loading={busy}>{busy ? t.common.saving : label ?? t.settings.save}</Button>
     </div>

@@ -62,6 +62,10 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
   // Message for a field. The API names errors 'company.<field>', so look that up first, then the bare name
   // (client-side checks use bare names).
   const err = (k: string) => errors[`company.${k}`] ?? errors[k];
+  // GSTIN checked as typed (the API's own 15-character rule): once 15 characters are in, or after leaving the field
+  const [gstinTouched, setGstinTouched] = useState(false);
+  const gTyped = f.gstin.trim().toUpperCase();
+  const gstinLive = gTyped && (gstinTouched || gTyped.length >= 15) && !GSTIN_RE.test(gTyped) ? s.gstinInvalid : undefined;
 
   /**
    * Form submit handler. Checks that the name is filled and that a typed GSTIN matches the 15-character
@@ -114,9 +118,9 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
       Uploads immediately, independent of Save.
       */}
       <div>
-        <div className="mb-1 text-sm font-medium text-forest-900">{s.logo}</div>
+        <div className="mb-1 text-sm font-medium text-ink">{s.logo}</div>
         <div className="flex items-center gap-4">
-          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-cream-200 bg-cream-50">
+          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-surface">
             {settings.logo_url ? <img src={settings.logo_url} alt={s.logoAlt} className="h-full w-full object-contain" /> : <ImagePlus className="h-7 w-7 text-fg-muted" aria-hidden />}
           </div>
           <div className="min-w-0 flex-1 space-y-1">
@@ -136,7 +140,7 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
         <Input label={s.phone} type="tel" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} error={err('phone')} autoComplete="off" />
         <Input label={s.email} type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} error={err('email')} autoComplete="off" />
         <Input label={s.iec} value={f.iec} onChange={(e) => set('iec', e.target.value)} error={err('iec')} autoComplete="off" />
-        <Input label={s.gstin} value={f.gstin} onChange={(e) => set('gstin', e.target.value.toUpperCase())} maxLength={15} autoCapitalize="characters" error={err('gstin')} autoComplete="off" />
+        <Input label={s.gstin} value={f.gstin} onChange={(e) => set('gstin', e.target.value.toUpperCase())} maxLength={15} autoCapitalize="characters" error={err('gstin') ?? gstinLive} onBlur={() => setGstinTouched(true)} autoComplete="off" />
       </div>
       <Select label={s.state} value={f.state_code} error={err('state') ?? err('state_code')}
         onChange={(e) => {

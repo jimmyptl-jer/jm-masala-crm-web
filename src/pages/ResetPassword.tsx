@@ -35,8 +35,8 @@ export default function ResetPassword() {
   if (expired) {
     return (
       <AuthShell title={s.noRecoveryTitle}>
-        <p className="mb-4 text-base text-fg-secondary">{s.noRecoveryHelp}</p>
-        <Link to="/login" className="tap inline-flex w-full items-center justify-center rounded-lg bg-forest-900 px-4 py-2 text-base font-semibold text-white hover:bg-forest-800">{s.backToSignIn}</Link>
+        <p className="mb-4 text-[15px] text-ink-secondary">{s.noRecoveryHelp}</p>
+        <Link to="/login" className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-paprika px-4 py-2 text-[15px] font-bold text-white hover:bg-paprika-700">{s.backToSignIn}</Link>
       </AuthShell>
     );
   }
@@ -71,11 +71,11 @@ export default function ResetPassword() {
           value={pw} onChange={(e) => setPw(e.target.value)} error={errors.pw} />
         <Input label={s.confirmPassword} type={type} autoComplete="new-password" autoCapitalize="none" spellCheck={false}
           value={pw2} onChange={(e) => setPw2(e.target.value)} error={errors.pw2} />
-        <label className="tap flex items-center gap-3 text-base text-forest-900">
-          <input type="checkbox" className="h-5 w-5 accent-forest-700" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink-secondary">
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-paprika" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />
           {s.showPassword}
         </label>
-        {errors.form && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-base text-red-900">{errors.form}</p>}
+        {errors.form && <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm font-bold text-danger-ink">{errors.form}</p>}
         <Button type="submit" className="w-full" loading={busy}>{s.newPasswordSave}</Button>
       </form>
     </AuthShell>

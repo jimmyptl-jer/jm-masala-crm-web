@@ -156,6 +156,7 @@ export const products = {
   dailySave: (n: number) => (n === 0 ? 'Save rates' : `Save ${n} rate${n === 1 ? '' : 's'}`), dailyDiscard: 'Discard changes', dailySaved: (n: number) => `${n} rate${n === 1 ? '' : 's'} saved`,
   dailyUnchanged: 'No rate was changed.', dailyAddGrade: 'Add grade', dailyAddProduct: 'Add product', dailyAdminOnly: 'Only an administrator can change rates.',
   dailyRateAria: (what: string, grade: string) => `${what} for ${grade}`, dailyDraft: 'Draft',
+  dailySetOn: (d: string) => `Set ${d}`, dailyBlankNote: 'Gold boxes are blank: that grade has no rate today.',
   // the price list built from the daily rates (PriceListSheet)
   priceListButton: 'Price list',
   priceList: {

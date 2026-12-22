@@ -3,16 +3,20 @@
  * contact, Phone / WhatsApp, City / State, Products / services, Last interaction, Status, Actions (view, edit, log activity). Filters: search,
  * role, status and archived. API: GET /partners (key ['partners', opts]); the whole list is loaded and the text search, sorting and paging
  * happen in the browser, like Buyers. On phones the rows become cards. "Add partner" (or /partners?new=1) opens the form in a sheet.
+ * Roles (lib/roles.ts): everyone reads the directory; Add, Edit and Log activity are sales work (canSell: admin and sales), so accounts and
+ * warehouse read only.
  */
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ExternalLink, MessageSquarePlus, Pencil, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthProvider';
 import { PartnerForm } from '@/components/partners/PartnerForm';
 import { LogActivitySheet, RoleBadges, StatusPill } from '@/components/partners/shared';
-import { Button, EmptyState, ErrorNote, PageHeader, Select, Sheet, Spinner } from '@/components/ui';
+import { Button, EmptyState, ErrorNote, PageHeader, Select, Sheet, Spinner, StatGrid, StatTile } from '@/components/ui';
 import { date } from '@/lib/format';
 import { useDebounced, usePartners } from '@/lib/hooks';
+import { canSell } from '@/lib/roles';
 import { PARTNER_ROLES, PARTNER_STATUSES, offering, primaryContact, type Partner } from '@/lib/partners';
 import { t } from '@/strings';
 
@@ -25,12 +29,14 @@ const place = (p: Partner) => [p.city, p.state].filter(Boolean).join(', ');
 
 /** One summary tile; a button that shows the partners it counts in the directory below. */
 function Metric({ label, value, detail, onOpen }: { label: string; value: number | string; detail: string; onOpen: () => void }) {
-  return <button type="button" onClick={onOpen} aria-label={`${label}: ${value}. Show them in the directory`} className="card block w-full p-4 text-left transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paprika/40"><div className="text-xs font-medium text-ink-muted">{label}</div><div className="mt-1 text-2xl font-bold tabular-nums text-ink">{value}</div><div className="mt-0.5 text-xs text-ink-muted">{detail}</div></button>;
+  return <StatTile label={label} value={value} sub={detail} onClick={onOpen} ariaLabel={`${label}: ${value}. Show them in the directory`} />;
 }
 const LOGISTICS: Partner['roles'] = ['transporter', 'cha', 'freight_forwarder', 'shipping_line'];
 
 export default function Partners() {
   const navigate = useNavigate();
+  // add, edit and log activity: admin and sales only (POST / PATCH /partners)
+  const canEdit = canSell(useAuth().role);
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
@@ -45,9 +51,9 @@ export default function Partners() {
   const [params, setParams] = useSearchParams();
   useEffect(() => {
     if (params.get('new') !== '1') return;
-    setAdding(true);
+    if (canEdit) setAdding(true);
     setParams((p) => { const next = new URLSearchParams(p); next.delete('new'); return next; }, { replace: true });
-  }, [params, setParams]);
+  }, [params, setParams, canEdit]);
   const delayed = useDebounced(search.trim(), 250);
   const query = usePartners({ archived: showArchived ? 'all' : 'false' });
   const all = useMemo(() => query.data ?? [], [query.data]);
@@ -78,22 +84,22 @@ export default function Partners() {
   };
 
   return <div className="space-y-5">
-    <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-      <PageHeader title={s.title} subtitle={s.subtitle} actions={<Button onClick={() => setAdding(true)}><Plus className="h-5 w-5" />{s.add}</Button>} />
+    <div className="flex min-w-0 flex-col gap-2 xl:flex-row xl:items-end xl:justify-between xl:gap-4">
+      <PageHeader title={s.title} subtitle={s.subtitle} actions={canEdit ? <Button onClick={() => setAdding(true)}><Plus className="h-5 w-5" />{s.add}</Button> : undefined} />
       <label className="relative mb-3 block min-w-0 xl:w-[420px]"><span className="sr-only">{s.search}</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-        <input className="h-11 w-full rounded-lg border border-line-strong bg-surface pl-10 pr-3 text-sm text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20" value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} placeholder={s.search} type="search" /></label>
+        <input className="h-11 w-full rounded-lg border border-line-input bg-surface pl-10 pr-3 text-sm text-ink placeholder:text-ink-placeholder focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20" value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} placeholder={s.search} type="search" /></label>
     </div>
 
-    <section aria-label="Partner metrics" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+    <StatGrid label="Partner metrics">
       <Metric label={s.metricTotal} value={query.isPending ? '—' : live.length} detail={s.metricTotalSub} onOpen={() => show({})} />
       <Metric label={s.metricSuppliers} value={query.isPending ? '—' : live.filter((p) => p.roles.includes('supplier')).length} detail={s.metricSuppliersSub} onOpen={() => show({ role: 'supplier' })} />
       <Metric label={s.metricLogistics} value={query.isPending ? '—' : live.filter((p) => p.roles.some((r) => LOGISTICS.includes(r))).length} detail={s.metricLogisticsSub} onOpen={() => show({ logistics: true })} />
       <Metric label={s.metricReview} value={query.isPending ? '—' : live.filter((p) => p.status === 'under_review').length} detail={s.metricReviewSub} onOpen={() => show({ status: 'under_review' })} />
-    </section>
+    </StatGrid>
 
     <section className="card overflow-hidden" aria-labelledby="partners-heading">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
-        <div><h2 id="partners-heading" className="text-lg font-bold tracking-tight text-ink">{s.directory}</h2><p className="text-sm text-ink-muted">{query.isPending ? s.loading : s.match(filtered.length)}</p></div>
+        <div><h2 id="partners-heading" className="text-base font-bold tracking-tight text-ink md:text-[17px]">{s.directory}</h2><p className="text-sm text-ink-muted">{query.isPending ? s.loading : s.match(filtered.length)}</p></div>
         <button type="button" onClick={() => { setShowArchived((v) => !v); reset(); }} aria-pressed={showArchived} className={clsx('tap inline-flex items-center gap-2 rounded-lg border px-3 text-sm font-semibold', showArchived ? 'border-line-strong bg-surface-muted text-ink' : 'border-line-strong bg-surface text-ink-secondary hover:bg-surface-hover')}>{s.archivedToggle}</button>
       </div>
       <div className="grid gap-3 border-b border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_auto]">
@@ -103,9 +109,9 @@ export default function Partners() {
       </div>
 
       {query.isPending ? <Spinner label={s.loading} /> : query.isError ? <div className="p-5"><ErrorNote error={query.error} onRetry={() => void query.refetch()} /></div> : visible.length === 0 ? <div className="px-4 py-12"><EmptyState title={filtering ? s.noneMatch : s.none}>
-        {filtering ? <button type="button" onClick={clearFilters} className="mt-2 font-semibold text-paprika underline">{s.clear}</button> : <button type="button" onClick={() => setAdding(true)} className="mt-2 font-semibold text-paprika underline">{s.addFirst}</button>}</EmptyState></div> : <>
+        {filtering ? <button type="button" onClick={clearFilters} className="mt-2 font-semibold text-paprika underline">{s.clear}</button> : canEdit ? <button type="button" onClick={() => setAdding(true)} className="mt-2 font-semibold text-paprika underline">{s.addFirst}</button> : null}</EmptyState></div> : <>
         <div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[1200px] border-separate border-spacing-0 text-left text-sm">
-          <thead className="bg-surface-muted"><tr className="border-b border-line">
+          <thead><tr className="border-b-[1.5px] border-line-strong">
             <th className="px-4 py-3">{sortButton('code', s.cols.code)}</th><th className="px-3 py-3">{sortButton('company', s.cols.company)}</th><th className="px-3 py-3">{s.cols.roles}</th><th className="px-3 py-3">{sortButton('contact', s.cols.contact)}</th>
             <th className="px-3 py-3">{s.cols.phone}</th><th className="px-3 py-3">{sortButton('location', s.cols.location)}</th><th className="px-3 py-3">{sortButton('offering', s.cols.offering)}</th>
             <th className="px-3 py-3">{sortButton('last', s.cols.last)}</th><th className="px-3 py-3">{sortButton('status', s.cols.status)}</th><th className="px-3 py-3 text-right">{s.cols.actions}</th>
@@ -124,8 +130,8 @@ export default function Partners() {
               <td className={CELL}><StatusPill status={p.status} /></td>
               <td className={clsx(CELL, 'text-right')} onClick={(e) => e.stopPropagation()}><div className="inline-flex items-center gap-1">
                 <Link to={`/partners/${p.id}`} aria-label={`${s.actions.view} ${p.company_name}`} className="tap grid place-items-center rounded-lg text-ink-secondary hover:bg-surface-hover"><ExternalLink className="h-4 w-4" /></Link>
-                <button type="button" aria-label={`${s.actions.edit} ${p.company_name}`} onClick={() => setEditing(p)} className="tap grid place-items-center rounded-lg text-ink-secondary hover:bg-surface-hover"><Pencil className="h-4 w-4" /></button>
-                <button type="button" aria-label={`${s.actions.log} ${p.company_name}`} onClick={() => setLogging(p)} className="tap grid place-items-center rounded-lg text-paprika hover:bg-paprika-50"><MessageSquarePlus className="h-4 w-4" /></button>
+                {canEdit && <button type="button" aria-label={`${s.actions.edit} ${p.company_name}`} onClick={() => setEditing(p)} className="tap grid place-items-center rounded-lg text-ink-secondary hover:bg-surface-hover"><Pencil className="h-4 w-4" /></button>}
+                {canEdit && <button type="button" aria-label={`${s.actions.log} ${p.company_name}`} onClick={() => setLogging(p)} className="tap grid place-items-center rounded-lg text-paprika hover:bg-paprika-50"><MessageSquarePlus className="h-4 w-4" /></button>}
               </div></td>
             </tr>;
           })}</tbody>
@@ -135,23 +141,23 @@ export default function Partners() {
           const contact = primaryContact(p);
           return <li key={p.id} className={clsx('p-4', p.archived && 'opacity-60')}>
             <Link to={`/partners/${p.id}`} className="block">
-              <div className="flex items-start justify-between gap-3"><div><div className="font-semibold text-ink">{p.company_name}</div><div className="font-mono text-xs text-ink-muted">{p.partner_code}{place(p) && ` · ${place(p)}`}</div></div><StatusPill status={p.status} /></div>
+              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="break-words font-semibold text-ink">{p.company_name}</div><div className="break-words font-mono text-xs text-ink-muted">{p.partner_code}{place(p) && ` · ${place(p)}`}</div></div><StatusPill status={p.status} /></div>
               <div className="mt-2"><RoleBadges roles={p.roles} /></div>
               {(contact || offering(p)) && <div className="mt-2 text-sm text-ink-secondary">{contact?.name}{contact?.phone && ` · ${contact.phone}`}{offering(p) && <div className="text-xs text-ink-muted">{offering(p)}</div>}</div>}
             </Link>
-            <div className="mt-3 flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setEditing(p)}><Pencil className="h-4 w-4" />{s.actions.edit}</Button><Button variant="secondary" className="flex-1" onClick={() => setLogging(p)}><MessageSquarePlus className="h-4 w-4" />{s.actions.log}</Button></div>
+            {canEdit && <div className="mt-3 flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setEditing(p)}><Pencil className="h-4 w-4" />{s.actions.edit}</Button><Button variant="secondary" className="flex-1" onClick={() => setLogging(p)}><MessageSquarePlus className="h-4 w-4" />{s.actions.log}</Button></div>}
           </li>;
         })}</ul>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 text-sm text-ink-secondary">
           <span className="tabular-nums">{sorted.length ? page * PAGE_SIZE + 1 : 0}–{Math.min((page + 1) * PAGE_SIZE, sorted.length)} of {sorted.length}</span>
-          <div className="flex items-center gap-2"><button type="button" disabled={page === 0} onClick={() => setPage((v) => Math.max(0, v - 1))} className="tap inline-flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-3 font-medium disabled:opacity-45"><ChevronLeft className="h-4 w-4" />Previous</button><span className="px-1">Page {page + 1} of {pageCount}</span><button type="button" disabled={page >= pageCount - 1} onClick={() => setPage((v) => Math.min(pageCount - 1, v + 1))} className="tap inline-flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-3 font-medium disabled:opacity-45">Next<ChevronRight className="h-4 w-4" /></button></div>
+          <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={page === 0} onClick={() => setPage((v) => Math.max(0, v - 1))} className="tap inline-flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-3 font-medium disabled:opacity-45"><ChevronLeft className="h-4 w-4" />Previous</button><span className="px-1">Page {page + 1} of {pageCount}</span><button type="button" disabled={page >= pageCount - 1} onClick={() => setPage((v) => Math.min(pageCount - 1, v + 1))} className="tap inline-flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-3 font-medium disabled:opacity-45">Next<ChevronRight className="h-4 w-4" /></button></div>
         </div>
       </>}
     </section>
 
-    <Sheet wide open={adding} onClose={() => setAdding(false)} title={s.addTitle}><PartnerForm onCancel={() => setAdding(false)} onSaved={(p) => { setAdding(false); navigate(`/partners/${p.id}`); }} /></Sheet>
-    <Sheet wide open={!!editing} onClose={() => setEditing(null)} title={s.editTitle}><PartnerForm initial={editing ?? undefined} onCancel={() => setEditing(null)} onSaved={() => setEditing(null)} /></Sheet>
+    <Sheet wide open={adding && canEdit} onClose={() => setAdding(false)} title={s.addTitle}><PartnerForm onCancel={() => setAdding(false)} onSaved={(p) => { setAdding(false); navigate(`/partners/${p.id}`); }} /></Sheet>
+    <Sheet wide open={!!editing && canEdit} onClose={() => setEditing(null)} title={s.editTitle}><PartnerForm initial={editing ?? undefined} onCancel={() => setEditing(null)} onSaved={() => setEditing(null)} /></Sheet>
     <LogActivitySheet partner={logging} onClose={() => setLogging(null)} />
   </div>;
 }

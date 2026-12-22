@@ -49,4 +49,14 @@ export const buyersPage = {
   noInterests: 'No product interests recorded.', draft: 'Draft', noProductsListed: 'No products listed', noQuotes: 'No quotations yet', noActivity: 'No activity recorded',
   quotation: (no: string) => `Quotation ${no}`,
   createQuote: 'Create quotation', emailAction: 'Email', callAction: 'Call',
+
+  // trade desk layout (tiles, chips, the seven-column table)
+  newBuyer: '+ New buyer',
+  activeBuyers: 'Active buyers', activeBuyersSub: (exp: number, dom: number) => `${exp} export · ${dom} domestic`,
+  goingCold: 'Going cold', goingColdSub: 'no contact in 14+ days', goingColdOpens: 'Show the buyers going cold',
+  chipsLabel: 'Quick filters', chipAll: 'All', chipExport: 'Export', chipDomestic: 'Domestic', chipCold: 'Going cold', chipMine: 'Assigned to me',
+  countriesButton: (n: number) => `Countries · ${n}`,
+  allColumns: 'All columns', fewerColumns: 'Fewer columns',
+  colBuyer: 'Buyer', colKind: 'Type', colLocation: 'Location', colStage: 'Stage', colLastContact: 'Last contact', colFollowup: 'Next follow-up',
+  whatsappButton: 'WhatsApp', callButton: 'Call', quoteButton: 'Quote',
 };

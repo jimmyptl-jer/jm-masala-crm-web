@@ -1,36 +1,132 @@
 /**
- * "Print on letterhead" preview (Deal page: the issued PI and the tax invoice). Shows the page the API lays out for the pre-printed
- * letterhead paper (GET <docPath>?paper=letterhead), with the pre-printed header and footer shaded, and offers the PDF for printing
- * (GET <pdfPath>?paper=letterhead). That PDF is made fresh by the API and is never e-mailed; the margins come from Settings › Letterhead
- * printing. Nothing is worked out here.
+ * Print preview of every printed document (PIPrint board): the issued PI (Deal page), the tax invoice and the delivery challan (Dispatch
+ * card), the payment receipt (Payments card) and the buyer's statement of account (Buyer page).
+ * A full-screen view with a dark toolbar: the paper (colour letterhead, black and white, or, for the PI and the tax invoice only, the
+ * pre-printed letterhead paper), the copy (Original / Duplicate / Triplicate), the page count, and Download PDF, Email to buyer (the
+ * caller's existing send flow, with its confirm) and Print. Below it the page(s) exactly as the API lays them out.
+ * The preview is GET <docPath>?<query> and the PDF GET <pdfPath>?<query> with the SAME query, so the PDF and the printout are the page shown:
+ *   variant=colour|bw & copy=original|duplicate|triplicate (when the API offers them; until then only the paper choice is shown), and
+ *   paper=letterhead for the pre-printed paper (margins from Settings › Letterhead printing; that PDF is never e-mailed).
+ * A path may carry its own query (the statement's ?from&to): the preview's options are then added with '&'.
+ * onFirstLoad runs once per opening when the page first arrives (the challan and receipt are numbered on first print, so the caller
+ * refreshes the order to show the new number).
+ * Print opens the PDF in a new tab (with the sign-in token), where the browser prints it. Nothing is worked out here.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Button, ErrorNote, Sheet, Spinner, errorMessage, useToast } from '@/components/ui';
+import clsx from 'clsx';
+import { ChevronLeft, Download, Mail, Printer } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ErrorNote, Spinner, errorMessage, useDialogFocus, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
+import { hasRoute } from '@/lib/config';
 import { t } from '@/strings';
+import { printPreview as p } from '@/strings/printPreview';
 import { ScaledPage } from './ScaledPage';
 
 const s = t.letterhead;
+type Paper = 'colour' | 'bw' | 'letterhead';
+type Copy = 'original' | 'duplicate' | 'triplicate';
 
-export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, fileName }:
-  { open: boolean; onClose: () => void; title: string; docPath: string; pdfPath: string; fileName: string }) {
-  const toast = useToast();
-  const doc = useQuery({
-    queryKey: ['letterhead', docPath],
-    enabled: open,
-    staleTime: 0,
-    queryFn: () => api.get<{ html: string }>(`${docPath}?paper=letterhead`),
-  });
-  const download = () => void api.download(`${pdfPath}?paper=letterhead`, `${fileName.replace(/[^A-Za-z0-9.-]+/g, '-')}-letterhead.pdf`).catch((e) => toast(errorMessage(e), 'error'));
+/** The options shared by the preview and the PDF, in a fixed order (variant, copy, paper), without the leading '?'. */
+function query(paper: Paper, copy: Copy, variants: boolean): string {
+  const parts: string[] = [];
+  if (variants && paper !== 'letterhead') parts.push(`variant=${paper}`);
+  if (variants) parts.push(`copy=${copy}`);
+  if (paper === 'letterhead') parts.push('paper=letterhead');
+  return parts.join('&');
+}
+
+/** `path` with the options added: after '&' when the path already has its own query, after '?' otherwise. */
+const withQuery = (path: string, q: string): string => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
+/** `path` without its own query (for hasRoute). */
+const bare = (path: string): string => path.split('?')[0]!;
+
+/** A two- or three-way toggle on the dark toolbar (radio group). */
+function Toggle<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <Sheet open={open} onClose={onClose} title={title} wide
-      footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="secondary" onClick={onClose}>{s.close}</Button><Button onClick={download}>{s.download}</Button></div>}>
-      <div className="space-y-3">
-        <p className="text-sm text-fg-secondary">{s.intro}</p>
-        <p className="rounded-lg bg-surface-muted px-3 py-2 text-sm text-ink-secondary">{s.howTo}</p>
-        {doc.isPending ? <Spinner /> : doc.isError ? <ErrorNote error={doc.error} onRetry={() => void doc.refetch()} /> : <ScaledPage html={doc.data.html} title={title} />}
-        <p className="text-xs text-fg-muted">{s.wrongPlace}</p>
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap overflow-hidden rounded-lg border border-ink-muted">
+      {options.map(([v, text]) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
+          className={clsx('min-h-11 px-3 text-[13px]', value === v ? 'bg-surface font-bold text-ink' : 'text-line hover:bg-ink-secondary')}>{text}</button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * @param props.open — shown or not. @param props.onClose — Back / Escape. @param props.title — the document's number (for the heading).
+ * @param props.docPath — document route (HTML). @param props.pdfPath — PDF route. @param props.fileName — base name of the downloaded file.
+ * @param props.onEmail — when given, "Email to buyer" closes the preview and runs it (the caller's send confirm).
+ * @param props.prePrinted — offer the pre-printed paper when the route takes it (default true; false for the challan, receipt and statement).
+ * @param props.onFirstLoad — runs once per opening when the page first loads.
+ */
+export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, fileName, onEmail, prePrinted = true, onFirstLoad }:
+  { open: boolean; onClose: () => void; title: string; docPath: string; pdfPath: string; fileName: string; onEmail?: () => void; prePrinted?: boolean; onFirstLoad?: () => void }) {
+  const toast = useToast();
+  const panel = useRef<HTMLDivElement>(null);
+  const [paper, setPaper] = useState<Paper>('colour');
+  const [copy, setCopy] = useState<Copy>('original');
+  const [pages, setPages] = useState(1);
+  // the colour / black-and-white and copy choices are offered once the API (and the app's route list) take them
+  const variants = hasRoute('GET', `${bare(docPath)}?variant=bw&copy=duplicate`) && hasRoute('GET', `${bare(pdfPath)}?variant=bw&copy=duplicate`);
+  const letterheadPaper = prePrinted && hasRoute('GET', `${bare(docPath)}?paper=letterhead`);
+  const q = query(paper, copy, variants);
+  const doc = useQuery({ queryKey: ['print-preview', docPath, q], enabled: open, staleTime: 0, queryFn: () => api.get<{ html: string }>(withQuery(docPath, q)) });
+  // onFirstLoad once per opening
+  const loadedOnce = useRef(false);
+  const loaded = !!doc.data;
+  useEffect(() => {
+    if (!open) { loadedOnce.current = false; return; }
+    if (loaded && !loadedOnce.current) { loadedOnce.current = true; onFirstLoad?.(); }
+  }, [open, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useDialogFocus(panel, open);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [open, onClose]);
+  if (!open) return null;
+
+  const suffix = [paper === 'letterhead' ? 'letterhead' : variants && paper === 'bw' ? 'bw' : '', variants && copy !== 'original' ? copy : ''].filter(Boolean).join('-');
+  const name = `${fileName.replace(/[^A-Za-z0-9.-]+/g, '-')}${suffix ? `-${suffix}` : ''}.pdf`;
+  const download = () => void api.download(withQuery(pdfPath, q), name).catch((e) => toast(errorMessage(e), 'error'));
+  const print = () => void api.openFile(withQuery(pdfPath, q)).catch((e) => toast(errorMessage(e), 'error'));
+  const papers: [Paper, string][] = [...(variants ? [['colour', p.paper.colour], ['bw', p.paper.bw]] as [Paper, string][] : [['colour', p.paper.colour]] as [Paper, string][]), ...(letterheadPaper ? [['letterhead', p.paper.letterhead]] as [Paper, string][] : [])];
+  const btn = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-bold';
+
+  return (
+    <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={p.title(title)} className="fixed inset-0 z-50 flex flex-col bg-ink-secondary text-onpaprika focus:outline-none">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-muted bg-ink px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <button type="button" onClick={onClose} className="tap -ml-2 inline-flex items-center gap-1 rounded-lg px-2 text-sm hover:bg-ink-secondary"><ChevronLeft className="h-5 w-5" aria-hidden />{p.back}</button>
+          <h2 className="min-w-0 break-words text-[15px] font-bold">{p.title(title)}</h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-[13px] md:gap-3">
+          {papers.length > 1 && <Toggle label={p.paperLabel} value={paper} options={papers} onChange={setPaper} />}
+          {variants && <Toggle label={p.copyLabel} value={copy} options={[['original', p.copy.original], ['duplicate', p.copy.duplicate], ['triplicate', p.copy.triplicate]]} onChange={setCopy} />}
+          {doc.data && <span className="text-line" aria-live="polite">{p.pages(pages)}</span>}
+          <button type="button" onClick={download} className={clsx(btn, 'border border-onpaprika hover:bg-ink-secondary')}><Download className="h-4 w-4" aria-hidden />{p.download}</button>
+          {onEmail && paper !== 'letterhead' && <button type="button" onClick={() => { onClose(); onEmail(); }} className={clsx(btn, 'border border-onpaprika hover:bg-ink-secondary')}><Mail className="h-4 w-4" aria-hidden />{p.email}</button>}
+          <button type="button" onClick={print} title={p.printHint} className={clsx(btn, 'bg-paprika hover:bg-paprika-700')}><Printer className="h-4 w-4" aria-hidden />{p.print}</button>
+        </div>
       </div>
-    </Sheet>
+      <div className="flex-1 overflow-y-auto px-3 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:px-6 md:py-7">
+        <div className="mx-auto w-full max-w-[794px] space-y-3">
+          {paper === 'letterhead' && (
+            <div className="space-y-1 rounded-lg bg-surface px-3 py-2.5 text-sm text-ink-secondary">
+              <p>{s.intro}</p><p className="text-ink">{s.howTo}</p><p className="text-xs text-ink-muted">{s.wrongPlace}</p>
+            </div>
+          )}
+          {doc.isPending ? <div className="rounded-lg bg-surface"><Spinner /></div> : doc.isError ? <ErrorNote error={doc.error} onRetry={() => void doc.refetch()} /> : (
+            <div className="shadow-pop"><ScaledPage key={q} html={doc.data.html} title={p.title(title)} onPages={setPages} /></div>
+          )}
+          <p className="text-center text-xs text-line">{p.same} {p.printHint}</p>
+        </div>
+      </div>
+    </div>
   );
 }

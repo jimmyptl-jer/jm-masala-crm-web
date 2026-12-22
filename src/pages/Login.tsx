@@ -4,6 +4,9 @@
  * POST /auth/forgot. Also exports AuthShell, the brand frame reused by the other sign-in screens.
  * AUTH_BYPASS (lib/config.ts): this screen is skipped; visiting /login redirects to /.
  * Composes Input, Button, Card from ui.tsx. SRS: FR-01 (login, stay signed in), FR-02.
+ * Look (DESIGN_SYSTEM.md v4, canvas "Sign in"): a white card on the light paprika ground with the JM Masala logo and "TRADE DESK"
+ * inside it. The canvas also shows "Keep me signed in for 30 days"; it is left out because the API has no such option (a session
+ * lasts as long as the API decides).
  */
 
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -13,23 +16,24 @@ import { Button, Card, Input } from '@/components/ui';
 import { AUTH_BYPASS } from '@/lib/config';
 import { ApiError, api } from '@/lib/api';
 import { t } from '@/strings';
+import { shell } from '@/strings/shell';
 
 // Shorthand for the login strings.
 const s = t.login;
 
 /**
- * Branded frame (dark green page, logo, app name, white card with a heading) shared by the sign-in,
- * forgot-password and reset-password screens.
+ * Branded frame shared by the sign-in, sign-up, forgot-password, reset-password and first-admin screens: the light paprika ground
+ * with a white card (max 400 px, 14 px radius) holding the JM Masala logo (150 px) with "TRADE DESK" under it, the heading and the form.
+ * Fits a 360 px phone: 16 px side margins, the card pads 20 px on a phone and 30 px from sm up.
  * @param props.title — card heading (the page's <h1>). @param props.children — the card's content.
  */
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-desk px-4 py-8">
-      <img src="/logo.png" alt="" className="h-20 w-20 rounded-xl bg-cream-50 object-contain p-1" />
-      <p className="mt-3 font-display font-bold text-white text-3xl leading-9">{t.common.appName}</p>
-      <p className="mt-1 text-center text-sm tracking-[0.12em] text-desk-muted">{s.subtitle}</p>
-      <Card className="mt-6 w-full max-w-sm bg-cream-50 p-5">
-        <h1 className="mb-4 text-2xl font-bold leading-8 tracking-tight text-ink">{title}</h1>
+    <div className="flex min-h-dvh items-center justify-center bg-paprika-50 px-4 py-10">
+      <Card className="w-full max-w-[400px] rounded-[14px] border-0 px-5 py-7 sm:px-[30px] sm:py-8">
+        <img src="/logo.png" alt={t.common.companyName} className="mx-auto h-auto w-[150px] max-w-full object-contain" />
+        <p className="mb-6 mt-0.5 text-center text-[13px] tracking-[0.12em] text-ink-muted">{t.nav.wordmarkSub}</p>
+        <h1 className="mb-4 text-xl font-bold leading-tight text-ink">{title}</h1>
         {children}
       </Card>
     </div>
@@ -136,10 +140,10 @@ export default function Login() {
     return (
       <AuthShell title={s.resetTitle}>
         {sent ? (
-          <p role="status" className="mb-4 rounded-lg bg-forest-50 p-3 text-base text-forest-900">{s.resetSent}</p>
+          <p role="status" className="mb-4 rounded-lg bg-success-bg p-3 text-[15px] text-success-ink">{s.resetSent}</p>
         ) : (
           <form onSubmit={sendReset} className="space-y-4" noValidate>
-            <p className="text-sm text-fg-secondary">{s.resetHelp}</p>
+            <p className="text-sm text-ink-secondary">{s.resetHelp}</p>
             <Input label={s.email} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
               value={email} onChange={(e) => setEmail(e.target.value)} error={fieldErrors.email} />
             <Button type="submit" className="w-full" loading={busy}>{s.resetSend}</Button>
@@ -158,16 +162,17 @@ export default function Login() {
         <div>
           <Input label={s.password} type={showPw ? 'text' : 'password'} autoComplete="current-password" autoCapitalize="none" spellCheck={false}
             value={password} onChange={(e) => setPassword(e.target.value)} error={fieldErrors.password} />
-          <label className="tap mt-1 flex items-center gap-3 text-base text-forest-900">
-            <input type="checkbox" className="h-5 w-5 accent-forest-700" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />
+          <label className="mt-1 flex min-h-11 items-center gap-3 text-sm text-ink-secondary">
+            <input type="checkbox" className="h-5 w-5 shrink-0 accent-paprika" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />
             {s.showPassword}
           </label>
         </div>
-        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-base text-red-900">{error}</p>}
+        {error && <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm font-bold text-danger-ink">{error}</p>}
         <Button type="submit" className="w-full" loading={busy}>{busy ? s.submitting : s.submit}</Button>
       </form>
-      <Button variant="ghost" className="mt-2 w-full" onClick={() => { setMode('forgot'); setError(null); setFieldErrors({}); }}>{s.forgot}</Button>
-      <p className="mt-3 text-center text-sm text-fg-secondary">{s.newHere} <Link to="/sign-up" className="font-semibold text-paprika underline">{s.requestAccess}</Link></p>
+      <Button variant="ghost" className="mt-2 w-full text-paprika hover:text-paprika-700" onClick={() => { setMode('forgot'); setError(null); setFieldErrors({}); }}>{s.forgot}</Button>
+      <p className="mt-2 text-center text-sm text-ink-secondary">{s.newHere} <Link to="/sign-up" className="inline-flex min-h-11 items-center font-bold text-paprika underline hover:text-paprika-700">{s.requestAccess}</Link></p>
+      <p className="mt-1 text-center text-xs text-ink-muted">{shell.approvalNote}</p>
     </AuthShell>
   );
 }

@@ -7,10 +7,10 @@ const BASE = 'inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs fon
 const STATUS_STYLE: Record<SampleStatus, string> = {
   requested: 'bg-info-bg text-info-ink',
   dispatched: 'bg-warning-bg text-warning-ink',
-  feedback_received: 'bg-surface-muted text-fg-secondary',
+  feedback_received: 'bg-surface-muted text-ink-secondary',
 };
 const RESULT_STYLE: Record<SampleResult, string> = {
-  pending: 'bg-surface-muted text-fg-secondary',
+  pending: 'bg-surface-muted text-ink-secondary',
   approved: 'bg-success-bg text-success-ink',
   rejected: 'bg-danger-bg text-danger-ink',
 };

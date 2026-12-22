@@ -26,10 +26,10 @@ export function BackupsCard() {
   if (!on) return null;
   const b = q.data;
   return (
-    <Card className="space-y-2 p-5">
+    <Card className="space-y-2 p-4 md:px-5 md:py-[18px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[17px] font-semibold text-ink">{s.backupsTitle}</h2>
-        {hasRoute('GET', '/audit') && <Link to="/settings/audit" className="text-sm font-semibold text-brandgreen hover:underline">{s.openAudit} →</Link>}
+        <h2 className="text-base font-bold text-ink">{s.backupsTitle}</h2>
+        {hasRoute('GET', '/audit') && <Link to="/settings/audit" className="inline-flex min-h-tap items-center text-sm font-semibold text-paprika hover:underline">{s.openAudit} →</Link>}
       </div>
       {b && !b.enabled ? <p className="text-sm text-warning-ink">{s.backupsOff}</p> : (
         <>

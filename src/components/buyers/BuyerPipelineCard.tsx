@@ -10,11 +10,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthProvider';
 import { StagePill } from '@/components/buyers/StagePill';
 import { Button, Card, Input, Select, useToast, errorMessage } from '@/components/ui';
 import { api } from '@/lib/api';
 import { STAGES, stageGroup } from '@/lib/crm';
-import { date, dateTime, money } from '@/lib/format';
+import { date, dateTime, moneyShort } from '@/lib/format';
+import { canSell } from '@/lib/roles';
 import type { Buyer, BuyerDetail, Stage } from '@/lib/types';
 import { t } from '@/strings';
 
@@ -25,8 +27,8 @@ const nf = t.buyers.notSet;
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-sm text-fg-muted">{label}</dt>
-      <dd className="whitespace-pre-line break-words text-base text-ink">{children || <span className="text-fg-muted">{nf}</span>}</dd>
+      <dt className="text-sm text-ink-muted">{label}</dt>
+      <dd className="whitespace-pre-line break-words text-base text-ink">{children || <span className="text-ink-muted">{nf}</span>}</dd>
     </div>
   );
 }
@@ -40,6 +42,8 @@ const href = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`);
  * reason first) and `reason` (the lost reason being typed).
  */
 export function BuyerPipelineCard({ b }: { b: BuyerDetail }) {
+  // moving the stage is sales work (PATCH /buyers/:id); accounts sees the card read only
+  const canEdit = canSell(useAuth().role);
   const qc = useQueryClient();
   const toast = useToast();
   const [pending, setPending] = useState<Stage | null>(null);
@@ -76,12 +80,12 @@ export function BuyerPipelineCard({ b }: { b: BuyerDetail }) {
         <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{c.pipelineTitle}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <StagePill stage={b.stage} />
-          <span className="text-sm text-fg-secondary">{c.groups[stageGroup(b.stage)]}</span>
-          {b.qualified && <span className="inline-block rounded-full bg-forest-50 px-2.5 py-0.5 text-xs font-semibold text-forest-800">{c.qualifiedBadge}</span>}
+          <span className="text-sm text-ink-secondary">{c.groups[stageGroup(b.stage)]}</span>
+          {b.qualified && <span className="inline-block rounded-full bg-paprika-50 px-2.5 py-0.5 text-xs font-bold text-paprika-700">{c.qualifiedBadge}</span>}
         </div>
-        {b.stage === 'lost' && b.lost_reason && <p className="mt-2 text-base text-red-800">{b.lost_reason}</p>}
+        {b.stage === 'lost' && b.lost_reason && <p className="mt-2 text-base text-danger-ink">{b.lost_reason}</p>}
 
-        <div className="mt-3">
+        {canEdit && <div className="mt-3">
           <Select label={c.changeStage} value={pending ?? b.stage} onChange={(e) => choose(e.target.value as Stage)} disabled={move.isPending}>
             {STAGES.map((x) => <option key={x} value={x}>{c.stages[x]}</option>)}
           </Select>
@@ -91,23 +95,23 @@ export function BuyerPipelineCard({ b }: { b: BuyerDetail }) {
               <Button variant="danger" loading={move.isPending} disabled={!reason.trim()} onClick={() => move.mutate({ stage: 'lost', lost_reason: reason.trim() })}>{c.saveLost}</Button>
             </div>
           )}
-        </div>
+        </div>}
 
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <Fact label={c.nextAction}>{b.next_action}</Fact>
-          <Fact label={c.nextFollowup}>{b.next_followup && <span className={clsx(overdue && 'font-semibold text-red-700')}>{date(b.next_followup)}{overdue ? ` (${c.overdueWord})` : ''}</span>}</Fact>
+          <Fact label={c.nextFollowup}>{b.next_followup && <span className={clsx(overdue && 'font-semibold text-danger-ink')}>{date(b.next_followup)}{overdue ? ` (${c.overdueWord})` : ''}</span>}</Fact>
           <Fact label={c.assignedLabel}>{b.assigned_name}</Fact>
           <Fact label={c.lastContactLabel}>{lastContact ? dateTime(lastContact) : c.noContactYet}</Fact>
           <Fact label={c.channel}>{b.channel && c.channels[b.channel]}</Fact>
           <Fact label={c.leadSource}>{[b.lead_source, b.source_detail].filter(Boolean).join(' · ')}</Fact>
           <Fact label={t.commission.introducedBy}>{b.introduced_by && b.introduced_by_name && <Link to={`/partners/${b.introduced_by}`} className="font-semibold text-paprika hover:underline">{b.introduced_by_name}</Link>}</Fact>
           <Fact label={c.firstInquiryOn}>{b.first_inquiry_date && date(b.first_inquiry_date)}</Fact>
-          <Fact label={c.leadCostIs}>{b.lead_cost && money(b.lead_cost, 'INR')}</Fact>
+          <Fact label={c.leadCostIs}>{b.lead_cost && moneyShort(b.lead_cost, 'INR')}</Fact>
           <div className="sm:col-span-2">
             <Fact label={c.interestedProducts}>
               {b.interested_products.length > 0 && (
                 <span className="flex flex-wrap gap-1.5">
-                  {b.interested_products.map((n) => <span key={n} className="rounded-full bg-cream-100 px-2.5 py-0.5 text-sm text-forest-900">{n}</span>)}
+                  {b.interested_products.map((n) => <span key={n} className="rounded-full bg-surface-muted px-2.5 py-0.5 text-sm text-ink">{n}</span>)}
                 </span>
               )}
             </Fact>
@@ -115,30 +119,30 @@ export function BuyerPipelineCard({ b }: { b: BuyerDetail }) {
           <div className="sm:col-span-2"><Fact label={c.requirements}>{b.requirements}</Fact></div>
           <Fact label={c.businessType}>{b.business_type && c.businessTypes[b.business_type]}</Fact>
           <Fact label={c.designation}>{b.designation}</Fact>
-          <Fact label={c.website}>{b.website && <a className="text-forest-800 underline" href={href(b.website)} target="_blank" rel="noopener noreferrer">{b.website}</a>}</Fact>
-          <Fact label={c.linkedin}>{b.linkedin && <a className="text-forest-800 underline" href={href(b.linkedin)} target="_blank" rel="noopener noreferrer">{b.linkedin}</a>}</Fact>
+          <Fact label={c.website}>{b.website && <a className="text-paprika underline" href={href(b.website)} target="_blank" rel="noopener noreferrer">{b.website}</a>}</Fact>
+          <Fact label={c.linkedin}>{b.linkedin && <a className="text-paprika underline" href={href(b.linkedin)} target="_blank" rel="noopener noreferrer">{b.linkedin}</a>}</Fact>
           <div className="sm:col-span-2"><Fact label={c.registration}>{b.registration_details}</Fact></div>
         </dl>
       </Card>
 
       <Card className="p-4">
         <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{c.secPerformance}</h2>
-        {p.quotes_issued === 0 ? <p className="text-base text-fg-muted">{c.perfNone}</p> : (
+        {p.quotes_issued === 0 ? <p className="text-base text-ink-muted">{c.perfNone}</p> : (
           <>
             <dl className="grid grid-cols-3 gap-3 text-center">
-              <div><dd className="text-2xl font-semibold tabular-nums text-forest-900">{p.quotes_issued}</dd><dt className="text-sm text-fg-muted">{c.perfQuotes}</dt></div>
-              <div><dd className="text-2xl font-semibold tabular-nums text-emerald-800">{p.won}</dd><dt className="text-sm text-fg-muted">{c.perfWon}</dt></div>
-              <div><dd className="text-2xl font-semibold tabular-nums text-red-800">{p.lost}</dd><dt className="text-sm text-fg-muted">{c.perfLost}</dt></div>
+              <div><dd className="text-2xl font-semibold tabular-nums text-ink">{p.quotes_issued}</dd><dt className="text-sm text-ink-muted">{c.perfQuotes}</dt></div>
+              <div><dd className="text-2xl font-semibold tabular-nums text-success-ink">{p.won}</dd><dt className="text-sm text-ink-muted">{c.perfWon}</dt></div>
+              <div><dd className="text-2xl font-semibold tabular-nums text-danger-ink">{p.lost}</dd><dt className="text-sm text-ink-muted">{c.perfLost}</dt></div>
             </dl>
             <table className="mt-4 w-full text-left text-base">
-              <thead><tr className="text-sm text-fg-muted"><th className="py-1 font-normal" />
+              <thead><tr className="text-sm text-ink-muted"><th className="py-1 font-normal" />
                 <th className="py-1 text-right font-normal">{c.perfQuoted}</th><th className="py-1 text-right font-normal">{c.perfRevenue}</th></tr></thead>
               <tbody>
                 {p.by_currency.map((r) => (
-                  <tr key={r.currency} className="border-t border-cream-200">
-                    <th className="py-1.5 font-medium text-forest-900">{r.currency}</th>
-                    <td className="py-1.5 text-right tabular-nums">{money(r.quoted, r.currency)}</td>
-                    <td className="py-1.5 text-right tabular-nums">{money(r.won, r.currency)}</td>
+                  <tr key={r.currency} className="border-t border-line">
+                    <th className="py-1.5 font-medium text-ink">{r.currency}</th>
+                    <td className="py-1.5 text-right tabular-nums">{moneyShort(r.quoted, r.currency)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{moneyShort(r.won, r.currency)}</td>
                   </tr>
                 ))}
               </tbody>

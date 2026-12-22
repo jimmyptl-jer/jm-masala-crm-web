@@ -68,7 +68,7 @@ export const nav = {
   wordmark: 'JM MASALA', wordmarkSub: 'TRADE DESK',
   assistantTitle: 'Assistant',
   assistantText: 'Reads the business mailbox every hour and leaves drafts here for your OK. Nothing goes out without you.',
-  navApprovals: 'Approvals', navRates: 'Rates', navDeals: 'Deals',
+  navApprovals: 'Approvals', navRates: 'Rates', navDeals: 'Deals', navPayments: 'Payments', navDispatch: 'Dispatch', navStock: 'Stock', navReports: 'Reports',
   search: 'Search', searchKey: 'Ctrl K',
   collapse: 'Collapse sidebar', expand: 'Expand sidebar',
   mainNav: 'Main', breadcrumb: 'Breadcrumb',
@@ -79,8 +79,10 @@ export const nav = {
   pageNew: 'New', pageEdit: 'Edit', pageDetails: 'Details',
   paletteTitle: 'Search', palettePlaceholder: 'Search pages, buyers, quotations…',
   palettePages: 'Pages', paletteBuyers: 'Buyers', palettePartners: 'Partners', paletteQuotes: 'Quotations', paletteNone: 'Nothing found',
-  roleOwner: 'Owner', roleSales: 'Sales',
-  proforma: 'Proforma invoices', samples: 'Samples', shipments: 'Shipments', payments: 'Payments', dispatch: 'Dispatch', stock: 'Stock', commissions: 'Commissions',
+  /** Command palette row that opens the CRM-wide search (/search?q=) for the typed text; Enter opens it when nothing else is highlighted. */
+  paletteSearchAll: (q: string) => `Search the CRM for “${q}”`, paletteSearchGroup: 'Search',
+  roleOwner: 'Owner', roleSales: 'Sales', roleAccounts: 'Accounts', roleWarehouse: 'Warehouse',
+  proforma: 'Proforma invoices', samples: 'Samples', shipments: 'Shipments', payments: 'Payments', dispatch: 'Dispatch', stock: 'Stock', commissions: 'Commissions', reports: 'Reports',
   demoWorkspace: 'Demo workspace · sample data', sampleWorkspace: 'Sample data workspace', sampleBadge: 'Sample data', fallbackName: 'JM Masala',
   soon: 'Soon', soonHint: 'Coming soon', quoteTemplate: 'Quotation template',
 };

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { CleaningSheet, PurchaseSheet } from '@/components/stock/LotForms';
-import { Button, Card, EmptyState, ErrorNote, Input, PageHeader, Spinner, useToast } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorNote, Input, PageHeader, Spinner, StatGrid, StatTile, useToast } from '@/components/ui';
 import { api, qs } from '@/lib/api';
 import { hasRoute } from '@/lib/config';
 import { date, kgs } from '@/lib/format';
@@ -33,19 +33,19 @@ export default function Stock() {
   const tot = list.data?.totals;
   return (
     <div className="space-y-5">
-      <PageHeader title={s.pageTitle} subtitle={s.pageSubtitle} actions={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setSheet('clean')}>{s.clean}</Button><Button onClick={() => setSheet('purchase')}>{s.purchase}</Button></div>} />
+      <PageHeader title={s.pageTitle} subtitle={s.pageSubtitle} actions={<><Button variant="secondary" onClick={() => setSheet('clean')}>{s.clean}</Button><Button onClick={() => setSheet('purchase')}>{s.purchase}</Button></>} />
       {tot && (
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Tile label={s.tiles.stock} value={kgs(tot.stock_kg)} sub={s.lotsCount(tot.lots)} />
-          <Tile label={s.tiles.reserved} value={kgs(tot.reserved_kg)} sub={s.ordersCount(tot.orders)} />
-          <Tile label={s.tiles.lab} value={String(tot.lab_missing)} sub={s.labNeeded} warn={tot.lab_missing > 0} />
-          <Tile label={s.tiles.loss} value={tot.loss_pct_month ? `${tot.loss_pct_month}%` : '—'} sub={s.lossNote} />
-        </section>
+        <StatGrid long>
+          <StatTile label={s.tiles.stock} value={kgs(tot.stock_kg)} sub={s.lotsCount(tot.lots)} />
+          <StatTile label={s.tiles.reserved} value={kgs(tot.reserved_kg)} sub={s.ordersCount(tot.orders)} />
+          <StatTile label={s.tiles.lab} value={String(tot.lab_missing)} sub={s.labNeeded} tone={tot.lab_missing > 0 ? 'gold' : 'default'} />
+          <StatTile label={s.tiles.loss} value={tot.loss_pct_month ? `${tot.loss_pct_month}%` : '—'} sub={s.lossNote} />
+        </StatGrid>
       )}
-      <Card className="p-5">
+      <Card className="p-4 md:px-5 md:py-[18px]">
         <div className="flex flex-wrap items-end gap-3">
-          <Input label={s.search} wrapperClassName="min-w-[16rem] flex-1" value={q} onChange={(e) => setQ(e.target.value)} />
-          <label className="flex min-h-tap items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} className="h-4 w-4 accent-brandgreen" />{s.showAll}</label>
+          <Input label={s.search} wrapperClassName="min-w-0 basis-full sm:basis-64 flex-1" value={q} onChange={(e) => setQ(e.target.value)} />
+          <label className="flex min-h-tap items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} className="h-4 w-4 accent-paprika" />{s.showAll}</label>
         </div>
         {list.isPending ? <Spinner /> : list.isError ? <ErrorNote error={list.error} onRetry={() => void list.refetch()} /> : list.data.data.length === 0 ? <EmptyState title={s.none} /> : (
           <div className="mt-3 md:overflow-x-auto"><table className="rt w-full text-left text-[13.5px]">
@@ -54,7 +54,7 @@ export default function Stock() {
             </tr></thead>
             <tbody className="divide-y divide-line-soft">{list.data.data.map((l) => (
               <tr key={l.id} onClick={() => navigate(`/stock/${l.id}`)} className="cursor-pointer hover:bg-surface-hover">
-                <td data-label={s.colLot} className="py-2.5 pr-3"><Link to={`/stock/${l.id}`} className="font-semibold text-brandgreen hover:underline">{l.lot_no}</Link></td>
+                <td data-label={s.colLot} className="py-2.5 pr-3"><Link to={`/stock/${l.id}`} className="font-semibold text-paprika hover:underline">{l.lot_no}</Link></td>
                 <td data-label={s.colProduct} className="py-2.5 pr-3">{l.product.name}{l.product.grade ? ` · ${l.product.grade}` : ''}</td>
                 <td data-label={s.colBought} className="py-2.5 pr-3">{date(l.bought_on)} · {l.mandi}</td>
                 <td data-label={s.colFrom} className="py-2.5 pr-3">{[l.farmer, l.village].filter(Boolean).join(' · ') || '—'}</td>
@@ -72,12 +72,3 @@ export default function Stock() {
   );
 }
 
-function Tile({ label, value, sub, warn }: { label: string; value: string; sub: string; warn?: boolean }) {
-  return (
-    <Card className="px-[18px] py-4">
-      <p className="text-[12.5px] font-semibold text-ink-muted">{label}</p>
-      <p className={clsx('mt-1 text-2xl font-bold tabular-nums', warn ? 'text-warning-ink' : 'text-ink')}>{value}</p>
-      <p className="text-xs text-ink-muted">{sub}</p>
-    </Card>
-  );
-}

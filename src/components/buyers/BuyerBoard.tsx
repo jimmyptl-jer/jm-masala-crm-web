@@ -6,7 +6,7 @@ import clsx from 'clsx';
 import { Link } from 'react-router-dom';
 import { StagePill } from '@/components/buyers/StagePill';
 import { stageColors } from '@/lib/design-tokens';
-import { date, money } from '@/lib/format';
+import { date, moneyShort } from '@/lib/format';
 import type { Buyer, QuoteListRow, Stage } from '@/lib/types';
 import { t } from '@/strings';
 
@@ -45,10 +45,10 @@ export function BuyerBoard({ buyers, quotes = [], onOpen, only }: { buyers: Buye
         return (
           <section key={column.key} id={`col-${column.key}`} aria-label={column.label} className={clsx('rounded-xl border border-line-strong bg-surface-muted p-2.5', !only && 'min-w-[230px] shrink-0 snap-start md:min-w-0')}>
             <div className="mb-2 flex items-baseline justify-between px-1">
-              <h3 className="flex items-center gap-2 text-sm font-bold text-fg"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: column.dot }} aria-hidden />{column.label}</h3>
-              <span className="rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs font-bold tabular-nums text-slate-600">{list.length}</span>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-ink"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: column.dot }} aria-hidden />{column.label}</h3>
+              <span className="rounded-full border border-line-strong bg-surface px-2 py-0.5 text-xs font-bold tabular-nums text-ink-secondary">{list.length}</span>
             </div>
-            {list.length === 0 ? <p className="px-1 py-3 text-sm text-slate-500">{c.boardEmpty}</p> : (
+            {list.length === 0 ? <p className="px-1 py-3 text-sm text-ink-muted">{c.boardEmpty}</p> : (
               <ul className="space-y-2">
                 {list.map((buyer) => {
                   const open = buyer.stage !== 'won' && buyer.stage !== 'lost';
@@ -59,12 +59,12 @@ export function BuyerBoard({ buyers, quotes = [], onOpen, only }: { buyers: Buye
                   const expiring = expiresIn !== null && expiresIn >= 0 && expiresIn <= 3;
                   const body = (
                     <>
-                      <div className="break-words text-sm font-bold text-fg">{buyer.company_name}</div>
-                      {location && <div className="mt-0.5 truncate text-xs text-fg-muted">{location}</div>}
+                      <div className="break-words text-sm font-bold text-ink">{buyer.company_name}</div>
+                      {location && <div className="mt-0.5 truncate text-xs text-ink-muted">{location}</div>}
                       <div className="mt-1 flex flex-wrap items-center gap-1"><StagePill stage={buyer.stage} /></div>
-                      {buyer.interested_products.length > 0 && <div className="mt-1 line-clamp-2 text-xs text-fg-secondary">{buyer.interested_products.join(', ')}</div>}
-                      {quote && <div className="mt-1 text-xs text-fg-secondary">{c.latestQuote}: <span className="font-bold">{quote.number ?? 'Draft'}</span>{quote.grand_total && <span className="tabular-nums"> {'·'} {money(quote.grand_total, quote.currency)}</span>}</div>}
-                      <div className="mt-1 text-xs text-fg-muted">{buyer.last_contact_at ? `${c.lastContactLabel} ${date(buyer.last_contact_at)}` : c.noContactYet}</div>
+                      {buyer.interested_products.length > 0 && <div className="mt-1 line-clamp-2 text-xs text-ink-secondary">{buyer.interested_products.join(', ')}</div>}
+                      {quote && <div className="mt-1 text-xs text-ink-secondary">{c.latestQuote}: <span className="font-bold">{quote.number ?? 'Draft'}</span>{quote.grand_total && <span className="tabular-nums"> {'·'} {moneyShort(quote.grand_total, quote.currency)}</span>}</div>}
+                      <div className="mt-1 text-xs text-ink-muted">{buyer.last_contact_at ? `${c.lastContactLabel} ${date(buyer.last_contact_at)}` : c.noContactYet}</div>
                       {overdue ? (
                         <div className="mt-2 border-t border-line pt-2 text-xs font-bold text-danger-ink">{c.overdueWord}: {[buyer.next_action, buyer.next_followup && date(buyer.next_followup)].filter(Boolean).join(' · ')}</div>
                       ) : expiring ? (

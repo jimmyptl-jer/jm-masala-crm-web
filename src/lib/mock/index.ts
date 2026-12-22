@@ -93,7 +93,7 @@ function dashboard(): Dashboard {
 
 function calc(): CalcResult {
   return {
-    lines: [], subtotal: '0.00', discount: '0.00', freight: '0.00', insurance: '0.00', gst_total: '0.00', round_off: '0.00',
+    lines: [], subtotal: '0.00', discount: '0.00', freight: '0.00', insurance: '0.00', gst_total: '0.00', cgst_total: '0.00', sgst_total: '0.00', igst_total: '0.00', round_off: '0.00',
     grand_total: '0.00', amount_words: '', equivalent: null, tax_mode: 'none', margin: { total: null, pct: null, complete: false }, type: 'export',
     currency: 'USD', warnings: ['Totals are not calculated while the API is paused.'],
   };

@@ -72,13 +72,13 @@ const seedFromSheet = (x: PriceSheet, fallbackFx: string): Seed => ({
 function Cell({ value, onChange, label, error, wide, placeholder }: { value: string; onChange: (v: string) => void; label: string; error?: string; wide?: boolean; placeholder?: string }) {
   return <input inputMode="decimal" value={value} aria-label={label} aria-invalid={error ? true : undefined} title={error} placeholder={placeholder}
     onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) onChange(e.target.value); }}
-    className={clsx('h-9 rounded-md border bg-white px-2 text-right text-sm tabular-nums text-ink', wide ? 'w-28' : 'w-full', error ? 'border-danger-ink bg-danger-bg' : 'border-line-strong')} />;
+    className={clsx('h-9 rounded-md border bg-surface px-2 text-right text-sm tabular-nums text-ink', wide ? 'w-28' : 'w-full', error ? 'border-danger-ink bg-danger-bg' : 'border-line-strong')} />;
 }
 
 const STICKY = 'sticky left-0 z-10 bg-surface';
 const LABEL = 'whitespace-nowrap px-3 py-2 text-left text-sm font-medium text-ink-secondary';
 const UNIT = 'ml-1 text-xs text-ink-muted';
-const FIELD = 'h-9 rounded-md border border-line-strong bg-white px-2 text-sm text-ink';
+const FIELD = 'min-h-10 rounded-lg border border-line-input bg-surface px-2 text-sm text-ink';
 
 /** The sheet, started from `seed` (a new `key` starts it again from another seed). */
 function Sheet({ d, seed, sheets, showArchived, onShowArchived, onOpen, onNewFrom, onReset, onChanged }: {
@@ -138,8 +138,8 @@ function Sheet({ d, seed, sheets, showArchived, onShowArchived, onOpen, onNewFro
   const out = (c: Column) => answers.get(c.id);
   const anyOverride = columns.some((c) => out(c)?.expenses_override_used);
   const calcRow = (label: ReactNode, unit: 'inr' | 'usd', pick: (o: CalcLineOut) => string, opts: { strong?: boolean; offer?: boolean; key?: string; flag?: (o: CalcLineOut) => boolean } = {}) => (
-    <tr key={opts.key} className={clsx(opts.offer ? 'bg-success-bg text-success-ink' : 'bg-surface-muted/60')}>
-      <th scope="row" className={clsx(LABEL, STICKY, opts.offer && '!bg-success-bg !text-success-ink', (opts.strong || opts.offer) && 'font-bold')}>{label}<span className={UNIT}>{s.units[unit]}</span></th>
+    <tr key={opts.key} className={clsx(opts.offer ? 'bg-paprika-50 text-paprika-700' : 'bg-surface-muted/60')}>
+      <th scope="row" className={clsx(LABEL, STICKY, opts.offer && '!bg-paprika-50 !text-paprika-700', (opts.strong || opts.offer) && 'font-bold')}>{label}<span className={UNIT}>{s.units[unit]}</span></th>
       {columns.map((c) => { const o = out(c); return <td key={c.id} className={clsx('whitespace-nowrap px-3 py-2 text-right text-sm tabular-nums', (opts.strong || opts.offer) && 'font-bold', o && opts.flag?.(o) && 'font-bold text-warning-ink')}>{o ? show(pick(o), unit === 'usd') : '—'}</td>; })}
     </tr>
   );
@@ -194,16 +194,16 @@ function Sheet({ d, seed, sheets, showArchived, onShowArchived, onOpen, onNewFro
 
   return (
     <div className="space-y-4">
-      <section className="glass-panel p-4" aria-label={s.title}>
+      <section className="card p-4 md:px-5 md:py-[18px]" aria-label={s.title}>
         <div className="mb-3 flex flex-wrap items-end gap-3">
-          <label className="block min-w-[14rem] flex-1 text-sm text-ink-secondary"><span className="mb-1 block font-medium">{s.sheet.label}</span>
+          <label className="block min-w-0 basis-full flex-1 text-sm text-ink-secondary sm:basis-56"><span className="mb-1 block font-medium">{s.sheet.label}</span>
             <select value={id ?? ''} aria-label={s.sheet.label} onChange={(e) => { if (leave()) onOpen(e.target.value || null); }} className={clsx(FIELD, 'w-full')}>
               <option value="">{s.sheet.newSheet}</option>
               {options.map((x) => <option key={x.id} value={x.id}>{s.sheet.option(date(x.sheet_date), x.name, x.line_count)}{x.archived ? ' (archived)' : ''}</option>)}
             </select></label>
           <label className="block text-sm text-ink-secondary"><span className="mb-1 block font-medium">{s.sheet.date}</span>
             <input type="date" value={sheetDate} onChange={(e) => setSheetDate(e.target.value)} className={clsx(FIELD, saveFields.sheet_date && 'border-danger-ink bg-danger-bg')} title={saveFields.sheet_date} /></label>
-          <label className="block min-w-[10rem] flex-1 text-sm text-ink-secondary"><span className="mb-1 block font-medium">{s.sheet.name}</span>
+          <label className="block min-w-0 basis-40 flex-1 text-sm text-ink-secondary"><span className="mb-1 block font-medium">{s.sheet.name}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={s.sheet.namePlaceholder} className={clsx(FIELD, 'w-full')} /></label>
           <Button onClick={() => void save()} loading={busy} disabled={archived}><Save className="h-4 w-4" aria-hidden />{busy ? s.sheet.saving : s.sheet.save}</Button>
         </div>
@@ -218,8 +218,8 @@ function Sheet({ d, seed, sheets, showArchived, onShowArchived, onOpen, onNewFro
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="max-w-3xl text-sm text-ink-muted">{s.subtitle}</p>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" checked={breakdown} onChange={(e) => setBreakdown(e.target.checked)} />{s.breakdown}</label>
-            <label className="inline-flex items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" checked={showArchived} onChange={(e) => onShowArchived(e.target.checked)} />{s.sheet.showArchived}</label>
+            <label className="inline-flex min-h-10 items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" className="h-4 w-4 accent-paprika" checked={breakdown} onChange={(e) => setBreakdown(e.target.checked)} />{s.breakdown}</label>
+            <label className="inline-flex min-h-10 items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" className="h-4 w-4 accent-paprika" checked={showArchived} onChange={(e) => onShowArchived(e.target.checked)} />{s.sheet.showArchived}</label>
             <Button variant="secondary" onClick={() => setColumns((cs) => [...cs, newColumn({ label: '', export_point: 'BNP', spot_rate: '', purchase_commission: '0', fx_rate: fxAll, override: '' })])}><Plus className="h-4 w-4" aria-hidden />{s.addColumn}</Button>
             <Button variant="secondary" onClick={() => onNewFrom(asSeed())}><Copy className="h-4 w-4" aria-hidden />{s.sheet.newFromThis}</Button>
             {id && !archived && <Button variant="secondary" onClick={() => void setArchivedFlag(true)} disabled={busy}><Archive className="h-4 w-4" aria-hidden />{s.sheet.archive}</Button>}
@@ -292,7 +292,7 @@ function Sheet({ d, seed, sheets, showArchived, onShowArchived, onOpen, onNewFro
       </section>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <section className="glass-panel p-4" aria-label={s.assumptions.title}>
+        <section className="card p-4" aria-label={s.assumptions.title}>
           <h2 className="text-[17px] font-bold leading-6 text-ink">{s.assumptions.title}</h2>
           <p className="mb-3 text-sm text-ink-muted">{s.assumptions.hint}</p>
           <div className="space-y-2">
@@ -308,7 +308,7 @@ function Sheet({ d, seed, sheets, showArchived, onShowArchived, onOpen, onNewFro
           </div>
         </section>
 
-        <section className="glass-panel min-w-0 p-4" aria-label={s.heads.title}>
+        <section className="card min-w-0 p-4" aria-label={s.heads.title}>
           <h2 className="text-[17px] font-bold leading-6 text-ink">{s.heads.title}</h2>
           <p className="mb-3 text-sm text-ink-muted">{s.heads.hint}</p>
           <div className="overflow-x-auto"><table className="min-w-max border-separate border-spacing-0 text-sm">

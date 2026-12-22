@@ -30,7 +30,7 @@ function Term({ label, value }: { label: string; value: string | null | undefine
   if (!value) return null;
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-fg-muted">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-ink-muted">{label}</dt>
       <dd className="text-base text-ink">{value}</dd>
     </div>
   );
@@ -87,7 +87,7 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
 
   return (
     <div className="space-y-4">
-      <div className="text-sm text-fg-muted">
+      <div className="text-sm text-ink-muted">
         {revision.state === 'issued' && revision.issued_at ? d.issuedOn(date(revision.issued_at), revision.issued_by_name) : d.revisionDraftNote}
       </div>
 
@@ -111,9 +111,9 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-base font-semibold text-forest-900">
-                    {l.product.name}{l.product.grade && <span className="font-normal text-fg-secondary"> · {l.product.grade}</span>}
+                    {l.product.name}{l.product.grade && <span className="font-normal text-ink-secondary"> · {l.product.grade}</span>}
                   </div>
-                  {l.packing && <div className="text-sm text-fg-muted">{d.packing}: {l.packing}</div>}
+                  {l.packing && <div className="text-sm text-ink-muted">{d.packing}: {l.packing}</div>}
                   <div className="mt-1 text-base tabular-nums text-ink">
                     {qty(l.quantity)} {l.product.unit} × {money(l.rate, cur, { symbol: false })}
                   </div>
@@ -122,7 +122,7 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
               </div>
 
               {domestic && (
-                <div className="mt-1 text-sm text-fg-muted">
+                <div className="mt-1 text-sm text-ink-muted">
                   {d.gst(qty(l.gst_rate))}
                   {nonZero(l.igst)
                     ? ` · ${d.igst} ${money(l.igst, cur, { symbol: false })}`
@@ -154,7 +154,7 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
           <TotalRow strong label={d.grandTotal} value={money(revision.grand_total, cur)} />
         </dl>
         {revision.amount_words && (
-          <p className="mt-3 text-sm text-fg-secondary"><span className="font-medium">{d.amountWords}:</span> {revision.amount_words}</p>
+          <p className="mt-3 text-sm text-ink-secondary"><span className="font-medium">{d.amountWords}:</span> {revision.amount_words}</p>
         )}
       </Card>
 
@@ -168,7 +168,7 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
       {revision.terms.length > 0 && (
         <details className="card px-3">
           <summary className="min-h-tap cursor-pointer py-2.5 text-base font-semibold text-forest-900">{d.termsConditions}</summary>
-          <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm text-fg-secondary">
+          <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm text-ink-secondary">
             {revision.terms.map((x, i) => <li key={i}>{x}</li>)}
           </ol>
         </details>
@@ -187,10 +187,10 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
                 <dl className="space-y-1 text-base">
                   <div className="flex justify-between gap-3"><dt>{d.marginTotal}</dt><dd className="font-semibold tabular-nums">{money(m.total, cur)}</dd></div>
                   <div className="flex justify-between gap-3"><dt>{d.marginPct}</dt><dd className="font-semibold tabular-nums">{m.pct !== null ? `${m.pct}%` : '—'}</dd></div>
-                  {!m.complete && <p className="pt-1 text-sm text-red-800">{d.marginIncomplete}</p>}
+                  {!m.complete && <p className="pt-1 text-sm text-danger-ink">{d.marginIncomplete}</p>}
                 </dl>
               ) : (
-                <p className="text-sm text-fg-secondary">{d.noMargin}</p>
+                <p className="text-sm text-ink-secondary">{d.noMargin}</p>
               )}
             </div>
           )}

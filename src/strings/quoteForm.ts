@@ -111,6 +111,9 @@ export const quoteForm = {
   // totals bar
   subtotal: 'Subtotal',
   gst: 'GST',
+  cgst: 'CGST', sgst: 'SGST', igst: 'IGST', cgstSgst: 'CGST + SGST', taxRate: (label: string, rate: string) => `${label} ${rate}%`,
+  hsn: (code: string) => `HSN ${code}`, hs: (code: string) => `HS ${code}`,
+  checkRates: 'Every line has a rate', issueBlocked: (what: string) => `To issue: ${what}`, rateMissing: 'Enter a rate for this line',
   roundOff: 'Round off',
   grandTotal: 'Total',
   calculating: 'Calculating…',

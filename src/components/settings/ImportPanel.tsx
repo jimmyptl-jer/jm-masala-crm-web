@@ -165,14 +165,14 @@ export function ImportPanel() {
         options={[{ value: 'buyers', label: s.entityBuyers }, { value: 'products', label: s.entityProducts }]} />
 
       <div>
-        <div className="mb-1 text-sm font-medium text-forest-900">{s.importStep2}</div>
+        <div className="mb-1 text-sm font-medium text-ink">{s.importStep2}</div>
         <Button variant="secondary" className="w-full" loading={busy === 'template'} disabled={!!busy} onClick={() => void template()}>
           <Download className="h-5 w-5" aria-hidden />{s.downloadTemplate}
         </Button>
       </div>
 
       <div>
-        <div className="mb-1 text-sm font-medium text-forest-900">{s.importStep3}</div>
+        <div className="mb-1 text-sm font-medium text-ink">{s.importStep3}</div>
         <input ref={fileRef} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" tabIndex={-1} aria-hidden onChange={onPick} />
         <Button variant="secondary" className="w-full" disabled={!!busy} onClick={() => fileRef.current?.click()}>
           <FileSpreadsheet className="h-5 w-5" aria-hidden />{file ? s.changeFile : s.chooseFile}
@@ -181,12 +181,12 @@ export function ImportPanel() {
         <p className="mt-1 text-xs text-fg-muted">{s.fileHint}</p>
       </div>
 
-      {busy === 'check' && <p role="status" className="text-base text-forest-800">{s.checking}</p>}
+      {busy === 'check' && <p role="status" className="text-base text-ink-muted">{s.checking}</p>}
       {error !== null && <ErrorNote error={error} />}
 
       {report && (
-        <div className="space-y-3 rounded-lg border border-forest-900/15 p-3" aria-live="polite">
-          <h3 className="text-lg font-semibold text-forest-900">{s.reportTitle}</h3>
+        <div className="space-y-3 rounded-lg border border-line p-3" aria-live="polite">
+          <h3 className="text-lg font-semibold text-ink">{s.reportTitle}</h3>
           <ul className="space-y-0.5 text-base">
             <li>{s.reportTotal(report.total)}</li>
             <li className="text-green-800">{s.reportValid(report.valid)}</li>
@@ -195,7 +195,7 @@ export function ImportPanel() {
 
           {errCount > 0 && (
             <div>
-              <h4 className="font-semibold text-forest-900">{s.errorsTitle}</h4>
+              <h4 className="font-semibold text-ink">{s.errorsTitle}</h4>
               <p className="text-sm text-fg-secondary">{s.errorsHelp}</p>
               <ul className="mt-2 max-h-72 divide-y divide-red-100 overflow-y-auto rounded-lg border border-red-200 bg-red-50">
                 {report.errors.map((e, i) => (
@@ -211,8 +211,8 @@ export function ImportPanel() {
 
           {report.preview.length > 0 && (
             <div>
-              <h4 className="font-semibold text-forest-900">{s.previewTitle}</h4>
-              <ul className="mt-1 divide-y divide-cream-200 text-sm">
+              <h4 className="font-semibold text-ink">{s.previewTitle}</h4>
+              <ul className="mt-1 divide-y divide-line-soft text-sm">
                 {report.preview.map((row, i) => <li key={i} className="break-words py-1.5">{previewLine(row, entity) || '—'}</li>)}
               </ul>
             </div>
@@ -227,8 +227,8 @@ export function ImportPanel() {
       )}
 
       {saved && (
-        <div role="status" className="space-y-2 rounded-lg bg-forest-50 p-3">
-          <p className="text-base font-semibold text-forest-900">{s.importDone(saved.n, saved.entity === 'buyers' ? s.entityBuyers.toLowerCase() : s.entityProducts.toLowerCase())}</p>
+        <div role="status" className="space-y-2 rounded-lg bg-surface-muted p-3">
+          <p className="text-base font-semibold text-ink">{s.importDone(saved.n, saved.entity === 'buyers' ? s.entityBuyers.toLowerCase() : s.entityProducts.toLowerCase())}</p>
           <Button variant="secondary" className="w-full" onClick={reset}>{s.importAnother}</Button>
         </div>
       )}

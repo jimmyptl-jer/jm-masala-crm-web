@@ -3,7 +3,8 @@
  * Normal mode: the API signs people in (POST /auth/login) and gives a session token, kept on the device by lib/session.ts (FR-01:
  * stays signed in); the profile, role and full name come from GET /me (FR-02). AUTH_BYPASS mode (lib/config.ts): no sign-in;
  * GET /me returns the built-in admin.
- * Exports: AuthProvider (mounted in main.tsx), useAuth, RequireAuth and RequireAdmin (route guards, FR-04), all wired up in router.tsx.
+ * Exports: AuthProvider (mounted in main.tsx), useAuth, RequireAuth, RequireAdmin and RequireRole (route guards, FR-04), all wired up in router.tsx.
+ * It also hands the role to lib/config.ts (setCurrentRole) so hasRoute hides what the role cannot use (lib/roles.ts).
  * React-query: no query keys of its own; calls queryClient.clear() when the user signs out.
  */
 
@@ -11,9 +12,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ApiError, api } from '@/lib/api';
-import { AUTH_BYPASS } from '@/lib/config';
+import { AUTH_BYPASS, setCurrentRole } from '@/lib/config';
+import { homePath } from '@/lib/roles';
 import { clearToken, getToken, onTokenChange, setToken } from '@/lib/session';
-import type { Me } from '@/lib/types';
+import type { Me, Role } from '@/lib/types';
 import { Spinner } from '@/components/ui';
 import { t } from '@/strings';
 
@@ -25,6 +27,8 @@ interface AuthState {
   loading: boolean;
   /** me.role === 'admin'. Used to show Settings and the admin-only buttons (FR-04); the API enforces it as well. */
   isAdmin: boolean;
+  /** The signed-in person's role, or null. Ask lib/roles.ts (canSeeMoney, canConfirmPayments ...) what it may do; never treat "not admin" as sales. */
+  role: Role | null;
   /** A message when the person is signed in but the profile could not be loaded. */
   profileError: string | null;
   /** True when this device holds a session token. */
@@ -115,9 +119,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearToken();
   }, []);
 
+  // hasRoute (lib/config.ts) reads the role outside React; set before the children render, so their first render already sees it
+  setCurrentRole(me?.role ?? null);
+
   // Memoised so consumers re-render only when something they read actually changed.
   const value = useMemo<AuthState>(() => ({
-    me, loading, profileError, isAdmin: me?.role === 'admin',
+    me, loading, profileError, isAdmin: me?.role === 'admin', role: me?.role ?? null,
     signedIn: !!token,
     signIn, signOut, refreshMe: loadMe,
   }), [token, me, loading, profileError, signIn, signOut, loadMe]);
@@ -159,4 +166,14 @@ export function RequireAuth() {
 export function RequireAdmin() {
   const { isAdmin } = useAuth();
   return isAdmin ? <Outlet /> : <Navigate to="/" replace />;
+}
+
+/**
+ * Route guard for screens only some roles may open (lib/roles.ts groups, e.g. `<RequireRole roles={G.office} />`). Anyone else is sent
+ * to their own start screen (homePath: Today for admin and sales, Payments for accounts, Dispatch for warehouse). Only a convenience:
+ * the API refuses the calls anyway. In AUTH_BYPASS mode the built-in user is an admin.
+ */
+export function RequireRole({ roles }: { roles: readonly Role[] }) {
+  const { role } = useAuth();
+  return role && roles.includes(role) ? <Outlet /> : <Navigate to={homePath(role)} replace />;
 }

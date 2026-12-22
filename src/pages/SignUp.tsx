@@ -52,22 +52,22 @@ export default function SignUp() {
   };
 
   if (confirmSent) {
-    return <AuthShell title={s.sentTitle}><p role="status" className="mb-4 rounded-lg bg-forest-50 p-3 text-base text-forest-900">{s.confirmEmail}</p><Link to="/login" className="font-semibold text-paprika underline">{s.toSignIn}</Link></AuthShell>;
+    return <AuthShell title={s.sentTitle}><p role="status" className="mb-4 rounded-lg bg-success-bg p-3 text-[15px] text-success-ink">{s.confirmEmail}</p><Link to="/login" className="font-bold text-paprika underline hover:text-paprika-700">{s.toSignIn}</Link></AuthShell>;
   }
 
   return (
     <AuthShell title={s.title}>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <p className="text-sm text-fg-secondary">{s.intro}</p>
+        <p className="text-sm text-ink-secondary">{s.intro}</p>
         <Input label={s.fullName} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} error={errors.fullName} />
         <Input label={s.email} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
         <Input label={s.password} type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
         <Input label={s.confirm} type={showPw ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
-        <label className="tap flex items-center gap-3 text-base text-forest-900"><input type="checkbox" className="h-5 w-5 accent-forest-700" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />{s.showPassword}</label>
-        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-base text-red-900">{error}</p>}
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink-secondary"><input type="checkbox" className="h-5 w-5 shrink-0 accent-paprika" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />{s.showPassword}</label>
+        {error && <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm font-bold text-danger-ink">{error}</p>}
         <Button type="submit" className="w-full" loading={busy}>{busy ? s.creating : s.create}</Button>
       </form>
-      <p className="mt-4 text-center text-sm text-fg-secondary">{s.haveAccount} <Link to="/login" className="font-semibold text-paprika underline">{s.signIn}</Link></p>
+      <p className="mt-4 text-center text-sm text-ink-secondary">{s.haveAccount} <Link to="/login" className="font-bold text-paprika underline hover:text-paprika-700">{s.signIn}</Link></p>
     </AuthShell>
   );
 }

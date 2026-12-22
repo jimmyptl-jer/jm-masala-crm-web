@@ -5,24 +5,34 @@
  * (invalidates ['buyer', id] and ['buyers']); editing is done by BuyerForm (PATCH /buyers/:id).
  * Composes BuyerForm in a Sheet, StatusBadge, Card, Button. Links to /quotes/new?buyer=<id> and
  * /quotes/:id. SRS: BR-12 (archive instead of delete), FR-15.
+ * Roles (lib/roles.ts): admin, sales and accounts open it (router). Every change (edit, archive, stage, log, e-mail, new inquiry / quote /
+ * sample) and the quote links are sales work (canSell), so accounts reads only; the inquiries and samples cards call sales-only routes
+ * and are left out for accounts. Amounts with moneyShort (no decimals).
+ * Statement of account (admin and accounts, canPrintStatement): a small sheet picks From / To (default 1 April of the current Indian
+ * financial year to today, dates only), then the print preview of GET /buyers/:id/statement/{document,pdf}?from&to. Every figure on it
+ * comes from the API.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, Mail, MessageCircle, NotebookPen, Phone, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, Mail, MessageCircle, NotebookPen, Phone, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '@/auth/AuthProvider';
 import { BuyerForm } from '@/components/BuyerForm';
 import { BuyerPipelineCard } from '@/components/buyers/BuyerPipelineCard';
 import { BuyerInquiries, BuyerOrders } from '@/components/buyers/BuyerRelated';
 import { ContactSheet } from '@/components/buyers/ContactSheet';
 import { BuyerSamples } from '@/components/buyers/BuyerSamples';
+import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
 import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { StagePill } from '@/components/buyers/StagePill';
-import { Button, Card, EmptyState, ErrorNote, Sheet, Spinner, StatusBadge, useToast } from '@/components/ui';
+import { Tile, Tiles } from '@/components/today/DeskBits';
+import { Button, Card, EmptyState, ErrorNote, Input, Sheet, Spinner, StatusBadge, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { date, dateTime, digits, money, waLink } from '@/lib/format';
+import { date, dateTime, digits, moneyShort, todayIST, waLink } from '@/lib/format';
+import { canPrintStatement, canSell } from '@/lib/roles';
 import type { Buyer, BuyerDetail as BuyerDetailData, QuoteListRow } from '@/lib/types';
 import { t } from '@/strings';
 
@@ -40,19 +50,19 @@ const f = t.buyerForm;
  * @param props.external — open in a new tab with rel=noopener (used for WhatsApp).
  */
 function ContactButton({ href, icon, label, missing, external, onClick }: { href: string | null; icon: ReactNode; label: string; missing: string; external?: boolean; onClick?: () => void }) {
-  const base = 'tap flex flex-1 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold';
+  const base = 'tap inline-flex flex-[1_1_7rem] items-center justify-center gap-1.5 rounded-lg border px-3.5 text-sm font-bold sm:flex-none';
   if (!href) {
     return (
-      <button type="button" disabled aria-label={`${label}: ${missing}`} title={missing} className={clsx(base, 'cursor-not-allowed border border-forest-900/15 bg-cream-100 text-forest-900/40')}>
+      <button type="button" disabled aria-label={`${label}: ${missing}`} title={missing} className={clsx(base, 'cursor-not-allowed border-line bg-surface-muted text-ink-placeholder')}>
         {icon}{label}
       </button>
     );
   }
   if (onClick) {
-    return <button type="button" onClick={onClick} className={clsx(base, 'border border-forest-900/25 bg-white text-forest-900 hover:bg-forest-50')}>{icon}{label}</button>;
+    return <button type="button" onClick={onClick} className={clsx(base, 'border-line-strong bg-surface text-ink hover:bg-surface-hover')}>{icon}{label}</button>;
   }
   return (
-    <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={clsx(base, 'border border-forest-900/25 bg-white text-forest-900 hover:bg-forest-50')}>
+    <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={clsx(base, 'border-line-strong bg-surface text-ink hover:bg-surface-hover')}>
       {icon}{label}
     </a>
   );
@@ -64,9 +74,9 @@ function ContactButton({ href, icon, label, missing, external, onClick }: { href
  */
 function Fact({ label, value }: { label: string; value: string | null | undefined }) {
   return (
-    <div>
-      <dt className="text-sm text-fg-muted">{label}</dt>
-      <dd className="whitespace-pre-line break-words text-base text-ink">{value || <span className="text-fg-muted">{s.notSet}</span>}</dd>
+    <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2">
+      <dt className="text-sm text-ink-muted">{label}</dt>
+      <dd className="min-w-0 whitespace-pre-line break-words text-right text-[15px] font-bold text-ink">{value || <span className="font-normal text-ink-muted">{s.notSet}</span>}</dd>
     </div>
   );
 }
@@ -76,27 +86,33 @@ function Fact({ label, value }: { label: string; value: string | null | undefine
  * total. Links to the quote: a draft that was never issued opens the editor (/quotes/:id/edit), everything
  * else opens the detail (/quotes/:id). Shows the quote's base number (quote_no), without the -R suffix of
  * revisions.
- * @param props.q — a QuoteListRow from the buyer's `quotes` list; money is shown with money() (decimal
- *   string, Indian grouping for INR).
+ * @param props.q — a QuoteListRow from the buyer's `quotes` list; money is shown with moneyShort() (no decimals, Indian grouping for INR).
+ * @param props.link — open the quote on click (sales roles); accounts sees the row without a link (it cannot open quotes).
  */
-function QuoteRow({ q }: { q: QuoteListRow }) {
+function QuoteRow({ q, link }: { q: QuoteListRow; link: boolean }) {
   // A draft with no quote number has never been issued, so the only useful action is to keep editing it.
   const neverIssued = q.latest_state === 'draft' && !q.quote_no;
-  return (
-    <li>
-      <Link to={neverIssued ? `/quotes/${q.id}/edit` : `/quotes/${q.id}`} className="flex min-h-[56px] items-center gap-3 px-4 py-3 hover:bg-forest-50">
+  const body = (
+    <>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-forest-900">{q.quote_no ?? s.draftLabel}</span>
+            <span className="font-bold text-ink">{q.quote_no ?? s.draftLabel}</span>
             <StatusBadge status={q.status} />
           </div>
-          <div className="truncate text-sm text-fg-secondary">{[q.products, date(q.activity_at)].filter(Boolean).join(' · ')}</div>
+          <div className="break-words text-sm text-ink-muted">{[q.products, date(q.activity_at)].filter(Boolean).join(' · ')}</div>
         </div>
-        <div className="shrink-0 text-right text-base font-semibold tabular-nums text-forest-900">{money(q.grand_total, q.currency)}</div>
-        <ChevronRight className="h-5 w-5 shrink-0 text-forest-800" aria-hidden />
-      </Link>
-    </li>
+        <div className="shrink-0 text-right text-base font-bold tabular-nums text-ink">{moneyShort(q.grand_total, q.currency)}</div>
+        {link && <ChevronRight className="h-5 w-5 shrink-0 text-ink-muted" aria-hidden />}
+    </>
   );
+  const cls = 'flex min-h-[56px] items-center gap-3 px-4 py-3';
+  return <li>{link ? <Link to={neverIssued ? `/quotes/${q.id}/edit` : `/quotes/${q.id}`} className={`${cls} hover:bg-surface-hover`}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
+}
+
+/** 1 April of the Indian financial year (April to March) that contains `ymd` ('YYYY-MM-DD'): a date, nothing else. */
+function fyStart(ymd: string): string {
+  const [y = 0, m = 1] = ymd.split('-').map(Number);
+  return `${m >= 4 ? y : y - 1}-04-01`;
 }
 
 /**
@@ -120,12 +136,20 @@ function QuoteRow({ q }: { q: QuoteListRow }) {
 export default function BuyerDetail() {
   // Buyer id from the URL (/buyers/:id).
   const { id = '' } = useParams();
+  // changes and quote links: admin and sales only (accounts reads this page)
+  const { role } = useAuth();
+  const canEdit = canSell(role);
   // Used to refresh cached buyer data after changes.
   const qc = useQueryClient();
   // Shows success/error messages.
   const toast = useToast();
   // Whether the Edit sheet is open.
   const [editing, setEditing] = useState(false);
+  // Statement of account: the date sheet, its dates, and the range shown in the print preview (null = closed)
+  const statementOn = canPrintStatement(role) && hasRoute('GET', `/buyers/${PROBE_ID}/statement/document`) && hasRoute('GET', `/buyers/${PROBE_ID}/statement/pdf`);
+  const [picking, setPicking] = useState(false);
+  const [range, setRange] = useState(() => ({ from: fyStart(todayIST()), to: todayIST() }));
+  const [shown, setShown] = useState<{ from: string; to: string } | null>(null);
   // Whether the archive/restore confirmation box is showing.
   const [confirming, setConfirming] = useState(false);
   // The "E-mail" sheet: the API sends from the business mailbox (no mailto:, which would use the device's own mail account).
@@ -155,7 +179,7 @@ export default function BuyerDetail() {
 
   // "Back to buyers" link, reused in the loading/error/normal views.
   const back = (
-    <Link to="/buyers" className="tap -ml-2 mb-2 inline-flex items-center gap-1 rounded-lg px-2 text-base font-medium text-forest-800 hover:bg-forest-50">
+    <Link to="/buyers" className="tap -ml-2 mb-2 inline-flex items-center gap-1 rounded-lg px-2 text-base font-bold text-ink-secondary hover:bg-surface-hover">
       <ChevronLeft className="h-5 w-5" aria-hidden />{s.back}
     </Link>
   );
@@ -180,115 +204,158 @@ export default function BuyerDetail() {
   // Address and city on separate lines (blank parts skipped).
   const location = [b.address, b.city].filter(Boolean).join('\n');
 
+  // Performance figures from the API (GET /buyers/:id `performance`): one value per currency, never added across currencies.
+  const p = b.performance;
+  const perCurrency = (key: 'quoted' | 'won') => (p.by_currency.length ? p.by_currency.map((r) => moneyShort(r[key], r.currency)).join(' · ') : '—');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const nextOverdue = !!b.next_followup && b.next_followup < today;
+  const subtitle = [b.buyer_code, t.common.type[b.type], [b.city, b.type === 'export' ? b.country : b.state].filter(Boolean).join(', '), b.gstin && `GSTIN ${b.gstin}`].filter(Boolean).join(' · ');
+
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="mx-auto max-w-6xl space-y-4">
       <div>
         {back}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="break-words text-2xl font-bold leading-8 tracking-tight text-ink">{b.company_name}</h1>
-          <span className={clsx('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold', b.type === 'export' ? 'bg-sky-100 text-sky-900' : 'bg-amber-100 text-amber-900')}>{t.common.type[b.type]}</span>
-          <StagePill stage={b.stage} />
-          {b.marketing_opt_out && <span className="inline-block rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-900">{t.crm.optedOutBadge}</span>}
-          {b.archived && <span className="inline-block rounded-full bg-zinc-300 px-2.5 py-0.5 text-xs font-semibold text-zinc-800">{s.archivedBadge}</span>}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h1 className="break-words text-2xl font-black leading-8 tracking-tight text-ink">{b.company_name}</h1>
+              <StagePill stage={b.stage} />
+              {b.marketing_opt_out && <span className="inline-block rounded-full bg-danger-bg px-2.5 py-0.5 text-xs font-bold text-danger-ink">{t.crm.optedOutBadge}</span>}
+              {b.archived && <span className="inline-block rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-bold text-ink-secondary">{s.archivedBadge}</span>}
+            </div>
+            <p className="mt-1 break-words text-sm text-ink-muted">{subtitle}</p>
+            {b.contact_name && <p className="mt-0.5 break-words text-base text-ink-secondary">{b.contact_name}</p>}
+          </div>
         </div>
-        {b.contact_name && <p className="mt-1 text-lg text-fg-secondary">{b.contact_name}</p>}
       </div>
 
-      {b.archived && <p className="rounded-lg bg-zinc-200 p-3 text-base text-zinc-900">{s.archivedNote}</p>}
+      {b.archived && <p className="rounded-lg border border-line bg-surface-muted p-3 text-base text-ink-secondary">{s.archivedNote}</p>}
 
-      <div className="flex gap-2" role="group" aria-label={s.contact}>
-        <ContactButton href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null} icon={<Phone className="h-5 w-5" aria-hidden />} label={s.call} missing={s.noPhone} />
-        <ContactButton href={digits(wa) ? waLink(wa) : null} icon={<MessageCircle className="h-5 w-5" aria-hidden />} label={s.whatsapp} missing={s.noWhatsapp} external />
-        <ContactButton href={mail ? `mailto:${mail}` : null} icon={<Mail className="h-5 w-5" aria-hidden />} label={s.email} missing={s.noEmail} onClick={crmMail && mail && !b.archived ? () => setComposing(true) : undefined} />
-        {logOn && !b.archived && <ContactButton href="#log" icon={<NotebookPen className="h-5 w-5" aria-hidden />} label={s.logContact} missing="" onClick={() => setLogging(true)} />}
+      {/* the actions: contact the buyer, log a contact, start an inquiry or a quote (both forms read ?buyer=<id> and pre-select this buyer) */}
+      <div className="flex flex-wrap gap-2" role="group" aria-label={s.actionsLabel}>
+        <ContactButton href={digits(wa) ? waLink(wa) : null} icon={<MessageCircle className="h-4 w-4" aria-hidden />} label={s.whatsapp} missing={s.noWhatsapp} external />
+        <ContactButton href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null} icon={<Phone className="h-4 w-4" aria-hidden />} label={s.call} missing={s.noPhone} />
+        <ContactButton href={mail ? `mailto:${mail}` : null} icon={<Mail className="h-4 w-4" aria-hidden />} label={s.email} missing={s.noEmail} onClick={crmMail && mail && !b.archived ? () => setComposing(true) : undefined} />
+        {logOn && !b.archived && <ContactButton href="#log" icon={<NotebookPen className="h-4 w-4" aria-hidden />} label={s.logActivity} missing="" onClick={() => setLogging(true)} />}
+        {statementOn && <ContactButton href="#statement" icon={<FileText className="h-4 w-4" aria-hidden />} label={s.statement} missing="" onClick={() => { setRange({ from: fyStart(todayIST()), to: todayIST() }); setPicking(true); }} />}
+        {canEdit && <Link to={`/inquiries/new?buyer=${b.id}`} className="tap inline-flex flex-[1_1_9rem] items-center justify-center gap-1.5 rounded-lg border border-paprika bg-surface px-3.5 text-sm font-bold text-paprika hover:bg-paprika-50 sm:flex-none">{s.newInquiryButton}</Link>}
+        {canEdit && <Link to={`/quotes/new?buyer=${b.id}`} className="tap inline-flex flex-[1_1_9rem] items-center justify-center gap-1.5 rounded-lg bg-paprika px-3.5 text-sm font-bold text-white hover:bg-paprika-700 sm:flex-none">{s.newQuoteButton}</Link>}
       </div>
       {logging && <ContactSheet mode="log" buyers={[]} buyer={b} onClose={() => setLogging(false)} />}
+      {statementOn && (
+        <Sheet open={picking} onClose={() => setPicking(false)} title={s.statementTitle}
+          footer={<Button className="w-full" disabled={!range.from || !range.to || range.from > range.to} onClick={() => { setPicking(false); setShown(range); }}>{s.statementShow}</Button>}>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Input label={s.statementFrom} type="date" max={range.to || todayIST()} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+              <Input label={s.statementTo} type="date" max={todayIST()} value={range.to} error={range.from && range.to && range.from > range.to ? s.statementBadRange : undefined} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            </div>
+            <p className="text-sm text-ink-muted">{s.statementHint}</p>
+          </div>
+        </Sheet>
+      )}
+      {statementOn && shown && (
+        <LetterheadPrintSheet open onClose={() => setShown(null)} title={s.statementDoc(b.company_name)} prePrinted={false}
+          docPath={`/buyers/${b.id}/statement/document?from=${shown.from}&to=${shown.to}`} pdfPath={`/buyers/${b.id}/statement/pdf?from=${shown.from}&to=${shown.to}`}
+          fileName={s.statementFile(b.buyer_code || 'buyer', shown.from, shown.to)} />
+      )}
       {crmMail && mail && <EmailComposeSheet open={composing} onClose={() => setComposing(false)} buyerId={b.id} buyerName={b.company_name} to={mail} />}
 
-      {/* Starts a new quote for this buyer; the quote form reads ?buyer=<id> to pre-select them. */}
-      <Link to={`/quotes/new?buyer=${b.id}`} className="tap flex w-full items-center justify-center gap-2 rounded-lg bg-gold-500 px-4 py-2 text-base font-semibold text-forest-950 hover:bg-gold-300">
-        <Plus className="h-5 w-5" aria-hidden />{s.newQuote}
-      </Link>
+      <Tiles label={s.tilesLabel}>
+        <Tile label={s.tileQuoted} value={perCurrency('quoted')} sub={s.tileQuotedSub(p.quotes_issued)} />
+        <Tile label={s.tileWon} value={perCurrency('won')} sub={s.tileWonSub(p.won)} />
+        <Tile label={s.tileLost} value={String(p.lost)} sub={s.tileLostSub} />
+        <Tile label={s.tileNext} value={b.next_followup ? date(b.next_followup) : '—'} sub={b.next_followup ? (nextOverdue ? s.tileNextOverdue : b.next_action ?? '') : s.tileNextNone} subTone={nextOverdue ? 'danger' : undefined} />
+      </Tiles>
 
-      {/* Buyer CRM: stage, lead source, what they want, next action; then quote performance */}
-      <BuyerPipelineCard b={b} />
-
-      <Card className="p-4">
-        <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{s.details}</h2>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <Fact label={f.address} value={location} />
-          {b.type === 'export' ? (
-            <>
-              <Fact label={f.country} value={b.country} />
-              <Fact label={f.currency} value={b.default_currency} />
-              <Fact label={f.incoterm} value={b.default_incoterm} />
-              <Fact label={f.port} value={b.default_port} />
-            </>
-          ) : (
-            <>
-              <Fact label={f.gstin} value={b.gstin} />
-              <Fact label={f.state} value={b.state} />
-              <Fact label={f.stateCode} value={b.state_code} />
-            </>
-          )}
-          <Fact label={f.phone} value={b.phone} />
-          <Fact label={f.email} value={b.email} />
-          {b.notes && <div className="sm:col-span-2"><Fact label={s.notes} value={b.notes} /></div>}
-        </dl>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setEditing(true)}>{s.edit}</Button>
-          {!confirming && <Button variant="secondary" onClick={() => setConfirming(true)}>{b.archived ? s.restore : s.archive}</Button>}
-        </div>
-        {confirming && (
-          <div role="alertdialog" aria-label={b.archived ? s.restoreQuestion : s.archiveQuestion} className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3">
-            <p className="font-semibold text-forest-900">{b.archived ? s.restoreQuestion : s.archiveQuestion}</p>
-            <p className="mt-1 text-base text-fg-secondary">{b.archived ? s.restoreExplain : s.archiveExplain}</p>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-              <Button variant={b.archived ? 'primary' : 'danger'} className="flex-1" loading={archive.isPending} onClick={() => archive.mutate(!b.archived)}>
-                {b.archived ? s.restoreYes : s.archiveYes}
-              </Button>
-              <Button variant="secondary" className="flex-1" disabled={archive.isPending} onClick={() => setConfirming(false)}>{s.keep}</Button>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start">
+        <div className="min-w-0 space-y-4">
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+              <h2 className="text-[17px] font-bold leading-6 text-ink">{s.quotesTitle}</h2>
+              {canEdit && <Link to={`/quotes/new?buyer=${b.id}`} className="tap inline-flex items-center gap-1 rounded-lg px-2 text-sm font-bold text-paprika hover:bg-surface-hover"><Plus className="h-4 w-4" aria-hidden />{t.quotes.newQuote}</Link>}
             </div>
-          </div>
-        )}
-        <p className="mt-3 text-sm text-fg-muted">{s.noDeleteNote}</p>
-      </Card>
+            {quotes.length === 0 ? <EmptyState title={s.noQuotes} /> : <ul className="mt-2 divide-y divide-line pb-2">{quotes.map((q) => <QuoteRow key={q.id} q={q} link={canEdit} />)}</ul>}
+          </Card>
 
-      <Card>
-        <h2 className="px-4 pt-4 text-[17px] font-bold leading-6 text-ink">{s.quotesTitle}</h2>
-        {quotes.length === 0 ? <EmptyState title={s.noQuotes} /> : <ul className="mt-2 divide-y divide-cream-200 pb-2">{quotes.map((q) => <QuoteRow key={q.id} q={q} />)}</ul>}
-      </Card>
+          {hasRoute('GET', '/inquiries') && <BuyerInquiries buyerId={b.id} />}
 
-      <BuyerInquiries buyerId={b.id} />
+          {hasRoute('GET', '/samples') && <BuyerSamples buyerId={b.id} />}
 
-      <BuyerSamples buyerId={b.id} />
+          <BuyerOrders buyerId={b.id} />
 
-      <BuyerOrders buyerId={b.id} />
+          <Card className="p-4">
+            <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{s.activityTitle}</h2>
+            {activities.length === 0 ? <p className="text-base text-ink-muted">{s.noActivity}</p> : (
+              <ol className="space-y-3">
+                {activities.map((a) => (
+                  <li key={a.id} className="border-l-2 border-paprika pl-3">
+                    <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
+                      <span className="font-bold text-ink">{t.common.activityKind[a.kind]}</span>
+                      <span>{dateTime(a.happened_at)}</span>
+                      {a.user_name && <span>{s.by} {a.user_name}</span>}
+                      {a.quote_id && a.quote_no && (canEdit ? <Link to={`/quotes/${a.quote_id}`} className="font-bold text-paprika underline">{a.quote_no}</Link> : <span className="font-bold text-ink">{a.quote_no}</span>)}
+                    </div>
+                    {a.body && <p className="mt-0.5 whitespace-pre-line break-words text-base text-ink">{a.body}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
 
-      <Card className="p-4">
-        <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{s.activityTitle}</h2>
-        {activities.length === 0 ? <p className="text-base text-fg-muted">{s.noActivity}</p> : (
-          <ol className="space-y-3">
-            {activities.map((a) => (
-              <li key={a.id} className="border-l-2 border-gold-500 pl-3">
-                <div className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
-                  <span className="font-semibold text-forest-900">{t.common.activityKind[a.kind]}</span>
-                  <span>{dateTime(a.happened_at)}</span>
-                  {a.user_name && <span>{s.by} {a.user_name}</span>}
-                  {a.quote_id && a.quote_no && <Link to={`/quotes/${a.quote_id}`} className="font-semibold text-forest-800 underline">{a.quote_no}</Link>}
+        <div className="min-w-0 space-y-4">
+          <Card className="p-4">
+            <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{s.details}</h2>
+            <dl className="divide-y divide-line-soft">
+              <Fact label={f.address} value={location} />
+              {b.type === 'export' ? (
+                <>
+                  <Fact label={f.country} value={b.country} />
+                  <Fact label={f.currency} value={b.default_currency} />
+                  <Fact label={f.incoterm} value={b.default_incoterm} />
+                  <Fact label={f.port} value={b.default_port} />
+                </>
+              ) : (
+                <>
+                  <Fact label={f.gstin} value={b.gstin} />
+                  <Fact label={f.state} value={b.state} />
+                  <Fact label={f.stateCode} value={b.state_code} />
+                </>
+              )}
+              <Fact label={f.phone} value={b.phone} />
+              <Fact label={f.email} value={b.email} />
+              {b.notes && <Fact label={s.notes} value={b.notes} />}
+            </dl>
+            {canEdit && <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => setEditing(true)}>{s.edit}</Button>
+              {!confirming && <Button variant="secondary" onClick={() => setConfirming(true)}>{b.archived ? s.restore : s.archive}</Button>}
+            </div>}
+            {confirming && canEdit && (
+              <div role="alertdialog" aria-label={b.archived ? s.restoreQuestion : s.archiveQuestion} className="mt-4 rounded-lg border border-warning bg-warning-bg p-3">
+                <p className="font-bold text-ink">{b.archived ? s.restoreQuestion : s.archiveQuestion}</p>
+                <p className="mt-1 text-base text-ink-secondary">{b.archived ? s.restoreExplain : s.archiveExplain}</p>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <Button variant={b.archived ? 'primary' : 'danger'} className="flex-1" loading={archive.isPending} onClick={() => archive.mutate(!b.archived)}>
+                    {b.archived ? s.restoreYes : s.archiveYes}
+                  </Button>
+                  <Button variant="secondary" className="flex-1" disabled={archive.isPending} onClick={() => setConfirming(false)}>{s.keep}</Button>
                 </div>
-                {a.body && <p className="mt-0.5 whitespace-pre-line break-words text-base text-ink">{a.body}</p>}
-              </li>
-            ))}
-          </ol>
-        )}
-      </Card>
+              </div>
+            )}
+            <p className="mt-3 text-sm text-ink-muted">{s.noDeleteNote}</p>
+          </Card>
+
+          {/* Buyer CRM: stage, lead source, what they want, next action; then quote performance */}
+          <BuyerPipelineCard b={b} />
+        </div>
+      </div>
 
       {/*
       Edit sheet: the form saves itself with PATCH /buyers/:id; onSaved just closes it and refreshes
       this page's data.
       */}
-      <Sheet wide open={editing} onClose={() => setEditing(false)} title={f.editTitle}>
+      <Sheet wide open={editing && canEdit} onClose={() => setEditing(false)} title={f.editTitle}>
         <BuyerForm
           initial={buyer}
           onCancel={() => setEditing(false)}

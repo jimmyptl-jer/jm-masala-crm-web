@@ -24,7 +24,7 @@ export function BuyerSamples({ buyerId }: { buyerId: string }) {
       {query.isPending ? <Spinner label={s.loading} /> : query.isError ? <div className="p-4"><ErrorNote error={query.error} onRetry={() => void query.refetch()} /></div> : rows.length === 0 ? <EmptyState title={s.buyerSection.none} /> : (
         <ul className="mt-2 divide-y divide-line pb-2">{rows.map((x) => <li key={x.id}>
           <Link to={`/samples/${x.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-surface-hover">
-            <span><span className="font-mono text-xs font-semibold text-slate-600">{x.sample_code}</span> <span className="font-semibold text-ink">{x.product_name}</span> <span className="text-sm text-slate-600">· {s.grams(x.weight_g)} · {date(x.requested_at)}</span></span>
+            <span><span className="font-mono text-xs font-semibold text-ink-secondary">{x.sample_code}</span> <span className="font-semibold text-ink">{x.product_name}</span> <span className="text-sm text-ink-secondary">· {s.grams(x.weight_g)} · {date(x.requested_at)}</span></span>
             <span className="flex gap-1.5"><SampleStatusPill status={x.status} /><SampleResultPill result={x.result} /></span>
           </Link></li>)}</ul>
       )}

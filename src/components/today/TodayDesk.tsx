@@ -9,11 +9,12 @@ import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Tile, Tiles } from '@/components/today/DeskBits';
 import { Card } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { ChaseRow } from '@/lib/chase';
 import { hasRoute } from '@/lib/config';
-import { money } from '@/lib/format';
+import { money, moneyShort } from '@/lib/format';
 import { useBuyerSummary, useProducts } from '@/lib/hooks';
 import type { ApprovalRow, BuyerEmail, CurrencyTotal, Dashboard, Stage } from '@/lib/types';
 import { t } from '@/strings';
@@ -22,7 +23,7 @@ const c = t.today;
 const d = c.desk;
 
 /** "₹9,84,000" or "$12,400 · ₹3,20,000" when there is more than one currency (never added across currencies). */
-const totals = (rows: CurrencyTotal[] | undefined) => (rows && rows.length ? rows.map((r) => money(r.total, r.currency)).join(' · ') : null);
+const totals = (rows: CurrencyTotal[] | undefined) => (rows && rows.length ? rows.map((r) => moneyShort(r.total, r.currency)).join(' · ') : null);
 
 /** Badge colours of the "Needs you" kinds. */
 const KIND: Record<string, string> = { payment: 'bg-danger-bg text-danger-ink', reply: 'bg-info-bg text-info-ink', quote: 'bg-pi-bg text-pi-ink', followup: 'bg-warning-bg text-warning-ink' };
@@ -58,7 +59,7 @@ export function TodayDesk({ greeting, chase, dash, onSearch }: { greeting: strin
   const items: Item[] = [
     ...(toConfirm > 0 ? [{ kind: 'payment' as const, title: d.payTitle(toConfirm), sub: d.paySub, to: '/payments', action: d.payAction, primary: true }] : []),
     ...mails.slice(0, 3).map((m) => ({ kind: 'reply' as const, title: m.subject, sub: d.replySub(m.buyer_name ?? m.to, m.created_by_name), to: '/approvals', action: d.review })),
-    ...quotes.slice(0, 3).map((q) => ({ kind: 'quote' as const, title: d.quoteTitle(q.buyer_name ?? '', q.draft?.lines.map((l) => l.product_name).join(', ') ?? ''), sub: q.draft ? `${money(q.draft.grand_total, q.draft.currency)} · ${d.waitingOk}` : d.waitingOk, to: '/approvals', action: d.review })),
+    ...quotes.slice(0, 3).map((q) => ({ kind: 'quote' as const, title: d.quoteTitle(q.buyer_name ?? '', q.draft?.lines.map((l) => l.product_name).join(', ') ?? ''), sub: q.draft ? `${moneyShort(q.draft.grand_total, q.draft.currency)} · ${d.waitingOk}` : d.waitingOk, to: '/approvals', action: d.review })),
     ...overdue.slice(0, 3).map((r) => ({ kind: 'followup' as const, title: r.buyer.company_name, sub: r.label, to: r.quoteId ? `/quotes/${r.quoteId}` : `/buyers/${r.buyer.id}`, action: d.open })),
   ];
   const rated = products.filter((p) => p.ref_rate_inr || p.ref_rate_usd).slice(0, 4);
@@ -66,66 +67,66 @@ export function TodayDesk({ greeting, chase, dash, onSearch }: { greeting: strin
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date());
 
   return (
-    <div className="space-y-[18px]">
+    <div className="space-y-4 sm:space-y-[18px]">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-[13px] text-ink-muted">{dateLine}</p>
-          <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight text-ink">{greeting}</h1>
+          <h1 className="mt-1 break-words text-2xl font-black leading-tight tracking-tight text-ink sm:text-[28px]">{greeting}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onSearch} className="flex h-[38px] w-[300px] max-w-full items-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-left text-sm text-ink-placeholder hover:border-ink-placeholder">
-            <Search className="h-4 w-4" aria-hidden />{d.searchPlaceholder}
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <button type="button" onClick={onSearch} className="tap flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3.5 text-left text-sm text-ink-placeholder hover:border-ink-placeholder sm:w-[300px] sm:flex-none">
+            <Search className="h-4 w-4 shrink-0" aria-hidden /><span className="truncate">{d.searchPlaceholder}</span>
           </button>
-          <Link to="/inquiries/new" className="tap inline-flex h-[38px] items-center rounded-lg bg-brandgreen px-3.5 text-[13px] font-semibold text-white hover:bg-brandgreen-700">{d.newInquiry}</Link>
+          <Link to="/inquiries/new" className="tap inline-flex items-center justify-center rounded-lg bg-paprika px-3.5 text-[13px] font-bold text-white hover:bg-paprika-700">{d.newInquiry}</Link>
         </div>
       </div>
 
-      <section aria-label={c.kpiLabel} className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
-        <Tile to="/approvals" label={d.tileOk} value={String(waiting)} sub={d.tileOkSub(mails.length, quotes.length)} gold={waiting > 0} />
+      <Tiles label={c.kpiLabel}>
+        <Tile to="/approvals" label={d.tileOk} value={String(waiting)} sub={d.tileOkSub(mails.length, quotes.length)} accent={waiting > 0} />
         <Tile to="/follow-ups" label={d.tileFollow} value={String(overdue.length)} sub={overdue.slice(0, 2).map((r) => r.buyer.company_name.split(' ')[0]).join(' · ') || d.none} />
         <Tile to="/quotes?status=sent" label={d.tileOpen} value={totals(dash?.open_value) ?? '—'} sub={dash?.open_value ? d.tileOpenSub(dash.open_value.reduce((n, r) => n + r.count, 0)) : d.notLive} />
-        <Tile to="/payments" label={d.tileAwaited} value={totals(dash?.payments?.awaited) ?? (dash?.payments ? money('0', 'INR') : '—')} sub={dash?.payments ? d.tileAwaitedSub(dash.payments.awaited.reduce((n, r) => n + r.count, 0)) : d.notLive} />
-      </section>
+        <Tile to="/payments" label={d.tileAwaited} value={totals(dash?.payments?.awaited) ?? (dash?.payments ? moneyShort('0', 'INR') : '—')} sub={dash?.payments ? d.tileAwaitedSub(dash.payments.awaited.reduce((n, r) => n + r.count, 0)) : d.notLive} />
+      </Tiles>
 
-      <div className="flex flex-wrap items-start gap-[18px]">
-        <Card className="min-w-0 flex-[2_1_520px] px-5 py-[18px]">
-          <div className="flex items-center justify-between"><h2 className="text-[17px] font-semibold text-ink">{d.needsYou}</h2><Link to="/approvals" className="text-[13px] font-semibold text-brandgreen hover:underline">{d.openInbox}</Link></div>
+      <div className="flex flex-wrap items-start gap-4 sm:gap-[18px]">
+        <Card className="min-w-0 flex-[2_1_520px] px-4 py-4 sm:px-5 sm:py-[18px]">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[17px] font-bold text-ink">{d.needsYou}</h2><Link to="/approvals" className="tap inline-flex items-center text-[13px] font-bold text-paprika hover:underline">{d.openInbox}</Link></div>
           {items.length === 0 ? <p className="mt-3 border-t border-line-soft pt-4 text-sm text-ink-muted">{d.allClear}</p> : (
-            <ul className="mt-2.5">
+            <ul className="mt-1.5">
               {items.map((it, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-t border-line-soft py-3.5">
+                <li key={i} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-line-soft py-3">
                   <span className={clsx('rounded-md px-2 py-1 text-[11px] font-bold uppercase tracking-[0.06em]', KIND[it.kind])}>{d.kind[it.kind]}</span>
-                  <div className="min-w-0 flex-[1_1_260px]"><p className="truncate text-[14.5px] font-semibold text-ink">{it.title}</p><p className="mt-0.5 truncate text-[13px] text-ink-muted">{it.sub}</p></div>
-                  <Link to={it.to} className={clsx('tap inline-flex h-9 items-center rounded-lg border px-3.5 text-[13px] font-semibold', it.primary ? 'border-brandgreen bg-brandgreen text-white hover:bg-brandgreen-700' : 'border-brandgreen text-brandgreen hover:bg-brandgreen-50')}>{it.action}</Link>
+                  <div className="min-w-0 flex-[1_1_220px]"><p className="break-words text-[14.5px] font-bold text-ink">{it.title}</p><p className="mt-0.5 break-words text-[13px] text-ink-muted">{it.sub}</p></div>
+                  <Link to={it.to} className={clsx('tap inline-flex items-center justify-center rounded-lg border px-3.5 text-[13px] font-bold', it.primary ? 'border-paprika bg-paprika text-white hover:bg-paprika-700' : 'border-paprika text-paprika hover:bg-paprika-50')}>{it.action}</Link>
                 </li>
               ))}
             </ul>
           )}
         </Card>
 
-        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-[18px]">
-          <Card className="px-5 py-[18px]">
-            <div className="flex items-center justify-between"><h2 className="text-[17px] font-semibold text-ink">{d.rates}</h2><Link to="/daily-rates" className="text-[13px] font-semibold text-brandgreen hover:underline">{d.update}</Link></div>
-            <ul className="mt-2.5 text-sm">
+        <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 sm:gap-[18px]">
+          <Card className="px-4 py-4 sm:px-5 sm:py-[18px]">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[17px] font-bold text-ink">{d.rates}</h2><Link to="/daily-rates" className="tap inline-flex items-center text-[13px] font-bold text-paprika hover:underline">{d.update}</Link></div>
+            <ul className="mt-1.5 text-sm">
               {[...rated, ...unrated].map((p) => (
-                <li key={p.id} className="flex justify-between gap-3 border-t border-line-soft py-2">
-                  <span className="truncate text-ink">{p.name}{p.grade ? ` · ${p.grade}` : ''}</span>
+                <li key={p.id} className="flex items-start justify-between gap-3 border-t border-line-soft py-2.5">
+                  <span className="min-w-0 break-words font-bold text-ink">{p.name}{p.grade ? <span className="font-normal text-ink-muted">{` · ${p.grade}`}</span> : ''}</span>
                   {p.ref_rate_inr || p.ref_rate_usd
-                    ? <b className="whitespace-nowrap tabular-nums text-ink">{p.ref_rate_inr ? money(p.ref_rate_inr, 'INR') : money(p.ref_rate_usd, 'USD')}/kg</b>
-                    : <b className="whitespace-nowrap text-harvest-600">{d.blankRate}</b>}
+                    ? <b className="shrink-0 text-right tabular-nums text-ink">{p.ref_rate_inr ? money(p.ref_rate_inr, 'INR') : money(p.ref_rate_usd, 'USD')}/kg</b>
+                    : <b className="shrink-0 text-warning-ink">{d.blankRate}</b>}
                 </li>
               ))}
             </ul>
             <p className="mt-2 text-xs text-ink-muted">{d.ratesNote}</p>
           </Card>
           {summary && (
-            <Card className="px-5 py-[18px]">
-              <h2 className="text-[17px] font-semibold text-ink">{d.pipeline}</h2>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <Card className="px-4 py-4 sm:px-5 sm:py-[18px]">
+              <h2 className="text-[17px] font-bold text-ink">{d.pipeline}</h2>
+              <div className="mt-3 grid auto-rows-fr grid-cols-3 gap-2 text-center">
                 {GROUPS.map((g) => (
-                  <Link key={g.key} to="/pipeline" className={clsx('rounded-lg px-1 py-2.5 hover:opacity-90', g.tone)}>
-                    <div className="text-xl font-bold text-ink">{g.stages.reduce((n, st) => n + (summary.stages[st] ?? 0), 0)}</div>
-                    <div className="text-[11.5px]">{d.groups[g.key]}</div>
+                  <Link key={g.key} to="/pipeline" className={clsx('flex min-h-[56px] flex-col justify-center rounded-lg px-1 py-2.5 hover:opacity-90', g.tone)}>
+                    <div className="text-xl font-black text-ink">{g.stages.reduce((n, st) => n + (summary.stages[st] ?? 0), 0)}</div>
+                    <div className="break-words text-[11.5px] leading-tight">{d.groups[g.key]}</div>
                   </Link>
                 ))}
               </div>
@@ -134,15 +135,5 @@ export function TodayDesk({ greeting, chase, dash, onSearch }: { greeting: strin
         </div>
       </div>
     </div>
-  );
-}
-
-function Tile({ to, label, value, sub, gold }: { to: string; label: string; value: string; sub: string; gold?: boolean }) {
-  return (
-    <Link to={to} className="block rounded-xl border border-line bg-surface px-[18px] py-4 shadow-card transition-colors hover:bg-surface-hover">
-      <p className="text-[12.5px] font-semibold text-ink-muted">{label}</p>
-      <p className="mt-1 truncate text-[28px] font-bold leading-9 tabular-nums text-ink">{value}</p>
-      <p className={clsx('truncate text-[12.5px]', gold ? 'text-harvest-600' : 'text-ink-muted')}>{sub}</p>
-    </Link>
   );
 }

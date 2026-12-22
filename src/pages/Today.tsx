@@ -112,12 +112,12 @@ export default function Today() {
     <div className="space-y-5">
       <TodayDesk greeting={c.greeting(dayPart(), name)} chase={chase} dash={dash.data} onSearch={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))} />
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-        <h2 className="text-[17px] font-semibold text-ink">{c.followTitle}<span className="ml-2 text-sm font-normal text-ink-muted">{loading ? ' ' : c.summary(left, waiting)}</span></h2>
-        <div className="flex items-center gap-2">
+        <h2 className="min-w-0 text-[17px] font-bold text-ink">{c.followTitle}<span className="block text-sm font-normal text-ink-muted sm:ml-2 sm:inline">{loading ? ' ' : c.summary(left, waiting)}</span></h2>
+        <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label={c.scopeLabel} className="inline-flex rounded-lg border border-line bg-surface p-0.5">
             {(['me', 'team'] as const).map((s) => (
               <button key={s} type="button" aria-pressed={scope === s} onClick={() => setScope(s)}
-                className={clsx('tap rounded-md px-4 text-sm font-semibold', scope === s ? 'bg-brandgreen text-white' : 'text-ink-secondary hover:bg-surface-hover')}>{s === 'me' ? c.scopeMe : c.scopeTeam}</button>
+                className={clsx('tap rounded-md px-4 text-sm font-semibold', scope === s ? 'bg-paprika text-white' : 'text-ink-secondary hover:bg-surface-hover')}>{s === 'me' ? c.scopeMe : c.scopeTeam}</button>
             ))}
           </div>
           {logOn && <Button variant="secondary" onClick={() => setSheet({ mode: 'log' })}>{c.logContact}</Button>}
@@ -147,7 +147,7 @@ export default function Today() {
             <div role="tabpanel" id="today-panel" aria-labelledby={`tab-${tab}`}>
               {tab === 'chase' && (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
                     <h2 id="chase-h" className="text-[17px] font-bold leading-6 text-ink">{c.chaseTitle}</h2>
                     <div role="group" aria-label={c.filtersLabel} className="flex flex-wrap gap-1">
                       {FILTERS.map((f) => (
@@ -163,19 +163,19 @@ export default function Today() {
               )}
               {tab === 'overdue' && (
                 <>
-                  <div className="px-5 py-4"><h2 className="text-[17px] font-bold leading-6 text-ink">{c.overdueTitle}</h2><p className="text-sm text-ink-muted">{c.overdueHint}</p></div>
+                  <div className="px-4 py-4 sm:px-5"><h2 className="text-[17px] font-bold leading-6 text-ink">{c.overdueTitle}</h2><p className="text-sm text-ink-muted">{c.overdueHint}</p></div>
                   <ChaseTable rows={overdueRows} onDone={logOn ? (r) => setSheet({ mode: 'done', buyer: r.buyer, quoteId: r.quoteId }) : undefined} onQuote={(b) => navigate(`/quotes/new?buyer=${b.id}`)} />
                 </>
               )}
               {tab === 'new' && (
                 <>
-                  <div className="px-5 py-4"><h2 className="text-[17px] font-bold leading-6 text-ink">{c.newTitle}</h2><p className="text-sm text-ink-muted">{c.newHint}</p></div>
+                  <div className="px-4 py-4 sm:px-5"><h2 className="text-[17px] font-bold leading-6 text-ink">{c.newTitle}</h2><p className="text-sm text-ink-muted">{c.newHint}</p></div>
                   <NewEnquiriesPanel buyers={newBuyers} onQuote={(b) => navigate(`/quotes/new?buyer=${b.id}`)} />
                 </>
               )}
               {tab === 'cold' && (
                 <>
-                  <div className="px-5 py-4"><h2 className="text-[17px] font-bold leading-6 text-ink">{c.coldTitle}</h2><p className="text-sm text-ink-muted">{c.coldHint}</p></div>
+                  <div className="px-4 py-4 sm:px-5"><h2 className="text-[17px] font-bold leading-6 text-ink">{c.coldTitle}</h2><p className="text-sm text-ink-muted">{c.coldHint}</p></div>
                   <ColdPanel rows={cold} />
                 </>
               )}
@@ -186,33 +186,33 @@ export default function Today() {
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             {/* product demand */}
             <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-card" aria-labelledby="demand-h">
-              <div className="flex items-center justify-between gap-2 px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
                 <h2 id="demand-h" className="text-[17px] font-bold leading-6 text-ink">{c.demandTitle}</h2>
-                <Link to="/products" className="text-sm font-bold text-paprika hover:underline">{c.editPrices}</Link>
+                <Link to="/products" className="tap inline-flex items-center text-sm font-bold text-paprika hover:underline">{c.editPrices}</Link>
               </div>
               {demand.length === 0 ? (
                 <div className="border-t border-line px-5 py-8"><EmptyState title={c.demandEmpty}>{c.demandEmptyHint}</EmptyState></div>
               ) : (
                 <table className="w-full text-[13.5px]">
                   <thead className="border-y border-line bg-surface-muted">
-                    <tr className="h-9 text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted"><th className="px-5 text-left">{c.colProduct}</th><th className="px-3 text-left">{c.colDemand}</th><th className="px-5 text-right">{c.colOffer}</th></tr>
+                    <tr className="h-9 text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted"><th className="px-3 text-left sm:px-5">{c.colProduct}</th><th className="px-2 text-left sm:px-3">{c.colDemand}</th><th className="px-3 text-right sm:px-5">{c.colOffer}</th></tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {demand.map((d) => (
                       <tr key={d.name} className="h-[60px]">
-                        <td className="px-5"><div className="font-bold text-ink">{d.name}</div><div className="text-xs text-ink-muted">{c.buyers(d.n)}</div></td>
-                        <td className="px-3"><div className="flex items-center gap-3"><div className="h-1.5 w-full max-w-[12rem] overflow-hidden rounded-full bg-surface-muted"><div className="h-full rounded-full bg-paprika" style={{ width: `${(d.n / maxDemand) * 100}%` }} /></div><span className="w-6 tabular-nums text-ink-secondary">{d.n}</span></div></td>
-                        <td className="px-5 text-right">{d.product ? <><div className="num font-bold text-ink">{money(d.product.ref_rate_usd, 'USD')}</div><div className="text-xs text-ink-muted">{c.perUnit('KG')}</div></> : <span className="text-xs text-ink-muted">{c.noPrice}</span>}</td>
+                        <td className="px-3 sm:px-5"><div className="break-words font-bold text-ink">{d.name}</div><div className="text-xs text-ink-muted">{c.buyers(d.n)}</div></td>
+                        <td className="px-2 sm:px-3"><div className="flex items-center gap-2 sm:gap-3"><div className="h-1.5 w-full max-w-[12rem] overflow-hidden rounded-full bg-surface-muted"><div className="h-full rounded-full bg-paprika" style={{ width: `${(d.n / maxDemand) * 100}%` }} /></div><span className="w-6 tabular-nums text-ink-secondary">{d.n}</span></div></td>
+                        <td className="px-3 text-right sm:px-5">{d.product ? <><div className="num font-bold text-ink">{money(d.product.ref_rate_usd, 'USD')}</div><div className="text-xs text-ink-muted">{c.perUnit('KG')}</div></> : <span className="text-xs text-ink-muted">{c.noPrice}</span>}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               )}
-              <p className="border-t border-line px-5 py-3 text-xs text-ink-muted">{c.demandNote}</p>
+              <p className="border-t border-line px-4 py-3 text-xs text-ink-muted sm:px-5">{c.demandNote}</p>
             </section>
 
             {/* going cold */}
-            <section className="rounded-xl border border-line bg-surface p-5 shadow-card" aria-labelledby="cold-h">
+            <section className="rounded-xl border border-line bg-surface p-4 shadow-card sm:p-5" aria-labelledby="cold-h">
               <h2 id="cold-h" className="text-[17px] font-bold leading-6 text-ink">{c.coldTitle}</h2>
               {cold.length === 0 ? (
                 <div className="mt-3"><EmptyState title={c.coldEmpty}>{c.coldEmptyHint}</EmptyState></div>
@@ -223,10 +223,10 @@ export default function Today() {
                     return (
                       <li key={b.id} className="flex items-center gap-3 py-3">
                         <div className="min-w-0 flex-1">
-                          <Link to={`/buyers/${b.id}`} className="block truncate font-bold text-ink hover:underline">{b.company_name}</Link>
-                          <p className="truncate text-sm text-ink-muted">{[b.country ?? b.state, wantsOf(b)[0]].filter(Boolean).join(' · ')}</p>
+                          <Link to={`/buyers/${b.id}`} className="block break-words font-bold text-ink hover:underline">{b.company_name}</Link>
+                          <p className="break-words text-sm text-ink-muted">{[b.country ?? b.state, wantsOf(b)[0]].filter(Boolean).join(' · ')}</p>
                         </div>
-                        <span className={clsx('text-sm font-bold tabular-nums', days >= 30 ? 'text-danger-ink' : 'text-warning-ink')}>{c.coldDays(days)}</span>
+                        <span className={clsx('shrink-0 text-sm font-bold tabular-nums', days >= 30 ? 'text-danger-ink' : 'text-warning-ink')}>{c.coldDays(days)}</span>
                         <IconAction href={wa ? waLink(wa, c.waMessage(b.contact_name ?? b.company_name, wantsOf(b)[0] ?? null)) : undefined} disabled={!wa} label={c.whatsappAria(b.company_name)} tint newTab><MessageCircle className="h-4 w-4" aria-hidden /></IconAction>
                       </li>
                     );

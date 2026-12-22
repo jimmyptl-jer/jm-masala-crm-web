@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { Package } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { money } from '@/lib/format';
+import { StatTile } from '@/components/ui';
 import { productPhoto } from '@/lib/productPhotos';
 import type { Product } from '@/lib/types';
 import { t } from '@/strings';
@@ -32,25 +33,19 @@ export function group(rows: Product[]): Group[] {
 export function Thumb({ src, name, className }: { src: string | null; name: string; className?: string }) {
   return src
     ? <img src={src} alt={s.imageAlt(name)} loading="lazy" className={clsx('object-cover', className)} />
-    : <div className={clsx('grid place-items-center bg-forest-50 text-forest-900/30', className)} aria-hidden><Package className="h-8 w-8" /></div>;
+    : <div className={clsx('grid place-items-center bg-surface-muted text-ink-placeholder', className)} aria-hidden><Package className="h-8 w-8" /></div>;
 }
 
-/** One of the four numbers at the top. */
-export function Stat({ icon, label, value, sub, tint }: { icon: ReactNode; label: string; value: string | number; sub: string; tint: string }) {
-  return (
-    <div className="glass-panel flex min-h-[96px] items-center gap-3 p-4">
-      <span className={clsx('grid h-11 w-11 shrink-0 place-items-center rounded-2xl [&>svg]:h-5 [&>svg]:w-5', tint)}>{icon}</span>
-      <div className="min-w-0">
-        <div className="text-sm font-medium text-slate-600">{label}</div>
-        <div className="mt-0.5 text-2xl font-bold leading-none tracking-tight text-crm-ink tabular-nums">{value}</div>
-        <div className="mt-1 truncate text-xs text-slate-500">{sub}</div>
-      </div>
-    </div>
-  );
+/**
+ * One of the four numbers at the top: the shared StatTile (components/ui.tsx), so the helper text wraps instead of being cut off
+ * on a phone and a date value stays readable. `tint` is kept for the callers and no longer used.
+ */
+export function Stat({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string | number; sub: string; tint?: string }) {
+  return <StatTile icon={icon} label={label} value={value} sub={sub} />;
 }
 
 export const Fact = ({ label, value }: { label: string; value?: string | null }) => (
-  <div className="grid grid-cols-[8rem_1fr] gap-3 py-1.5 text-sm"><dt className="text-slate-500">{label}</dt><dd className="min-w-0 break-words font-medium text-slate-800">{value || s.notProvided}</dd></div>
+  <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-1.5 text-sm"><dt className="text-ink-muted">{label}</dt><dd className="min-w-0 break-words font-medium text-ink">{value || s.notProvided}</dd></div>
 );
 
 export const refLine = (p: Product) => [p.ref_rate_usd && `${s.refUsd} ${money(p.ref_rate_usd, 'USD')}`, p.ref_rate_inr && `${s.refInr} ${money(p.ref_rate_inr, 'INR')}`].filter(Boolean).join(' · ');

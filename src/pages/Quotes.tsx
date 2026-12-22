@@ -2,7 +2,9 @@
  * Quotations list, route `/quotes` (alias `/quotations`; see web/src/router.tsx). See everything at a glance,
  * filter, and open a quotation. Layout follows DESIGN_SYSTEM.md and docs/UI-SCREENS.md.
  *
- * API: GET /quotes (paged, react-query infinite key ['quotes', filters]); one GET /quotes?limit=1 per status card for
+ * Tiles: waiting for approval (GET /approvals), sent and open with the API's open value, expiring in 3 days and won this month
+ * (GET /dashboard). Status chips with counts filter the list; the table has a Product column.
+ * API: GET /quotes (paged, react-query infinite key ['quotes', filters]); one GET /quotes?limit=1 per status chip for
  * the counts (key ['quotes', 'count', ...], so any quote change refreshes them); GET /quotes/export.xlsx (download); GET /buyers and GET /products for the
  * Country and Product filters; GET /quotes/:id (to duplicate) and the PDF link (useful for "Download PDF").
  * Filters live in the URL: ?status=&period=&from=&to=&product_id=&country=&q=. Period defaults to the current Indian
@@ -13,16 +15,17 @@
  * filtered in the browser (the cards then count from those rows).
  */
 import clsx from 'clsx';
-import { useInfiniteQuery, useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Download, FilePlus2, MoreHorizontal, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, api, qs } from '@/lib/api';
-import { date, money, todayIST } from '@/lib/format';
+import { date, moneyShort, todayIST } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts } from '@/lib/hooks';
-import type { QuoteDetail, QuoteList, QuoteListRow, QuoteStatus } from '@/lib/types';
+import type { Dashboard, QuoteDetail, QuoteList, QuoteListRow, QuoteStatus } from '@/lib/types';
 import { Button, EmptyState, ErrorNote, PageHeader, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { DuplicateSheet } from '@/components/quote/DuplicateSheet';
+import { Chips, Tile, Tiles } from '@/components/today/DeskBits';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { QuoteRow } from '@/components/quote/QuoteRow';
 import { RouterButton, usePdfFetcher } from '@/components/quote/shared';
@@ -36,7 +39,7 @@ const COUNTRY_LIMIT = 500;
 /** The five status cards. `value` is the API status filter ('' = all). */
 const CARDS: { value: QuoteStatus | ''; label: string; tone: string }[] = [
   { value: '', label: s.cardAll, tone: 'text-accent-ink' },
-  { value: 'draft', label: s.cardDraft, tone: 'text-fg-secondary' },
+  { value: 'draft', label: s.cardDraft, tone: 'text-ink-secondary' },
   { value: 'sent', label: s.cardSent, tone: 'text-info-ink' },
   { value: 'won', label: s.cardAccepted, tone: 'text-success-ink' },
   { value: 'expired', label: s.cardExpired, tone: 'text-danger-ink' },
@@ -63,7 +66,7 @@ function RowMenu({ q }: { q: QuoteListRow }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const label = q.number ?? s.draftNumber;
-  const item = 'flex w-full items-center rounded-md px-3 py-2 text-left text-sm hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-fg-placeholder disabled:hover:bg-transparent';
+  const item = 'flex w-full items-center rounded-md px-3 py-2 text-left text-sm hover:bg-surface-hover disabled:cursor-not-allowed disabled:text-ink-placeholder disabled:hover:bg-transparent';
 
   const duplicate = async () => {
     setOpen(false);
@@ -103,7 +106,7 @@ function RowMenu({ q }: { q: QuoteListRow }) {
   return (
     <div className="relative" onClick={(e) => e.stopPropagation()}>
       <button type="button" aria-label={s.menuLabel(label)} aria-expanded={open} disabled={busy} onClick={() => setOpen((v) => !v)}
-        className="tap grid place-items-center rounded-lg text-fg-muted hover:bg-surface-muted"><MoreHorizontal className="h-4 w-4" /></button>
+        className="tap grid place-items-center rounded-lg text-ink-muted hover:bg-surface-muted"><MoreHorizontal className="h-4 w-4" /></button>
       {open && (
         <>
           <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
@@ -122,12 +125,12 @@ function RowMenu({ q }: { q: QuoteListRow }) {
 
 /** Valid-until cell: the date, orange when 3 days or fewer remain, red when expired. */
 function Valid({ q, today }: { q: QuoteListRow; today: string }) {
-  if (!q.valid_until) return <span className="text-fg-placeholder">{'—'}</span>;
+  if (!q.valid_until) return <span className="text-ink-placeholder">{'—'}</span>;
   const left = daysBetween(today, q.valid_until);
   const expired = q.status === 'expired' || left < 0;
   const soon = !expired && left <= 3 && (q.status === 'sent' || q.status === 'negotiating');
   return (
-    <div className={clsx(expired ? 'text-danger-ink' : soon ? 'text-warning-ink' : 'text-fg-secondary')}>
+    <div className={clsx(expired ? 'text-danger-ink' : soon ? 'text-warning-ink' : 'text-ink-secondary')}>
       <div className={clsx((expired || soon) && 'font-bold')}>{date(q.valid_until)}</div>
       {expired ? <div className="text-xs">{s.expiredWord}</div> : soon ? <div className="text-xs">{s.inDays(left)}</div> : null}
     </div>
@@ -152,6 +155,11 @@ export default function Quotes() {
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
+  // the tiles: GET /dashboard (open, expiring, won this month) and GET /approvals (waiting for an OK), each only when its route is live
+  const dashOn = hasRoute('GET', '/dashboard');
+  const approvalsOn = hasRoute('GET', '/approvals');
+  const dash = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dashboard>('/dashboard'), enabled: dashOn });
+  const approvals = useQuery({ queryKey: ['approvals'], queryFn: () => api.get<{ data: unknown[]; total: number }>('/approvals'), enabled: approvalsOn });
   const status = params.get('status') ?? '';
   const productId = params.get('product_id') ?? '';
   const country = params.get('country') ?? '';
@@ -244,7 +252,7 @@ export default function Quotes() {
 
   const open = (q: QuoteListRow) => navigate(q.latest_state === 'draft' && q.quote_no === null ? `/quotes/${q.id}/edit` : `/quotes/${q.id}`);
   // on a phone two filters share a row and a long option never makes the page wider than the screen
-  const ctl = 'h-11 min-w-0 max-w-full basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
+  const ctl = 'h-11 min-w-0 max-w-full basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
 
   return (
     <div className="space-y-4">
@@ -255,30 +263,30 @@ export default function Quotes() {
           <>
             {hasRoute('POST', '/inquiries/draft-quotes') && <Button variant="secondary" onClick={() => draftAll.mutate()} loading={draftAll.isPending}>{!draftAll.isPending && <FilePlus2 className="h-4 w-4" aria-hidden />}{s.draftFromInquiries}</Button>}
             {hasRoute('GET', '/quotes/export.xlsx') && <Button variant="secondary" onClick={() => void exportXlsx()} loading={exporting} disabled={exporting}>{!exporting && <Download className="h-4 w-4" aria-hidden />}{s.export}</Button>}
-            <RouterButton to="/quotes/new" variant="gold">{s.newQuotation}</RouterButton>
           </>
         )}
+        action={<RouterButton to="/quotes/new">{s.newQuotation}</RouterButton>}
       />
 
-      {/* status cards: count each; the active card is brand brown with white text; click to filter */}
-      <div role="group" aria-label={s.cardsLabel} className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-        {CARDS.map((c, i) => {
-          const active = status === c.value;
-          return (
-            <button key={c.value || 'all'} type="button" aria-pressed={active} onClick={() => setParam({ status: c.value })}
-              className={clsx('tap rounded-xl border p-4 text-left shadow-card transition-colors', active ? 'border-paprika bg-paprika text-white' : 'border-line bg-surface hover:border-line-strong')}>
-              <span className={clsx('block text-[11px] font-bold uppercase tracking-[0.06em]', active ? 'text-paprika-100' : c.tone)}>{c.label}</span>
-              <span className="mt-1 block text-[28px] font-bold leading-8 tabular-nums">{countOf(i)}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* figures from GET /dashboard and GET /approvals (counts and the API's own totals; nothing is added up here) */}
+      <Tiles label={s.tilesLabel}>
+        <Tile to="/approvals" label={s.tileWaiting} value={approvals.data ? String(approvals.data.total) : '—'} sub={approvalsOn ? s.tileWaitingSub : s.notLive} accent={!!approvals.data?.total} />
+        <Tile onClick={() => setParam({ status: 'sent' })} pressed={status === 'sent'} label={s.tileOpen} value={dash.data ? String(dash.data.counts.awaiting_reply + dash.data.counts.negotiating) : '—'}
+          sub={dash.data ? (dash.data.open_value?.length ? dash.data.open_value.map((r) => moneyShort(r.total, r.currency)).join(' · ') : s.tileOpenSub(dash.data.counts.negotiating)) : s.notLive} />
+        <Tile label={s.tileExpiring} value={dash.data ? String(dash.data.expiring.length) : '—'} to={dash.data?.expiring[0] ? `/quotes/${dash.data.expiring[0].id}` : undefined}
+          sub={dash.data ? (dash.data.expiring[0] ? `${dash.data.expiring[0].buyer_name}, ${date(dash.data.expiring[0].valid_until)}` : s.tileExpiringNone) : s.notLive} subTone={dash.data?.expiring.length ? 'warn' : undefined} />
+        <Tile onClick={() => setParam({ status: 'won' })} pressed={status === 'won'} label={s.tileWon} value={dash.data ? String(dash.data.counts.won_this_month) : '—'} sub={dash.data ? s.tileWonSub(dash.data.counts.lost_this_month) : s.notLive} />
+      </Tiles>
+
+      {/* status chips with counts (the same filter as the Status dropdown) */}
+      <Chips label={s.cardsLabel} value={status as QuoteStatus | ''} onChange={(v) => setParam({ status: v })}
+        items={CARDS.map((c, i) => ({ value: c.value, label: c.label, count: countOf(i) }))} />
 
       {/* filter bar */}
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-[220px] flex-1">
           <span className="sr-only">{s.searchLabel}</span>
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.searchPlaceholder} className={clsx(ctl, 'w-full pl-9')} />
         </label>
         <select aria-label={s.statusFilter2} value={status} onChange={(e) => setParam({ status: e.target.value })} className={ctl}>
@@ -295,7 +303,7 @@ export default function Quotes() {
         </select>
         <label className="relative">
           <span className="sr-only">{s.period}</span>
-          <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" aria-hidden />
+          <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" aria-hidden />
           <select value={period} onChange={(e) => setParam({ period: e.target.value === 'fy' ? '' : e.target.value, from: '', to: '' })} className={clsx(ctl, 'pl-9')}>
             <option value="fy">{s.periodFy(fy.label)}</option>
             <option value="lfy">{s.periodLastFy(lastFy.label)}</option>
@@ -333,21 +341,22 @@ export default function Quotes() {
       {rows.length > 0 && (
         <>
           {/* wide screens: a table; click a row to open it */}
-          <div className="glass-panel hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[760px] text-left text-[13.5px]">
+          <div className="card hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[880px] text-left text-[13.5px]">
               <thead className="bg-surface-muted">
-                <tr className="text-[11px] font-bold uppercase tracking-[0.06em] text-fg-muted">
-                  <th className="px-4 py-2.5">{s.colQuoteNo}</th><th className="px-4 py-2.5">{s.colBuyer}</th>
+                <tr className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted">
+                  <th className="px-4 py-2.5">{s.colQuoteNo}</th><th className="px-4 py-2.5">{s.colBuyer}</th><th className="px-4 py-2.5">{s.colProduct}</th>
                   <th className="px-4 py-2.5 text-right">{s.colValue}</th><th className="px-4 py-2.5">{s.colValid}</th><th className="px-4 py-2.5">{s.colStatus}</th><th className="w-10 px-2 py-2.5"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((q) => (
                   <tr key={q.id} tabIndex={0} onClick={() => open(q)} onKeyDown={(e) => { if (e.key === 'Enter') open(q); }}
-                    aria-label={s.rowAria(q.number ?? s.draftNumber, q.buyer_name)} className="cursor-pointer align-top hover:bg-brand-50 focus-visible:bg-brand-50">
-                    <td className="px-4 py-3"><div className="font-bold text-fg">{q.number ?? s.draftNumber}</div><div className="max-w-[16rem] truncate text-xs text-fg-muted">{q.products || s.noProducts}</div></td>
-                    <td className="px-4 py-3"><Link to={`/buyers/${q.buyer_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-fg hover:text-crm-blue hover:underline">{q.buyer_name}</Link><div className="text-xs text-fg-muted">{countryOf.get(q.buyer_id) || '—'}</div></td>
-                    <td className="num whitespace-nowrap px-4 py-3 font-bold text-fg">{money(q.grand_total, q.currency)}</td>
+                    aria-label={s.rowAria(q.number ?? s.draftNumber, q.buyer_name)} className="cursor-pointer align-top hover:bg-surface-hover focus-visible:bg-surface-hover">
+                    <td className="px-4 py-3"><div className="whitespace-nowrap font-bold text-ink">{q.number ?? s.draftNumber}</div>{q.latest_state === 'draft' && q.quote_no ? <div className="text-xs text-warning-ink">{s.revisionDraft}</div> : null}</td>
+                    <td className="px-4 py-3"><Link to={`/buyers/${q.buyer_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-ink hover:text-paprika hover:underline">{q.buyer_name}</Link><div className="text-xs text-ink-muted">{countryOf.get(q.buyer_id) || '—'}</div></td>
+                    <td className="px-4 py-3 text-ink-secondary">{q.products || <span className="text-ink-muted">{s.noProducts}</span>}</td>
+                    <td className="num whitespace-nowrap px-4 py-3 font-bold text-ink">{moneyShort(q.grand_total, q.currency)}</td>
                     <td className="px-4 py-3"><Valid q={q} today={today} /></td>
                     <td className="px-4 py-3"><StatusBadge status={q.status} /></td>
                     <td className="px-2 py-2"><RowMenu q={q} /></td>
@@ -361,7 +370,7 @@ export default function Quotes() {
           <ul className="grid gap-3 md:hidden">{rows.map((q) => <li key={q.id}><QuoteRow q={q} /></li>)}</ul>
 
           <div className="flex flex-col items-center gap-2">
-            <p className="text-sm text-fg-muted" aria-live="polite">{s.showing(rows.length, total)}{clientMode && ` · ${s.countryNote}`}</p>
+            <p className="text-sm text-ink-muted" aria-live="polite">{s.showing(rows.length, total)}{clientMode && ` · ${s.countryNote}`}</p>
             {!clientMode && list.hasNextPage && (
               <Button variant="secondary" className="w-full max-w-xs" onClick={() => void list.fetchNextPage()} loading={list.isFetchingNextPage}>{s.loadMore}</Button>
             )}

@@ -40,8 +40,8 @@ export function TermsEditor({ title, items, onChange, errors }:
     onChange(next);
   };
   return (
-    <fieldset className="space-y-3 rounded-lg border border-forest-900/15 p-3">
-      <legend className="px-1 text-lg font-semibold text-forest-900">{title}</legend>
+    <fieldset className="space-y-3 rounded-lg border border-line p-3">
+      <legend className="px-1 text-lg font-semibold text-ink">{title}</legend>
       {items.length === 0 && <p className="text-sm text-fg-muted">{s.noTerms}</p>}
       {items.map((line, i) => (
         <div key={i} className="space-y-1">

@@ -52,4 +52,13 @@ export const inquiries = {
     open: 'Open buyer', noMessage: 'No message recorded.', noNotes: 'No notes.',
   },
   buyerTab: { title: 'Inquiries', none: 'No inquiries from this buyer yet.', add: 'New inquiry' },
+  // trade desk layout of the list
+  addButton: '+ New inquiry',
+  chipsLabel: 'Inquiry status', chipAll: 'All', chipOpen: 'Open',
+  allColumns: 'All columns', fewerColumns: 'Fewer columns',
+  colInquiry: 'Inquiry', colProductGrade: 'Product and grade', colQty: 'Qty',
+  draftAll: 'Draft quotes for open',
+  draftsMade: (n: number, skipped: number, left: number) => n || skipped
+    ? `${n} draft quote(s) made${skipped ? `, ${skipped} inquiry(ies) skipped (open them to see why)` : ''}${left ? `, ${left} more waiting: run it again` : ''}. Check each draft, then send it for approval.`
+    : 'Every open inquiry already has a quote.',
 } as const;

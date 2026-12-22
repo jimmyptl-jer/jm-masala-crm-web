@@ -114,7 +114,7 @@ function LogForm({ onClose, quoteId, subtitle, initialKind = 'call' }: Props) {
       }
     >
       <div className="space-y-3">
-        {subtitle && <p className="text-sm text-fg-secondary">{t.quoteDetail.log.forQuote(subtitle)}</p>}
+        {subtitle && <p className="text-sm text-ink-secondary">{t.quoteDetail.log.forQuote(subtitle)}</p>}
 
         <div>
           <div id="log-kind" className="mb-1 text-sm font-medium text-forest-900">{t.quoteDetail.log.kind}</div>
@@ -124,7 +124,7 @@ function LogForm({ onClose, quoteId, subtitle, initialKind = 'call' }: Props) {
                 key={k} type="button" role="radio" aria-checked={kind === k} disabled={save.isPending}
                 onClick={() => setKind(k)}
                 className={clsx('tap flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-sm font-semibold',
-                  kind === k ? 'border-forest-900 bg-forest-900 text-white' : 'border-forest-900/25 bg-white text-forest-900 hover:bg-forest-50')}
+                  kind === k ? 'border-forest-900 bg-forest-900 text-white' : 'border-forest-900/25 bg-white text-forest-900 hover:bg-paprika-50')}
               >
                 {ACTIVITY_ICON[k]}
                 {kindLabel[k]}
@@ -139,7 +139,7 @@ function LogForm({ onClose, quoteId, subtitle, initialKind = 'call' }: Props) {
         />
 
         <div>
-          <div className="mb-1 text-sm text-fg-muted">{t.quoteDetail.log.followupHint}</div>
+          <div className="mb-1 text-sm text-ink-muted">{t.quoteDetail.log.followupHint}</div>
           <FollowupPicker value={next} onChange={setNext} error={fieldErr.next_followup} />
         </div>
 

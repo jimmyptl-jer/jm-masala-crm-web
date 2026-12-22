@@ -22,8 +22,8 @@ export default function SampleEdit() {
   const back = id ? `/samples/${id}` : '/samples';
   return (
     <div className="space-y-4">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-slate-600">
-        <Link to="/samples" className="inline-flex items-center gap-1 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.title}</Link>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-ink-secondary">
+        <Link to="/samples" className="inline-flex min-h-tap items-center gap-1 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.title}</Link>
         {query.data && <><span aria-hidden>/</span><Link to={back} className="hover:underline">{query.data.sample_code}</Link></>}
       </nav>
       <PageHeader title={id ? s.editTitle : s.addTitle} subtitle={id ? s.editSub : s.addSub} />

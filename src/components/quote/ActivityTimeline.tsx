@@ -32,7 +32,7 @@ export function ActivityTimeline({ activities, onLog }: { activities: Activity[]
       </div>
       <Card>
         {activities.length === 0 ? (
-          <p className="p-4 text-sm text-fg-muted">{d.activityEmpty}</p>
+          <p className="p-4 text-sm text-ink-muted">{d.activityEmpty}</p>
         ) : (
           <ol className="divide-y divide-cream-200">
             {activities.map((a) => (
@@ -41,7 +41,7 @@ export function ActivityTimeline({ activities, onLog }: { activities: Activity[]
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-semibold text-forest-900">{t.common.activityKind[a.kind]}</div>
                   <p className="whitespace-pre-line break-words text-base text-ink">{a.body}</p>
-                  <div className="mt-0.5 text-xs text-fg-muted">
+                  <div className="mt-0.5 text-xs text-ink-muted">
                     {dateTime(a.happened_at)}{a.user_name ? ` · ${d.by(a.user_name)}` : ''}
                   </div>
                 </div>

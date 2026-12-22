@@ -20,12 +20,12 @@ export default function ProductEdit() {
   const back = product ? `/products/${encodeURIComponent(product)}` : '/products';
   return (
     <div className="space-y-4">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-slate-600">
-        <Link to="/products" className="inline-flex items-center gap-1 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.title}</Link>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-ink-secondary">
+        <Link to="/products" className="inline-flex min-h-tap items-center gap-1 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{s.title}</Link>
         {product && <><span aria-hidden>/</span><Link to={back} className="hover:underline">{product}</Link></>}
       </nav>
       <PageHeader title={product ? `${s.editTitle}: ${product}` : s.addProductTitle} subtitle={product ? s.editProductSub : s.addProductSub} />
-      <div className="glass-panel p-4 md:p-6">
+      <div className="card p-4 md:p-6">
         <ProductForm
           name={product}
           onCancel={() => navigate(back)}

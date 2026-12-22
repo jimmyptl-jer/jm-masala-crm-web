@@ -5,6 +5,8 @@
  * All dates are shown in India time (NFR-12). Used by almost every screen: money/qty/date/dateTime for
  * display, todayIST/addDays for follow-ups, digits/waLink for WhatsApp and phone links (BuyerDetail, quote
  * sharing).
+ * Screens show money with moneyShort() ('₹8,43,150', no decimals); printed documents and money() keep 2 decimals. Dates read
+ * '22 Dec 2026' (date()).
  * Calls no API and no react-query keys.
  */
 
@@ -29,6 +31,37 @@ export function money(value: string | null | undefined, currency?: string | null
     : i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const body = `${neg ? '-' : ''}${grouped}.${f.padEnd(2, '0').slice(0, 2)}`;
   return opts.symbol === false || !currency ? body : `${currency} ${body}`;
+}
+
+/** Western digit grouping: '1234567' -> '1,234,567'. */
+const groupWestern = (i: string) => i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** Indian digit grouping: '843150' -> '8,43,150', '12345678' -> '1,23,45,678'. */
+const groupIndian = (i: string) => (i.length > 3 ? `${i.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${i.slice(-3)}` : i);
+
+/**
+ * Money on SCREENS (owner's UI rules, 22 Dec 2026): whole units with a currency sign, no decimals. INR uses the rupee sign and
+ * Indian grouping ('843150.40' -> '₹8,43,150'); USD 'US$ 12,345'; any other code 'EUR 1,200'; no currency gives just the number.
+ * Printed documents keep 2 decimals: use money() there. Display only: the API's decimal string is rounded half up to whole units
+ * as text (no floating point, no sums), so it never changes what the API calculated.
+ * @param value — decimal string from the API; null, undefined or '' give '—'. @param currency — ISO code, default 'INR'.
+ */
+export function moneyShort(value: string | null | undefined, currency: string | null = 'INR'): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const neg = value.startsWith('-');
+  const [rawInt = '0', frac = ''] = (neg ? value.slice(1) : value).split('.');
+  let int = rawInt.replace(/^0+(?=\d)/, '') || '0';
+  if ((frac[0] ?? '0') >= '5') {
+    // round half up on the digits: add one to the last digit and carry
+    const d = int.split('');
+    let k = d.length - 1;
+    while (k >= 0 && d[k] === '9') { d[k] = '0'; k -= 1; }
+    if (k < 0) d.unshift('1'); else d[k] = String(Number(d[k]) + 1);
+    int = d.join('');
+  }
+  const body = currency === 'INR' ? groupIndian(int) : groupWestern(int);
+  const sign = neg && int !== '0' ? '-' : '';
+  const prefix = currency === 'INR' ? '₹' : currency === 'USD' ? 'US$ ' : currency ? `${currency} ` : '';
+  return `${sign}${prefix}${body}`;
 }
 
 /** Quantity without trailing zeros. */

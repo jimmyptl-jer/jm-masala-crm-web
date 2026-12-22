@@ -68,8 +68,8 @@ export function SearchSelect({ label, value, options, onChange, placeholder = 'C
         {(id) => (
           <button
             id={id} type="button" disabled={disabled} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-invalid={!!error}
-            className={clsx('flex min-h-tap w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left text-base disabled:bg-cream-100',
-              error ? 'border-red-600' : 'border-forest-900/25')}
+            className={clsx('flex min-h-tap w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left text-base disabled:bg-surface-muted',
+              error ? 'border-red-600' : 'border-line-input')}
           >
             <span className={clsx('min-w-0 truncate', !selected && 'text-fg-muted')}>
               {selected ? <>{selected.label}{selected.sub && <span className="ml-2 text-sm text-fg-muted">{selected.sub}</span>}</> : placeholder}
@@ -85,7 +85,7 @@ export function SearchSelect({ label, value, options, onChange, placeholder = 'C
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-muted" aria-hidden />
           <input
             ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder}
-            className="min-h-tap w-full rounded-lg border border-forest-900/25 bg-white py-2 pl-9 pr-3 text-base focus:border-gold-600 focus:outline-none focus:ring-2 focus:ring-gold-500/40"
+            className="min-h-tap w-full rounded-lg border border-line-input bg-white py-2 pl-9 pr-3 text-base focus:border-paprika focus:outline-none focus:ring-2 focus:ring-paprika/20"
           />
         </div>
         {onAddNew && (
@@ -94,13 +94,13 @@ export function SearchSelect({ label, value, options, onChange, placeholder = 'C
             <Plus className="h-4 w-4" aria-hidden /> {addNewLabel}
           </button>
         )}
-        <ul role="listbox" className="divide-y divide-cream-200 overflow-hidden rounded-lg border border-cream-200 bg-white">
+        <ul role="listbox" className="divide-y divide-line-soft overflow-hidden rounded-lg border border-line bg-white">
           {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-fg-muted">{emptyText}</li>}
           {shown.map((o) => (
             <li key={o.value} role="option" aria-selected={o.value === value}>
               <button type="button" disabled={o.disabled}
                 onClick={() => { onChange(o.value); setOpen(false); }}
-                className={clsx('tap w-full px-3 py-2.5 text-left hover:bg-forest-50 disabled:opacity-40', o.value === value && 'bg-forest-50 font-semibold')}>
+                className={clsx('tap w-full px-3 py-2.5 text-left hover:bg-paprika-50 disabled:opacity-40', o.value === value && 'bg-paprika-50 font-semibold')}>
                 <div className="text-base text-ink">{o.label}</div>
                 {o.sub && <div className="text-sm text-fg-muted">{o.sub}</div>}
               </button>

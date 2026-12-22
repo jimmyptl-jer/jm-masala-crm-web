@@ -104,10 +104,10 @@ export function QuotePreview(props: Parameters<typeof buildDocData>[0]) {
       <div className="mb-2 flex justify-end">
         <Button variant="secondary" className="px-3 text-sm" onClick={() => window.print()}><Download className="h-4 w-4" aria-hidden />{s.previewDownload}</Button>
       </div>
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
         <ScaledPage><QuoteDocument data={data} /></ScaledPage>
       </div>
-      <p className="mt-2 text-xs text-slate-500">{s.previewPrintHint}</p>
+      <p className="mt-2 text-xs text-ink-muted">{s.previewPrintHint}</p>
       {/* full-size copy directly under <body>, shown only when printing (see index.css), so no parent can shift it */}
       {createPortal(<div className="quote-print-root"><QuoteDocument data={data} /></div>, document.body)}
     </div>

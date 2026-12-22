@@ -28,10 +28,10 @@ export default function CreateAdmin() {
   if (status.isPending) return <AuthShell title={s.title}><Spinner label={s.loading} /></AuthShell>;
   if (status.isError) return <AuthShell title={s.title}><ErrorNote error={status.error} onRetry={() => void status.refetch()} /></AuthShell>;
   if (sent) {
-    return <AuthShell title={s.sentTitle}><p role="status" className="mb-4 rounded-lg bg-forest-50 p-3 text-base text-forest-900">{s.linkSent}</p><Link to="/login" className="font-semibold text-paprika underline">{s.toSignIn}</Link></AuthShell>;
+    return <AuthShell title={s.sentTitle}><p role="status" className="mb-4 rounded-lg bg-success-bg p-3 text-[15px] text-success-ink">{s.linkSent}</p><Link to="/login" className="font-bold text-paprika underline hover:text-paprika-700">{s.toSignIn}</Link></AuthShell>;
   }
   if (!status.data.open) {
-    return <AuthShell title={s.closedTitle}><p className="mb-4 text-base text-fg-secondary">{s.closed}</p><Link to="/login" className="font-semibold text-paprika underline">{s.toSignIn}</Link></AuthShell>;
+    return <AuthShell title={s.closedTitle}><p className="mb-4 text-[15px] text-ink-secondary">{s.closed}</p><Link to="/login" className="font-bold text-paprika underline hover:text-paprika-700">{s.toSignIn}</Link></AuthShell>;
   }
 
   const submit = async (ev: FormEvent) => {
@@ -57,10 +57,10 @@ export default function CreateAdmin() {
   return (
     <AuthShell title={s.title}>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <p className="text-sm text-fg-secondary">{s.intro}</p>
+        <p className="text-sm text-ink-secondary">{s.intro}</p>
         <Input label={s.fullName} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} error={errors.fullName} />
         <Input label={s.email} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
-        {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-base text-red-900">{error}</p>}
+        {error && <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm font-bold text-danger-ink">{error}</p>}
         <Button type="submit" className="w-full" loading={busy}>{busy ? s.creating : s.create}</Button>
       </form>
     </AuthShell>

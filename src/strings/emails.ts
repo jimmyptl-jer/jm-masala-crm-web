@@ -23,4 +23,5 @@ export const emails = {
   confirmText: (to: string) => `It goes to ${to} from the business mailbox. This cannot be undone.`,
   approved: (to: string) => `E-mail sent to ${to}`,
   returned: 'E-mail returned',
+  statusWaiting: 'Waiting', statusFailed: 'Not sent',
 };

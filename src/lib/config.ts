@@ -1,8 +1,10 @@
 /**
  * The single switch that turns login off (AUTH_BYPASS). Read from the build-time variable VITE_AUTH_BYPASS.
  * Imported by auth/AuthProvider.tsx, components/Layout.tsx, lib/api.ts and pages/Login.tsx; each documents
- * what it does differently. Calls no API.
+ * what it does differently. Also holds the signed-in person's role for hasRoute (set by AuthProvider). Calls no API.
  */
+import { roleMayCall } from '@/lib/roles';
+import type { Role } from '@/lib/types';
 
 /**
  * True when VITE_AUTH_BYPASS is exactly the string 'true' (set in web/.env, see .env.example, or as a
@@ -47,6 +49,11 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/settings$/],
   ['PUT', /^\/settings$/],
   ['PUT', /^\/settings\/letterhead-print$/],
+  // the letterhead picture from Google Drive (Settings › Letterhead)
+  ['GET', /^\/settings\/letterhead-source$/],
+  ['PUT', /^\/settings\/letterhead-source$/],
+  ['GET', /^\/settings\/letterhead-source\/folder$/],
+  ['GET', /^\/settings\/letterhead-source\/preview\/(colour|bw)$/],
   ['*', /^\/fx-rate$/],
   ['GET', /^\/send-channels$/],
   // quotes: live totals, drafts, issue (with the PDF), the page and e-mail preview, the PDF and sending. Ids of the sample data are not 24 hex characters, so they stay on the sample data.
@@ -63,7 +70,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['*', /^\/orders(\?|$)/],
   ['GET', /^\/orders\/[0-9a-f]{24}$/],
   ['PUT', /^\/orders\/[0-9a-f]{24}\/pi$/],
-  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?paper=letterhead)?$/],
+  // the print preview's options, always sent in the order variant, copy, paper
+  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send)$/],
   ['PATCH', /^\/orders\/[0-9a-f]{24}\/status$/],
   // payments against an issued PI (record, correct, receive / reject, proof) and who still owes what
@@ -79,7 +87,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // domestic dispatch and the tax invoice
   ['GET', /^\/dispatch$/],
   ['*', /^\/orders\/[0-9a-f]{24}\/dispatch(\/done|\/files\/(weight_slip|lr_copy))?$/],
-  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send))?(\?paper=letterhead)?$/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send))?(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
   // administrators: the audit log and the daily backups
   ['GET', /^\/audit(\/events)?(\?|$)/],
   ['GET', /^\/backups\/status$/],
@@ -106,6 +114,15 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/team$/],
   ['GET', /^\/buyers\/summary$/],
   ['POST', /^\/buyers\/[0-9a-f]{24}\/activities$/],
+  // the CRM-wide search, reports, a buyer's payment figures and the order list as Excel (agent 5's routes, 22 Dec 2026)
+  ['GET', /^\/search(\?|$)/],
+  ['GET', /^\/reports\/(sales|conversion|payment-speed|lead-cost|pipeline)(\?|$)/],
+  ['GET', /^\/buyers\/[0-9a-f]{24}\/payment-stats$/],
+  ['GET', /^\/orders\/export\.xlsx(\?|$)/],
+  // delivery challan, payment receipt and statement of account (?variant=colour|bw, ?copy=…, statement ?from&to)
+  ['GET', /^\/orders\/[0-9a-f]{24}\/challan\/(document|pdf)(\?|$)/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/payments\/[0-9a-f]{24}\/receipt\/(document|pdf)(\?|$)/],
+  ['GET', /^\/buyers\/[0-9a-f]{24}\/statement\/(document|pdf)(\?|$)/],
 ];
 
 /** Path of the one-time administrator set-up screen (public). AuthProvider must not auto-request access while it is open. */
@@ -120,9 +137,15 @@ export const isLive = (method: string, path: string): boolean => LIVE_MODE && LI
 /** A well-formed id that matches the id patterns above; used to ask hasRoute about routes that carry an id. */
 export const PROBE_ID = '000000000000000000000000';
 
+/** The signed-in person's role, kept here so hasRoute can answer without React (AuthProvider sets it; null = nobody / not loaded yet). */
+let currentRole: Role | null = null;
+/** Called by AuthProvider whenever the profile changes. */
+export const setCurrentRole = (role: Role | null): void => { currentRole = role; };
+
 /**
- * Whether a screen may offer a feature that calls this route: always in sample-data mode, and in live mode only when the route is
- * in LIVE_ROUTES. Screens use it to hide controls whose API route does not exist yet; adding the route to LIVE_ROUTES turns them on.
+ * Whether a screen may offer a feature that calls this route: the route must exist (always in sample-data mode; in live mode only when
+ * it is in LIVE_ROUTES) AND the signed-in person's role may call it (lib/roles.ts, a mirror of the API's route table). Screens use it to
+ * hide controls whose route does not exist yet or that the role cannot use. Before the profile is loaded the role check is skipped.
  * @example hasRoute('PATCH', `/quotes/${PROBE_ID}/status`)
  */
-export const hasRoute = (method: string, path: string): boolean => !LIVE_MODE || isLive(method, path);
+export const hasRoute = (method: string, path: string): boolean => (!LIVE_MODE || isLive(method, path)) && (currentRole === null || roleMayCall(currentRole, method, path));

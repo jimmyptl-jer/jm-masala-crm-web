@@ -68,6 +68,14 @@ export const quotes = {
   filteredEmptyHint: 'Try another status, period or search.',
   clearAllFilters: 'Clear filters',
   countryNote: 'Country filter works on up to 500 quotations.',
+  // trade desk tiles and the Product column
+  tilesLabel: 'Quotation figures',
+  tileWaiting: 'Waiting for approval', tileWaitingSub: 'in Inbox & approvals',
+  tileOpen: 'Sent, open', tileOpenSub: (n: number) => (n === 1 ? '1 negotiating' : `${n} negotiating`),
+  tileExpiring: 'Expiring in 3 days', tileExpiringNone: 'none ending soon',
+  tileWon: 'Won this month', tileWonSub: (lost: number) => `${lost} lost this month`,
+  notLive: 'Not switched on yet',
+  colProduct: 'Product',
   // template preview
   tplTitle: 'Quotation template', tplSubtitle: 'Push data into the quotation and see it render.',
   tplHelp: 'The quotation is a template: it takes one data object (company, buyer, lines, totals, terms, bank) and draws the page. Edit the JSON on the left.',

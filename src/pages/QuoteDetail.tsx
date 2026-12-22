@@ -290,38 +290,38 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-base md:grid-cols-4">
           <div>
-            <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.buyer}</dt>
+            <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.buyer}</dt>
             <dd><Link to={`/buyers/${quote.buyer_id}`} className="font-semibold text-forest-800 underline">{quote.buyer.company_name}</Link></dd>
           </div>
           {quote.inquiry_id && (
             <div>
-              <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.fromInquiry}</dt>
-              <dd><Link to={`/inquiries/${quote.inquiry_id}`} className="font-semibold text-crm-blue underline">{d.openInquiry}</Link></dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.fromInquiry}</dt>
+              <dd><Link to={`/inquiries/${quote.inquiry_id}`} className="font-semibold text-paprika underline">{d.openInquiry}</Link></dd>
             </div>
           )}
           {quote.order && (
             <div>
-              <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.order}</dt>
-              <dd><Link to={`/orders/${quote.order.id}`} className="font-semibold text-crm-blue underline">{quote.order.order_no}</Link></dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.order}</dt>
+              <dd><Link to={`/orders/${quote.order.id}`} className="font-semibold text-paprika underline">{quote.order.order_no}</Link></dd>
             </div>
           )}
           {quote.status === 'lost' && quote.lost_reason && (
             <div className="col-span-2">
-              <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.lostBecause}</dt>
-              <dd className="text-red-800">{lostText(quote.lost_reason)}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.lostBecause}</dt>
+              <dd className="text-danger-ink">{lostText(quote.lost_reason)}</dd>
             </div>
           )}
           {quote.valid_until && (
             <div>
-              <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.validUntil}</dt>
+              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.validUntil}</dt>
               <dd>{date(quote.valid_until)}</dd>
             </div>
           )}
           {open && (
             <div>
-              <dt className="text-xs uppercase tracking-wide text-fg-muted">{d.nextFollowup}</dt>
+              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.nextFollowup}</dt>
               <dd className="flex flex-wrap items-center gap-x-2">
-                <span className={clsx(overdue && 'font-semibold text-red-700')}>
+                <span className={clsx(overdue && 'font-semibold text-danger-ink')}>
                   {quote.next_followup ? date(quote.next_followup) : d.noFollowup}{overdue && ` (${d.followupOverdue})`}
                 </span>
                 {can.followup && (
@@ -332,10 +332,10 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
               </dd>
             </div>
           )}
-          {quote.created_by_name && <p className="col-span-full text-sm text-fg-muted">{d.createdBy(quote.created_by_name)}</p>}
+          {quote.created_by_name && <p className="col-span-full text-sm text-ink-muted">{d.createdBy(quote.created_by_name)}</p>}
         </dl>
         {quote.warnings && quote.warnings.length > 0 && (
-          <div role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <div role="status" className="mt-3 rounded-lg bg-warning-bg p-3 text-sm text-amber-900">
             <div className="font-semibold">{d.warnings}</div>
             <ul className="list-disc pl-5">{quote.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
           </div>
@@ -347,7 +347,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         <Card className="space-y-3 border-gold-500 p-4">
           <div>
             <h2 className="text-[17px] font-bold leading-6 text-ink">{d.draftTitle}</h2>
-            <p className="text-base text-fg-secondary">{d.draftHint}</p>
+            <p className="text-base text-ink-secondary">{d.draftHint}</p>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <RouterButton to={`/quotes/${quote.id}/edit`}><Pencil className="h-4 w-4" aria-hidden />{d.editDraft}</RouterButton>
@@ -366,7 +366,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           <div>
             <h2 className="text-base font-semibold text-warning-ink">{t.approvals.waitingTitle}</h2>
             <p className="text-sm text-warning-ink">{t.approvals.waitingText(quote.approval.submitted_by_name, date(quote.approval.submitted_at))}</p>
-            {quote.approval.note && <p className="mt-1 text-sm text-fg">“{quote.approval.note}”</p>}
+            {quote.approval.note && <p className="mt-1 text-sm text-ink">“{quote.approval.note}”</p>}
           </div>
           <div className="flex gap-2">
             <RouterButton to="/approvals">{t.nav.approvals}</RouterButton>
@@ -468,7 +468,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           </div>
         }
       >
-        <p className="text-base text-fg-secondary">{d.deleteHint}</p>
+        <p className="text-base text-ink-secondary">{d.deleteHint}</p>
       </Sheet>
 
       <Sheet
@@ -480,7 +480,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           </div>
         }
       >
-        <p className="text-base text-fg-secondary">{d.discardHint(label)}</p>
+        <p className="text-base text-ink-secondary">{d.discardHint(label)}</p>
       </Sheet>
     </div>
   );

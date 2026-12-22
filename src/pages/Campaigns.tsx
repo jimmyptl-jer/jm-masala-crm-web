@@ -24,23 +24,25 @@ interface Detail extends Campaign { preview: { matched: number; to_send: number;
 const today = () => new Date().toISOString().slice(0, 10);
 const blank = () => ({ name: `Weekly update ${today()}`, subject: `Weekly rates and market update - ${today()}`, intro: '', include_price_list: true, own_products_only: true, audience: { countries: [], stages: [], products: [], only_uncontacted: false } as Audience });
 type Form = ReturnType<typeof blank>;
+/** Label colours per campaign status (status tints only). */
+const TONE: Record<string, string> = { pending: 'bg-warning-bg text-warning-ink', returned: 'bg-danger-bg text-danger-ink', sending: 'bg-info-bg text-info-ink', paused: 'bg-warning-bg text-warning-ink', done: 'bg-success-bg text-success-ink' };
 
 export default function Campaigns() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Campaign | 'new' | null>(null);
   const q = useQuery({ queryKey: ['campaigns'], queryFn: () => api.get<{ data: Campaign[] }>('/campaigns') });
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <PageHeader title={s.title} subtitle={s.subtitle} actions={<Button onClick={() => setEditing('new')}>{s.newCampaign}</Button>} />
       {q.isPending ? <Spinner /> : q.isError ? <ErrorNote error={q.error} onRetry={() => void q.refetch()} /> : !q.data.data.length ? <EmptyState title={s.empty}>{s.emptyHint}</EmptyState> : q.data.data.map((c) => (
-        <Card key={c.id} className="p-4">
-          <button type="button" onClick={() => setOpenId(c.id)} className="block w-full text-left">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-base font-semibold text-fg">{c.name}</span>
-              <span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium text-fg-secondary">{s.status[c.status] ?? c.status}</span>
+        <Card key={c.id} className="overflow-hidden">
+          <button type="button" onClick={() => setOpenId(c.id)} className="block w-full px-4 py-3.5 text-left transition-colors hover:bg-surface-hover md:px-5 md:py-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <span className="min-w-0 break-words text-base font-bold text-ink">{c.name}</span>
+              <span className={`whitespace-nowrap rounded-md px-2 py-0.5 text-[11.5px] font-bold ${TONE[c.status] ?? 'bg-surface-muted text-ink-secondary'}`}>{s.status[c.status] ?? c.status}</span>
             </div>
-            <div className="text-sm text-fg-muted">{c.subject}</div>
-            <div className="text-xs text-fg-muted">{s.by(c.created_by_name, dateTime(c.created_at))}{c.status === 'sending' || c.status === 'done' || c.status === 'paused' ? ` · ${s.sentCount(c.sent, c.failed)}` : ''}</div>
+            <div className="mt-0.5 break-words text-sm text-ink-secondary">{c.subject}</div>
+            <div className="mt-1 text-xs text-ink-muted">{s.by(c.created_by_name, dateTime(c.created_at))}{c.status === 'sending' || c.status === 'done' || c.status === 'paused' ? ` · ${s.sentCount(c.sent, c.failed)}` : ''}</div>
           </button>
         </Card>
       ))}
@@ -72,19 +74,19 @@ function EditSheet({ existing, onClose }: { existing: Campaign | null; onClose: 
         <Input label={s.name} hint={s.nameHint} value={f.name} maxLength={100} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <Input label={s.subject} value={f.subject} maxLength={200} onChange={(e) => setF({ ...f, subject: e.target.value })} />
         <Textarea label={s.intro} hint={s.introHint} value={f.intro} rows={10} maxLength={20000} onChange={(e) => setF({ ...f, intro: e.target.value })} />
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.include_price_list} onChange={(e) => setF({ ...f, include_price_list: e.target.checked })} />{s.includePrices}</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.own_products_only} disabled={!f.include_price_list} onChange={(e) => setF({ ...f, own_products_only: e.target.checked })} />{s.ownProducts}</label>
+        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-paprika" checked={f.include_price_list} onChange={(e) => setF({ ...f, include_price_list: e.target.checked })} />{s.includePrices}</label>
+        <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-paprika" checked={f.own_products_only} disabled={!f.include_price_list} onChange={(e) => setF({ ...f, own_products_only: e.target.checked })} />{s.ownProducts}</label>
         <div className="space-y-2 rounded-lg border border-line p-3">
           <div className="text-sm font-semibold">{s.audience}</div>
           <p className="text-xs text-fg-muted">{s.audienceHint}</p>
           <Input label={s.countries} value={countries} onChange={(e) => setCountries(e.target.value)} />
           <fieldset><legend className="mb-1 text-sm font-medium">{s.stages}</legend>
             <div className="flex flex-wrap gap-2">{STAGES.map((k) => (
-              <label key={k} className="flex items-center gap-1 rounded-full border border-line px-2 py-1 text-xs"><input type="checkbox" checked={f.audience.stages.includes(k)} onChange={() => toggleStage(k)} />{k.replace(/_/g, ' ')}</label>
+              <label key={k} className="flex min-h-10 items-center gap-1.5 rounded-full border border-line px-3 text-xs"><input type="checkbox" className="accent-paprika" checked={f.audience.stages.includes(k)} onChange={() => toggleStage(k)} />{k.replace(/_/g, ' ')}</label>
             ))}</div>
           </fieldset>
         </div>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
       </div>
     </Sheet>
   );

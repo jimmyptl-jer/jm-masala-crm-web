@@ -30,8 +30,8 @@ export default function AuditLog() {
   });
   const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
   return (
-    <div className="space-y-5">
-      <Link to="/settings" className="text-sm font-semibold text-brandgreen hover:underline">← {t.nav.settings}</Link>
+    <div className="space-y-4 md:space-y-5">
+      <Link to="/settings" className="inline-flex min-h-10 items-center text-[13px] font-semibold text-paprika hover:underline">← {t.nav.settings}</Link>
       <PageHeader title={s.title} subtitle={s.subtitle} />
       {!on ? <p className="rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{s.unavailable}</p> : (
         <>
@@ -45,20 +45,20 @@ export default function AuditLog() {
           </div>
           <Card className="overflow-hidden">
             {q.isPending ? <Spinner /> : q.isError ? <ErrorNote error={q.error} onRetry={() => void q.refetch()} /> : rows.length === 0 ? <div className="px-5 py-8"><EmptyState title={s.empty} /></div> : (
-              <div className="md:overflow-x-auto"><table className="rt w-full text-left text-[13.5px] md:min-w-[760px]">
+              <div className="p-3 md:overflow-x-auto md:p-0"><table className="rt w-full text-left text-[13.5px] md:min-w-[760px]">
                 <thead><tr className="border-b-[1.5px] border-line-strong text-xs font-semibold text-ink-muted"><th className="px-5 py-2">{s.colWhen}</th><th className="px-3 py-2">{s.colWho}</th><th className="px-3 py-2">{s.colAction}</th><th className="px-5 py-2">{s.colRecord}</th></tr></thead>
                 <tbody className="divide-y divide-line-soft">{rows.map((r) => (
                   <tr key={r.id} className="align-top">
                     <td className="whitespace-nowrap px-5 py-2.5 text-ink-secondary">{dateTime(r.at)}</td>
                     <td className="px-3 py-2.5 text-ink">{r.user_name ?? r.person_name ?? s.system}</td>
-                    <td className="px-3 py-2.5"><code className="rounded bg-surface-muted px-1.5 py-0.5 text-xs text-ink">{r.event}</code></td>
-                    <td className="px-5 py-2.5 text-xs text-ink-muted">{KEYS.filter((k) => r.fields[k] != null && r.fields[k] !== '').map((k) => `${k}: ${String(r.fields[k])}`).join(' · ')}</td>
+                    <td className="px-3 py-2.5"><code className="break-all rounded-md bg-surface-muted px-1.5 py-0.5 text-xs font-semibold text-ink-secondary">{r.event}</code></td>
+                    <td className="break-words px-5 py-2.5 text-xs text-ink-muted">{KEYS.filter((k) => r.fields[k] != null && r.fields[k] !== '').map((k) => `${k}: ${String(r.fields[k])}`).join(' · ')}</td>
                   </tr>
                 ))}</tbody>
               </table></div>
             )}
           </Card>
-          {q.hasNextPage && <Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{s.more}</Button>}
+          {q.hasNextPage && <Button variant="secondary" className="w-full sm:w-auto" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>{s.more}</Button>}
         </>
       )}
     </div>

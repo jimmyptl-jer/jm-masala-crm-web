@@ -1,5 +1,10 @@
 // strings for the buyers screens
 export const buyers = {
+  // buyer form messages shown while typing (components/BuyerForm.tsx); the patterns are the API's
+  formGstinPattern: 'A GST number has 15 characters: 2 digits, then 13 letters or digits.',
+  formGstinState: (got: string, code: string) => `The GST number starts with ${got} but the state code is ${code}.`,
+  formEmail: 'Enter a valid e-mail address.',
+  formWhatsappHint: 'With country code, e.g. +971…',
   title: 'Buyers',
   add: 'Add buyer',
   searchLabel: 'Search buyers',
@@ -50,4 +55,19 @@ export const buyers = {
   activityTitle: 'Activity',
   noActivity: 'Nothing has been logged for this buyer yet.',
   by: 'by',
+  // trade desk layout of the buyer page
+  actionsLabel: 'Buyer actions',
+  newInquiryButton: '+ New inquiry', newQuoteButton: '+ New quote', logActivity: 'Log activity',
+  tilesLabel: 'Buyer figures',
+  tileQuoted: 'Quoted', tileQuotedSub: (n: number) => (n === 1 ? '1 quote issued' : `${n} quotes issued`),
+  tileWon: 'Won', tileWonSub: (n: number) => (n === 1 ? '1 quote won' : `${n} quotes won`),
+  tileLost: 'Lost', tileLostSub: 'quotes lost',
+  tileNext: 'Next follow-up', tileNextNone: 'none set', tileNextOverdue: 'overdue',
+  // statement of account (accounts and administrators): pick the dates, then the print preview
+  statement: 'Statement', statementTitle: 'Statement of account',
+  statementFrom: 'From', statementTo: 'To', statementShow: 'Show statement',
+  statementHint: 'Starts on 1 April of this financial year by default. Up to 5 years at a time.',
+  statementBadRange: 'The From date must be on or before the To date.',
+  statementDoc: (buyer: string) => `Statement · ${buyer}`,
+  statementFile: (code: string, from: string, to: string) => `Statement-${code}-${from}-${to}`,
 };
