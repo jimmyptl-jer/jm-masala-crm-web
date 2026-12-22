@@ -24,7 +24,7 @@ export const dispatch = {
   ewayNotNeeded: 'E-way bill not needed (below the limit)',
   makeInvoice: 'Make tax invoice', invoiceTitle: 'Make the tax invoice?',
   invoiceText: 'It is numbered like JM/INV/001/26-27 and dated today, copies the PI lines, GST and total exactly, and cannot be changed or deleted afterwards. Transport is not on it.',
-  invoiceMade: (n: string) => `Tax invoice ${n} made`, invoicePdfFailed: (n: string, e: string) => `Tax invoice ${n} made. ${e}`,
+  invoiceMade: (n: string) => `Tax invoice ${n} made`,
   notPaidTitle: 'Payment not complete',
   needPaid: 'The tax invoice is made once the PI is fully paid and the payments are seen in the bank.',
   needAdmin: 'Accounts or an administrator makes the tax invoice.',

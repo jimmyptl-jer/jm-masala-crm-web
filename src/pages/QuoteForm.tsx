@@ -689,7 +689,6 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
         void qc.invalidateQueries({ queryKey: ['quote', id] });
         invalidateQuote(id);
         setIssueOpen(false);
-        if (res.pdf?.status === 'failed') { toast(s.issuedPdfFailed, 'error'); setGoto(`/quotes/${id}`); return; }
         if (choice === 'none') { toast(s.issued); setGoto(`/quotes/${id}`); return; }
         if (!channels[choice]) { toast(t.send.issuedShareNext); setGoto(`/quotes/${id}?share=1`); return; }
         try {

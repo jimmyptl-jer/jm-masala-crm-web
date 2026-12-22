@@ -308,6 +308,8 @@ export interface QuoteListRow {
   activity_at: string;
   /** ISO timestamp when the quote was created. */
   created_at: string;
+  /** True for a quotation recorded from an existing document with its own printed number (POST /quotes/record-existing); absent = false. */
+  external?: boolean;
 }
 /**
  * Paged answer of GET /quotes: `data` is the page of rows, `total` the full match count before paging, and
@@ -362,6 +364,8 @@ export type ContainerType = (typeof CONTAINER_TYPES)[number];
 export interface Revision {
   id: string;
   quote_id: string;
+  /** Recorded from an existing document with its printed number; rendered, printed and sent like any revision (absent = false). */
+  external?: boolean;
   /** Revision number: 0 for the original. */
   revision: number;
   /** Number printed for this revision (quote_no, plus '-R<n>' from revision 1); null until first issue. */
@@ -397,10 +401,6 @@ export interface Revision {
   terms: string[];
   /** The terms template they came from (the clauses are copied, so editing the template later changes nothing here). */
   terms_template_id?: string | null;
-  /** True when the PDF for this revision has been generated and can be fetched (see pdfUrl in lib/api.ts). */
-  pdf_ready: boolean;
-  /** The copy of this issued PDF in Google Drive (made by the API within a few minutes of issue); null until then or when Drive is off. */
-  drive_url?: string | null;
   /** ISO timestamp when issued; null for a draft. */
   issued_at: string | null;
   issued_by_name: string | null;
@@ -465,6 +465,8 @@ export interface QuoteDetail {
   approval?: QuoteApproval | null;
   quote_no: string | null;
   number: string | null;
+  /** A quotation recorded from an existing document with its own printed number (absent = false). */
+  external?: boolean;
   type: QuoteType;
   status: QuoteStatus;
   /** Reason the quote was lost (one of LostReason, or free text for 'other'); null otherwise. */
@@ -488,8 +490,6 @@ export interface QuoteDetail {
   activities: Activity[];
   /** Non-blocking messages from the save, such as a missing GST state code. Only on the save answers. */
   warnings?: string[];
-  /** Result of making the PDF. Only on the issue answer: a failed PDF does not fail the issue. */
-  pdf?: { status: 'ready' | 'failed'; error?: string };
   /** The finished quotation page and the e-mail Send will deliver, made by the API. Only on the save answers (POST /quotes, PUT /quotes/:id/draft). */
   document?: DocumentPreview;
 }
@@ -544,9 +544,31 @@ export interface DraftInput {
   discount?: string | null;
   notes?: string | null;
   terms?: string[];
-  /** The terms template to use; left out = the default for this deal. */
-  terms_template_id?: string;
+  /** The terms template to use; left out = the default for this deal; null = none (the record-existing forms send null with their own clauses). */
+  terms_template_id?: string | null;
   lines: DraftLineInput[];
+}
+
+/** Status a recorded existing quotation starts in (POST /quotes/record-existing). */
+export type RecordedQuoteStatus = 'sent' | 'negotiating' | 'won';
+/** Body of POST /quotes/record-existing (admin): the quote form plus the printed number, date and total; `terms` are the printed clauses, `terms_template_id` null. */
+export interface RecordQuoteInput extends DraftInput {
+  /** The number exactly as printed, e.g. 'JM/QT/2026/12/002'. */
+  number: string;
+  /** YYYY-MM-DD, not in the future. */
+  issued_on: string;
+  /** The grand total as printed (decimal text); the API refuses it when its own total differs. */
+  document_total: string;
+  status?: RecordedQuoteStatus;
+}
+/** Body of POST /orders/record-existing (admin): the PI's lines and terms plus its printed number, date and total, and the quotation it belongs to (or none). */
+export interface RecordPiInput extends DraftInput {
+  pi_number: string;
+  issued_on: string;
+  document_total: string;
+  tolerance_pct?: number;
+  quote_id?: string;
+  no_quote?: true;
 }
 
 /**
@@ -976,6 +998,8 @@ export interface TermsTemplate {
 export interface OrderRow {
   id: string; order_no: string; quote_number: string; quote_id: string; buyer_id: string; buyer_name: string | null; type: QuoteType; status: string;
   pi_no: string | null; pi_state: 'draft' | 'issued'; currency: string; grand_total: string; created_at: string; updated_at: string;
+  /** A PI recorded from an existing document with its own printed number (absent = false). */
+  external?: boolean;
   /** Paid and balance of the issued PI, worked out by the API (absent from older answers). */
   payment?: PaymentSummary;
   /** Domestic orders: the tax invoice number and the day the truck left (absent from older answers). */
@@ -1019,14 +1043,14 @@ export interface Dispatch {
 /** The GST tax invoice of a domestic order: every figure is the PI's own, from the API. */
 export interface TaxInvoice {
   number: string; date: string; issued_by_name: string; issued_at: string; currency: string; tax_mode: string; place_of_supply: string;
-  taxable_total: string; cgst_total: string; sgst_total: string; igst_total: string; gst_total: string; round_off: string; grand_total: string; amount_words: string; pdf_ready: boolean;
+  taxable_total: string; cgst_total: string; sgst_total: string; igst_total: string; gst_total: string; round_off: string; grand_total: string; amount_words: string;
 }
 /** What the dispatch still needs, worked out by the API. */
 export interface DispatchChecks {
   paid: boolean; eway_needed: boolean; eway_limit: string; invoiced: boolean; dispatched: boolean; ready_to_invoice: boolean; ready_to_dispatch: boolean; missing: string[];
 }
 /** GET /orders/:id/dispatch (also the answer of every dispatch action). */
-export interface DispatchBlock { order_id: string; status: string; dispatch: Dispatch | null; invoice: TaxInvoice | null; dispatch_checks: DispatchChecks | null; message: string | null; pdf?: { status: string; error?: string } }
+export interface DispatchBlock { order_id: string; status: string; dispatch: Dispatch | null; invoice: TaxInvoice | null; dispatch_checks: DispatchChecks | null; message: string | null }
 /** GET /dispatch */
 export interface DispatchRow {
   order_id: string; order_no: string; pi_no: string | null; invoice_no: string | null; status: string; buyer_id: string; buyer_name: string; buyer_place: string | null;
@@ -1064,8 +1088,12 @@ export interface BackupStatus { enabled: boolean; last_run_at: string | null; la
 export interface OrderDetailT {
   id: string; order_no: string; quote_id: string; quote_number: string; buyer_id: string; buyer_name: string | null; buyer_email: string | null; buyer_country: string | null; buyer_phone?: string | null;
   type: QuoteType; status: string; tolerance_pct: number; pi_no: string | null; created_by_name: string; created_at: string; updated_at: string;
+  /** A PI recorded from an existing document with its own printed number (POST /orders/record-existing); absent = false. */
+  external?: boolean;
   pi: {
-    state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; pdf_ready: boolean; drive_url?: string | null; currency: string; incoterm: string | null;
+    /** Recorded from an existing document; rendered, printed and sent like any PI (absent = false). */
+    external?: boolean;
+    state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; incoterm: string | null;
     port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
     freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
     lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];

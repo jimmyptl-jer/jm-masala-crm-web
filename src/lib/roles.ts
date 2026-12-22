@@ -79,7 +79,7 @@ const ROUTES: readonly Row[] = [
   ['GET', '/team', G.all], ['GET', '/send-channels', G.all], ['GET', '/settings', G.all],
   ['GET', '/fx-rate', G.office],
   ['PUT', '/fx-rate', G.admin], ['PUT', '/settings', G.admin], ['PUT', '/settings/letterhead-print', G.admin],
-  ['*', '/settings/letterhead-source', G.admin], ['*', '/settings/letterhead-source/*', G.admin],
+  ['*', '/settings/letterhead', G.admin], ['*', '/settings/letterhead/*', G.admin],
   ['*', '/users/*', G.admin], ['*', '/users', G.admin],
   ['*', '/audit/*', G.admin], ['*', '/audit', G.admin], ['*', '/backups/*', G.admin],
   ['*', '/price-calculator/*', G.admin], ['*', '/price-calculator', G.admin],
@@ -100,6 +100,8 @@ const ROUTES: readonly Row[] = [
   ['*', '/inbox', G.sales], ['*', '/inbox/*', G.sales],
   ['*', '/campaigns', G.sales], ['*', '/campaigns/*', G.sales],
   ['GET', '/terms-templates', G.sales], ['*', '/terms-templates', G.admin], ['*', '/terms-templates/*', G.admin],
+  // recording a quotation made outside the CRM, keeping its printed number: administrators only
+  ['POST', '/quotes/record-existing', G.admin],
   ['*', '/quotes', G.sales], ['*', '/quotes/*', G.sales],
   ['GET', '/approvals', G.sales],
   ['GET', '/dashboard', G.sales],
@@ -107,6 +109,8 @@ const ROUTES: readonly Row[] = [
   ['GET', '/products', G.all], ['GET', '/products/:id', G.all],
   ['GET', '/products/:id/rate-history', G.sales], ['GET', '/products/:id/price-hints', G.sales],
   ['*', '/products', G.admin], ['*', '/products/*', G.admin], ['PUT', '/daily-rates', G.admin],
+  // recording a PI made outside the CRM, keeping its printed number: administrators only
+  ['POST', '/orders/record-existing', G.admin],
   ['GET', '/commissions', G.accounts],
   ['GET', '/orders/:id/commission', G.accounts],
   ['POST', '/orders/:id/commission/payouts', G.accounts], ['DELETE', '/orders/:id/commission/payouts/:pid', G.accounts],

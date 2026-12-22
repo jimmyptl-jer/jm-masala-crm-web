@@ -128,7 +128,6 @@ export const quoteForm = {
   // messages
   draftSaved: 'Draft saved',
   issued: 'Quote issued',
-  issuedPdfFailed: 'The quote was issued, but the PDF could not be made. Open the quote and tap the PDF button to try again.',
   issueAfterSaveFailed: 'The draft was saved, but the quote was not issued.',
   fixHighlighted: 'Please fix the highlighted fields.',
   draftSavedIssueFailed: 'Draft saved. Fix the highlighted fields, then issue again.',

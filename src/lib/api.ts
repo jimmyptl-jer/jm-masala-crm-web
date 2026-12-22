@@ -159,7 +159,7 @@ export function qs(params: Record<string, string | number | boolean | undefined 
  * Calls GET /quotes/:id/revisions/:rev/pdf?json=1 (json=1 asks for { url, expires_at }, not a redirect).
  * @param quoteId — quote uuid. @param rev — revision number (0 = original, 1 = R1, ...).
  * @returns { url, expires_at } where expires_at is an ISO timestamp.
- * @throws ApiError, e.g. 404 not_found or 409 pdf_not_ready (the PDF is not generated yet or failed).
+ * @throws ApiError, e.g. 404 not_found. The PDF behind the link is rendered by the API from the issued revision each time it is opened.
  * Used by components/quote/shared.tsx, which caches the answer in react-query.
  */
 export const pdfUrl = (quoteId: string, rev: number) =>

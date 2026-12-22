@@ -53,6 +53,7 @@ const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const Today = lazy(() => import('@/pages/Today'));
 const Reports = lazy(() => import('@/pages/Reports'));
 const Search = lazy(() => import('@/pages/Search'));
+const RecordExisting = lazy(() => import('@/pages/RecordExisting'));
 
 /** Top-level route element: renders whichever child route matched. Has no UI of its own. */
 const Root = () => <Outlet />;
@@ -66,7 +67,7 @@ const Root = () => <Outlet />;
  * - Layout: sidebar (desktop) / tab bar (phone) around the screen.
  * - Private screens: / (Today), /pipeline, /buyers, /buyers/:id, /inquiries (+ new, :id, :id/edit), /samples (+ new, :id, :id/edit), /quotes (+ new, template, :id,
  *   :id/edit), /follow-ups, /products (+ new, :name, :name/edit), /daily-rates, /partners (+ :id), /orders, /payments, /dispatch, /stock,
- *   /reports, /search, /commissions and /settings. Each group is wrapped in RequireRole / RequireAdmin by role (lib/roles.ts, 22 Dec 2026):
+ *   /reports, /search, /commissions and /settings. /quotes/record and /orders/record (record a quotation or PI made outside the CRM) are admin only. Each group is wrapped in RequireRole / RequireAdmin by role (lib/roles.ts, 22 Dec 2026):
  *   sales work for admin and sales; buyers, payments and reports also for accounts; stock also for warehouse; commissions for admin and
  *   accounts; settings admin only. A role that cannot open a screen lands on its own start screen (Today, Payments or Dispatch).
  *   /quotations redirects to /quotes; any unknown URL redirects to / (replace, so Back does not loop).
@@ -135,7 +136,7 @@ export const router = createBrowserRouter([
               ] },
               // commission payouts: admin, accounts
               { element: <RequireRole roles={G.accounts} />, children: [{ path: '/commissions', element: <Commissions /> }] },
-              { element: <RequireAdmin />, children: [{ path: '/settings', element: <Settings /> }, { path: '/settings/audit', element: <AuditLog /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
+              { element: <RequireAdmin />, children: [{ path: '/quotes/record', element: <RecordExisting kind="quote" /> }, { path: '/orders/record', element: <RecordExisting kind="pi" /> }, { path: '/settings', element: <Settings /> }, { path: '/settings/audit', element: <AuditLog /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
               { path: '*', element: <Navigate to="/" replace /> },
             ],
           },

@@ -3,9 +3,9 @@
  *
  * API: GET /quotes/:id (key ['quote', id]); POST /quotes/:id/revise; PATCH /quotes/:id/followup;
  * DELETE /quotes/:id; DELETE /quotes/:id/draft (discard an open revision draft); GET /quotes/:id/revisions/:rev/pdf?json=1 (signed PDF link, key ['pdf', id, rev]).
- * Status change, duplicate, activity log, share and PDF retry are done by the child components below, which
- * call PATCH /quotes/:id/status, POST /quotes/:id/duplicate, POST /quotes/:id/activities and
- * POST /quotes/:id/revisions/:rev/render. After any change the caches ['quote', id], ['quotes'] and
+ * Status change, duplicate, activity log and share are done by the child components below, which
+ * call PATCH /quotes/:id/status, POST /quotes/:id/duplicate and POST /quotes/:id/activities (the PDF is rendered by the API from the
+ * issued revision whenever it is opened; nothing is stored). After any change the caches ['quote', id], ['quotes'] and
  * ['dashboard'] are invalidated (useInvalidateQuote).
  * Composes: RevisionTabs, RevisionView, PdfPanel, ActivityTimeline, StatusSheet, DuplicateSheet,
  * LogActivitySheet, ShareSheet, FollowupPicker and the generic Sheet.
@@ -34,6 +34,7 @@ import { ShareSheet } from '@/components/quote/ShareSheet';
 import { StatusSheet } from '@/components/quote/StatusSheet';
 import { RouterButton, useInvalidateQuote, usePdfFetcher } from '@/components/quote/shared';
 import { t } from '@/strings';
+import { ExternalChip } from '@/components/record/ExternalOriginal';
 
 /**
  * Which bottom sheet / dialog is open on the detail screen. Only ONE can be open at a time because they all
@@ -273,8 +274,8 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
     }
   };
 
-  // Share and Download need an issued revision AND an existing PDF file (`pdf_ready`)
-  const pdfOk = issuedSelected && !!selected?.pdf_ready;
+  // Share and Download need an issued revision (the API renders its PDF on request)
+  const pdfOk = issuedSelected;
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -286,7 +287,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
       <Card className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h1 className="min-w-0 break-words text-2xl font-bold leading-8 tracking-tight text-ink">{label}</h1>
-          <StatusBadge status={quote.status} />
+          <span className="flex flex-wrap items-center gap-1.5">{quote.external && <ExternalChip />}<StatusBadge status={quote.status} /></span>
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-base md:grid-cols-4">
           <div>

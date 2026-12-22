@@ -19,6 +19,7 @@ import { canReadBuyers, canSeeMoney, canSell } from '@/lib/roles';
 import type { OrderRow, QuoteList } from '@/lib/types';
 import { t } from '@/strings';
 import { PAY_TONE } from '@/components/orders/PaymentsCard';
+import { RouterButton } from '@/components/quote/shared';
 
 const o = t.orders;
 
@@ -26,7 +27,9 @@ export default function Orders() {
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
-  const { role } = useAuth();
+  const { role, isAdmin } = useAuth();
+  // administrators: record a PI made outside the CRM with its own number (POST /orders/record-existing)
+  const canRecord = isAdmin && hasRoute('POST', '/orders/record-existing');
   const seeMoney = canSeeMoney(role);
   const sells = canSell(role) && hasRoute('GET', '/quotes');
   const buyerLinks = canReadBuyers(role);
@@ -52,7 +55,10 @@ export default function Orders() {
   return (
     <div className="space-y-4 md:space-y-5">
       <PageHeader title={o.title} subtitle={o.subtitle}
-        actions={hasRoute('GET', '/orders/export.xlsx') ? <Button variant="secondary" onClick={() => void exportXlsx()} loading={exporting} disabled={exporting}>{!exporting && <Download className="h-4 w-4" aria-hidden />}{o.exportExcel}</Button> : undefined} />
+        actions={(canRecord || hasRoute('GET', '/orders/export.xlsx')) ? <>
+          {canRecord && <RouterButton variant="secondary" to="/orders/record">{t.recordExisting.piButton}</RouterButton>}
+          {hasRoute('GET', '/orders/export.xlsx') && <Button variant="secondary" onClick={() => void exportXlsx()} loading={exporting} disabled={exporting}>{!exporting && <Download className="h-4 w-4" aria-hidden />}{o.exportExcel}</Button>}
+        </> : undefined} />
       <p className="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">{sells ? o.note : o.noteReadOnly}</p>
 
       <section className="card min-w-0 overflow-hidden" aria-labelledby="orders-heading">

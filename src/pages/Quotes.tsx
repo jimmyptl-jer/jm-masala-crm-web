@@ -30,6 +30,7 @@ import { hasRoute, PROBE_ID } from '@/lib/config';
 import { QuoteRow } from '@/components/quote/QuoteRow';
 import { RouterButton, usePdfFetcher } from '@/components/quote/shared';
 import { t } from '@/strings';
+import { useAuth } from '@/auth/AuthProvider';
 
 const s = t.quotes;
 const PAGE = 50;
@@ -250,6 +251,9 @@ export default function Quotes() {
     }
   };
 
+  // administrators: record an existing quotation with its own printed number (POST /quotes/record-existing)
+  const { isAdmin: admin } = useAuth();
+  const canRecord = admin && hasRoute('POST', '/quotes/record-existing');
   const open = (q: QuoteListRow) => navigate(q.latest_state === 'draft' && q.quote_no === null ? `/quotes/${q.id}/edit` : `/quotes/${q.id}`);
   // on a phone two filters share a row and a long option never makes the page wider than the screen
   const ctl = 'h-11 min-w-0 max-w-full basis-[calc(50%-0.25rem)] grow sm:grow-0 sm:basis-auto rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25';
@@ -262,6 +266,7 @@ export default function Quotes() {
         actions={(
           <>
             {hasRoute('POST', '/inquiries/draft-quotes') && <Button variant="secondary" onClick={() => draftAll.mutate()} loading={draftAll.isPending}>{!draftAll.isPending && <FilePlus2 className="h-4 w-4" aria-hidden />}{s.draftFromInquiries}</Button>}
+            {canRecord && <RouterButton variant="secondary" to="/quotes/record">{t.recordExisting.quoteButton}</RouterButton>}
             {hasRoute('GET', '/quotes/export.xlsx') && <Button variant="secondary" onClick={() => void exportXlsx()} loading={exporting} disabled={exporting}>{!exporting && <Download className="h-4 w-4" aria-hidden />}{s.export}</Button>}
           </>
         )}

@@ -13,12 +13,11 @@
  * accounts (canSeeCommission); Lots for the stock roles (hasRoute); amounts on screen with moneyShort (no decimals).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronLeft, ExternalLink, MessageCircle, Phone, Printer } from 'lucide-react';
+import { Check, ChevronLeft, MessageCircle, Phone, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
-import { ExternalButton } from '@/components/quote/shared';
 import { PaymentsCard } from '@/components/orders/PaymentsCard';
 import { DispatchCard } from '@/components/orders/DispatchCard';
 import { LotsCard } from '@/components/orders/LotsCard';
@@ -33,6 +32,7 @@ import { date, dateTime, moneyShort, waLink } from '@/lib/format';
 import type { OrderDetailT, PaymentSummary } from '@/lib/types';
 import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
+import { ExternalChip } from '@/components/record/ExternalOriginal';
 
 const s = t.orders;
 const g = t.stages;
@@ -64,6 +64,8 @@ export default function OrderDetail() {
   const o = q.data;
   const pi = o.pi;
   const draft = pi.state === 'draft';
+  // recorded from an existing document (its own printed number): marked with a chip, otherwise printed, sent and paid like any PI
+  const external = !!(pi.external ?? o.external);
   // a domestic order is shipped from the Dispatch card, not with the status button
   const step = o.type === 'domestic' && NEXT[o.status] === 'shipped' ? undefined : NEXT[o.status];
   // the buyer page and the quote are not open to every role: plain text then
@@ -116,6 +118,7 @@ export default function OrderDetail() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="break-words text-base font-bold text-ink md:text-[17px]">{s.piTitle}{pi.number ? ` ${pi.number}` : ''}</h2>
               <span className="flex flex-wrap gap-1.5">
+                {external && <ExternalChip />}
                 {taxMode && <span className="rounded-md bg-success-bg px-2 py-0.5 text-xs font-semibold text-success-ink">{taxMode}</span>}
                 <span className={clsx('rounded-md px-2 py-0.5 text-xs font-semibold', draft ? 'bg-surface-muted text-ink-muted' : 'bg-paprika-50 text-paprika-700')}>{draft ? s.piNone : s.piIssued}</span>
               </span>
@@ -143,7 +146,7 @@ export default function OrderDetail() {
             {seeMoney && pi.grand_total != null && <>
               <dl className="ml-auto mt-1.5 max-w-sm text-sm">
                 {pi.gst_total != null && Number(pi.gst_total) > 0 && <div className="flex justify-between gap-3 py-1.5"><dt className="text-ink-muted">GST</dt><dd className="tabular-nums">{moneyShort(pi.gst_total, pi.currency)}</dd></div>}
-                {pi.freight != null && Number(pi.freight) > 0 && <div className="flex justify-between gap-3 border-t border-line-soft py-1.5"><dt className="text-ink-muted">{s.freight}</dt><dd className="tabular-nums">{moneyShort(pi.freight, pi.currency)}</dd></div>}
+                {pi.freight != null && Number(pi.freight) > 0 && <div className="flex justify-between gap-3 border-t border-line-soft py-1.5"><dt className="text-ink-muted">{o.type === 'domestic' ? s.transport : s.freight}</dt><dd className="tabular-nums">{moneyShort(pi.freight, pi.currency)}</dd></div>}
               </dl>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-paprika px-4 py-3.5 text-onpaprika">
                 <span className="min-w-0 break-words text-[13px] text-onpaprika-soft">{pi.amount_words ?? g.grandTotal}</span>
@@ -154,7 +157,6 @@ export default function OrderDetail() {
               {draft && o.status === 'draft' && sells && <Button variant="secondary" onClick={() => setEdit(true)}>{s.editPi}</Button>}
               {draft && o.status === 'draft' && isAdmin && <Button onClick={() => setConfirm('issue')}>{s.issuePi}</Button>}
               {!draft && seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/pdf`) && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
-              {!draft && seeMoney && pi.drive_url && <ExternalButton href={pi.drive_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden />{s.openInDrive}</ExternalButton>}
               {!draft && o.status !== 'cancelled' && sells && <Button variant="secondary" onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
             </div>
           </Card>
@@ -202,7 +204,7 @@ export default function OrderDetail() {
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button>
           <Button className="flex-[2]" loading={act.isPending} onClick={() => {
             // the PI is issued even when its PDF could not be made: say so, the PDF is made again on Open PDF
-            if (confirm === 'issue') act.mutate({ call: () => api.post<{ pdf?: { status: string; error?: string } }>(`/orders/${id}/pi/issue`, {}), msg: (r: { pdf?: { status: string; error?: string } }) => (r.pdf?.status === 'failed' ? s.issuedPdfFailed(r.pdf.error ?? '') : s.issued) });
+            if (confirm === 'issue') act.mutate({ call: () => api.post(`/orders/${id}/pi/issue`, {}), msg: () => s.issued });
             else if (confirm === 'send') act.mutate({ call: () => api.post<{ to: string }>(`/orders/${id}/pi/send`, {}), msg: (r: { to: string }) => s.sent(r.to) });
             else act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: 'cancelled' }), msg: () => s.statusChanged });
           }}>{s.yes}</Button></div>}>
@@ -214,6 +216,7 @@ export default function OrderDetail() {
 
 function EditPi({ order, onClose, onSaved }: { order: OrderDetailT; onClose: () => void; onSaved: () => void }) {
   const p = order.pi;
+  const domestic = order.type === 'domestic';
   const [f, setF] = useState({
     payment_terms: p.payment_terms ?? '', delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(order.tolerance_pct),
     lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit })),
@@ -224,7 +227,7 @@ function EditPi({ order, onClose, onSaved }: { order: OrderDetailT; onClose: () 
     mutationFn: () => api.put(`/orders/${order.id}/pi`, {
       buyer_id: order.buyer_id, type: order.type, currency: p.currency, incoterm: p.incoterm, port_loading: p.port_loading, port_discharge: p.port_discharge,
       payment_terms: f.payment_terms.trim() || null, delivery_time: f.delivery_time.trim() || null, validity_days: p.validity_days,
-      container_count: p.container_count, container_type: p.container_type, freight: f.freight || '0', insurance: f.insurance || '0', discount: f.discount || '0', notes: f.notes.trim() || null,
+      container_count: p.container_count, container_type: p.container_type, freight: f.freight || '0', insurance: domestic ? '0' : f.insurance || '0', discount: f.discount || '0', notes: f.notes.trim() || null,
       terms: p.terms, terms_template_id: p.terms_template_id ?? null, ...(f.tolerance.trim() ? { tolerance_pct: Number(f.tolerance) } : {}),
       lines: f.lines.map((l) => ({ product_id: l.product_id, packing: l.packing.trim() || null, quantity: l.quantity, rate: l.rate, cost_rate: null })),
     }),
@@ -248,8 +251,9 @@ function EditPi({ order, onClose, onSaved }: { order: OrderDetailT; onClose: () 
         <Textarea label={s.payment} rows={2} value={f.payment_terms} error={fields.payment_terms} onChange={(e) => setF({ ...f, payment_terms: e.target.value })} />
         <Input label={s.delivery} value={f.delivery_time} onChange={(e) => setF({ ...f, delivery_time: e.target.value })} />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <Input label={s.freight} inputMode="decimal" value={f.freight} error={fields.freight} onChange={(e) => setF({ ...f, freight: e.target.value })} />
-          <Input label={s.insurance} inputMode="decimal" value={f.insurance} error={fields.insurance} onChange={(e) => setF({ ...f, insurance: e.target.value })} />
+          {/* domestic: a transport charge without GST (section B of the PI, never on the tax invoice); export: freight and insurance as before */}
+          <Input label={domestic ? s.transport : s.freight} inputMode="decimal" value={f.freight} error={fields.freight} onChange={(e) => setF({ ...f, freight: e.target.value })} />
+          {!domestic && <Input label={s.insurance} inputMode="decimal" value={f.insurance} error={fields.insurance} onChange={(e) => setF({ ...f, insurance: e.target.value })} />}
           <Input label={s.discount} inputMode="decimal" value={f.discount} error={fields.discount} onChange={(e) => setF({ ...f, discount: e.target.value })} />
         </div>
         <Input label={s.tolerance} inputMode="numeric" value={f.tolerance} error={fields.tolerance_pct} onChange={(e) => setF({ ...f, tolerance: e.target.value })} />

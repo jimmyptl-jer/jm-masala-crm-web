@@ -61,7 +61,7 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
   });
   const act = useMutation({
     mutationFn: async (what: 'invoice' | 'done' | 'email') => {
-      if (what === 'invoice') { const r = await api.post<DispatchBlock>(`/orders/${orderId}/invoice`, {}); return r.pdf?.status === 'failed' ? s.invoicePdfFailed(r.invoice?.number ?? '', r.pdf.error ?? '') : s.invoiceMade(r.invoice?.number ?? ''); }
+      if (what === 'invoice') { const r = await api.post<DispatchBlock>(`/orders/${orderId}/invoice`, {}); return s.invoiceMade(r.invoice?.number ?? ''); }
       if (what === 'done') { await api.post(`/orders/${orderId}/dispatch/done`, {}); return s.doneToast; }
       const r = await api.post<{ to: string }>(`/orders/${orderId}/invoice/send`, {}); return s.emailed(r.to);
     },

@@ -19,7 +19,7 @@ API as text and is only formatted for display (`src/lib/format.ts`). To change a
 | Buyer pipeline | `/pipeline` | `pages/Buyers.tsx` + `components/buyers/BuyerBoard.tsx` | `GET /buyers`; Kanban and table views share the buyer filters |
 | **Quotes** (list) | `/quotes` | `pages/Quotes.tsx` | `GET /quotes`, `GET /quotes/export.xlsx` |
 | **New quote / Edit draft** | `/quotes/new`, `/quotes/:id/edit` | `pages/QuoteForm.tsx` (+ `components/quoteform/`) | `POST /quotes/calculate` (live totals), `GET /products/:id/price-hints`, `POST /quotes`, `PUT /quotes/:id/draft`, `POST /quotes/:id/issue`, `POST /quotes/:id/revisions/:rev/send` (Issue & send sheet), `GET /send-channels`, `GET /quotes/:id` |
-| **Quote detail** | `/quotes/:id` | `pages/QuoteDetail.tsx` (+ `components/quote/`) | `GET /quotes/:id`, revise, status, duplicate, follow-up, activities, PDF link, retry PDF, delete draft |
+| **Quote detail** | `/quotes/:id` | `pages/QuoteDetail.tsx` (+ `components/quote/`) | `GET /quotes/:id`, revise, status, duplicate, follow-up, activities, PDF link (rendered by the API on request), delete draft |
 | Buyers (table/Kanban switch) | `/buyers` | `pages/Buyers.tsx` + `components/buyers/BuyerBoard.tsx` | `GET /buyers` (filters: stage, channel, follow-ups due), `POST /buyers` |
 | Buyer detail | `/buyers/:id` | `pages/BuyerDetail.tsx` (+ `components/buyers/BuyerPipelineCard.tsx`) | `GET /buyers/:id`, `PATCH /buyers/:id` (incl. quick stage change), `GET /team` |
 | Follow-ups | `/follow-ups` | `pages/Followups.tsx` | `GET /dashboard`, `GET /quotes`, `GET /buyers`; log contact via `POST /quotes/:id/activities` |

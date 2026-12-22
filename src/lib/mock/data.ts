@@ -108,7 +108,7 @@ function build(s: Seed): QuoteDetail {
     id: `${s.id}-r0`, quote_id: s.id, revision: 0, number: s.no, state: issued ? 'issued' : 'draft', currency: s.currency,
     incoterm: s.type === 'export' ? 'FOB' : null, port_loading: null, port_discharge: null, payment_terms: null, delivery_time: null,
     validity_days: 15, freight: '0.00', insurance: '0.00', discount: '0.00', subtotal: s.subtotal, gst_total: s.gst, round_off: '0.00',
-    grand_total: s.grand, amount_words: issued ? s.words : null, notes: null, terms: SETTINGS.export_terms, pdf_ready: false,
+    grand_total: s.grand, amount_words: issued ? s.words : null, notes: null, terms: SETTINGS.export_terms,
     issued_at: issued ? iso(-s.ageDays) : null, issued_by_name: issued ? 'Demo User' : null, snapshot: null, lines, margin: null,
   };
   return {

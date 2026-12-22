@@ -347,6 +347,10 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
   }
 
   // ---- quotes ----
+  // recording a quotation or PI made outside the CRM needs the real API (numbers and totals are checked there)
+  if (method === 'POST' && seg.length === 2 && seg[1] === 'record-existing' && (seg[0] === 'quotes' || seg[0] === 'orders')) {
+    throw new ApiError(400, 'not_available', 'Recording an existing quotation or PI is not available in sample data. It needs the real API.');
+  }
   if (seg[0] === 'quotes') {
     if (method === 'GET' && seg.length === 1) {
       const q = (params.get('q') ?? '').toLowerCase();

@@ -49,15 +49,18 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/settings$/],
   ['PUT', /^\/settings$/],
   ['PUT', /^\/settings\/letterhead-print$/],
-  // the letterhead picture from Google Drive (Settings › Letterhead)
-  ['GET', /^\/settings\/letterhead-source$/],
-  ['PUT', /^\/settings\/letterhead-source$/],
-  ['GET', /^\/settings\/letterhead-source\/folder$/],
-  ['GET', /^\/settings\/letterhead-source\/preview\/(colour|bw)$/],
+  // the letterhead pictures uploaded in Settings › Letterhead (kept in MongoDB)
+  ['GET', /^\/settings\/letterhead$/],
+  ['PUT', /^\/settings\/letterhead\/(colour|bw)$/],
+  ['DELETE', /^\/settings\/letterhead\/(colour|bw)$/],
+  ['GET', /^\/settings\/letterhead\/(colour|bw)\/image$/],
   ['*', /^\/fx-rate$/],
   ['GET', /^\/send-channels$/],
   // quotes: live totals, drafts, issue (with the PDF), the page and e-mail preview, the PDF and sending. Ids of the sample data are not 24 hex characters, so they stay on the sample data.
   ['POST', /^\/quotes\/calculate$/],
+  // record a quotation or PI made outside the CRM, keeping its printed number (administrators)
+  ['POST', /^\/quotes\/record-existing$/],
+  ['POST', /^\/orders\/record-existing$/],
   ['POST', /^\/quotes$/],
   ['GET', /^\/quotes\/[0-9a-f]{24}$/],
   ['*', /^\/quotes\/[0-9a-f]{24}\/draft$/],
