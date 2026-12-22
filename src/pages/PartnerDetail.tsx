@@ -2,6 +2,9 @@
  * Partner profile: /partners/:id. Header with the role badges, status and call / WhatsApp / e-mail buttons; the company details; Contacts
  * (add, edit, remove, one primary); Services per role with their documents (amber within 30 days of expiry, red when expired) and, for
  * administrators only, the rate, minimum order and payment terms; the activity timeline with "Log activity". Archive and restore live here.
+ * A commission agent also shows its agent terms (components/partners/AgentSheet.tsx; commission % and bank details for administrators
+ * only), the buyers it introduced, and, for administrators, its commission per order with earned / paid / owed per currency (worked out by
+ * the API).
  * API: GET /partners/:id (key ['partner', id]), PATCH /partners/:id (archive, restore, contacts, services), POST /partners/:id/activities.
  */
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,6 +16,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { ContactSheet } from '@/components/partners/ContactSheet';
 import { PartnerForm } from '@/components/partners/PartnerForm';
 import { ServiceSheet } from '@/components/partners/ServiceSheet';
+import { AgentSheet } from '@/components/partners/AgentSheet';
 import { LogActivitySheet, RoleBadges, StatusPill } from '@/components/partners/shared';
 import { Button, EmptyState, ErrorNote, Sheet, Spinner, useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -23,6 +27,7 @@ import { t } from '@/strings';
 
 const s = t.partners;
 const p = s.p;
+const cm = t.commission;
 const digits = (v: string) => v.replace(/[^\d]/g, '');
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -46,6 +51,7 @@ export default function PartnerDetail() {
   const [logging, setLogging] = useState(false);
   const [contact, setContact] = useState<PartnerContact | 'new' | null>(null);
   const [service, setService] = useState<PartnerService | 'new' | null>(null);
+  const [agentOpen, setAgentOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
 
@@ -125,6 +131,29 @@ export default function PartnerDetail() {
           {!isAdmin && partner.services.length > 0 && <p className="mt-3 text-xs text-ink-muted">{p.sv.adminOnly}</p>}
         </section>
 
+        {isAdmin && partner.roles.includes('commission_agent') && (
+          <section className="card p-5" aria-labelledby="pd-commission">
+            <h2 id="pd-commission" className="mb-3 text-lg font-bold text-ink">{cm.commissions}</h2>
+            {(partner.commission_totals ?? []).length > 0 && (
+              <dl className="mb-4 grid gap-3 sm:grid-cols-3">
+                {(partner.commission_totals ?? []).map((x) => <div key={x.currency} className="contents">
+                  <div className="rounded-lg bg-surface-muted p-3"><dt className="text-xs font-medium text-ink-muted">{cm.earned}</dt><dd className="font-semibold text-ink">{money(x.earned, x.currency)}</dd></div>
+                  <div className="rounded-lg bg-surface-muted p-3"><dt className="text-xs font-medium text-ink-muted">{cm.paid}</dt><dd className="font-semibold text-ink">{money(x.paid, x.currency)}</dd></div>
+                  <div className="rounded-lg bg-surface-muted p-3"><dt className="text-xs font-medium text-ink-muted">{cm.owed}</dt><dd className="font-semibold text-ink">{money(x.owed, x.currency)}</dd></div>
+                </div>)}
+              </dl>
+            )}
+            {(partner.commissions ?? []).length === 0 ? <p className="text-sm text-ink-muted">{cm.noCommissions}</p> : (
+              <ul className="divide-y divide-line">{(partner.commissions ?? []).map((r) => (
+                <li key={r.order_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <div className="min-w-0"><Link to={`/orders/${r.order_id}`} className="font-semibold text-paprika hover:underline">{r.pi_no ?? r.order_no}</Link><div className="text-ink-muted">{r.buyer_name} · {r.pct}%</div></div>
+                  <div className="text-right"><div className="font-semibold text-ink">{money(r.amount, r.currency)}</div><div className="text-xs text-ink-muted">{cm.owed}: {money(r.owed, r.currency)}</div></div>
+                </li>
+              ))}</ul>
+            )}
+          </section>
+        )}
+
         <section className="card p-5" aria-labelledby="pd-activity">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 id="pd-activity" className="text-lg font-bold text-ink">{p.activity}</h2><Button variant="secondary" onClick={() => setLogging(true)}><MessageSquarePlus className="h-4 w-4" />{p.logActivity}</Button></div>
           {partner.activities.length === 0 ? <p className="text-sm text-ink-muted">{p.noActivity}</p> : <ol className="space-y-4">{partner.activities.map((a) => (
@@ -134,6 +163,33 @@ export default function PartnerDetail() {
       </div>
 
       <aside className="space-y-5">
+        {partner.roles.includes('commission_agent') && (
+          <section className="card p-5" aria-labelledby="pd-agent">
+            <div className="mb-3 flex items-center justify-between gap-3"><h2 id="pd-agent" className="text-lg font-bold text-ink">{cm.terms}</h2><Button variant="secondary" onClick={() => setAgentOpen(true)}><Pencil className="h-4 w-4" />{partner.agent ? p.edit : cm.addTerms}</Button></div>
+            {!partner.agent ? <p className="text-sm text-ink-muted">{cm.noTerms}</p> : (
+              <dl className="space-y-3">
+                {isAdmin && <Row label={cm.pctShort}>{partner.agent.commission_pct ? `${partner.agent.commission_pct}%` : ''}</Row>}
+                <Row label={cm.countries}>{partner.agent.countries.join(', ')}</Row>
+                <Row label={cm.products}>{partner.agent.products.join(', ')}</Row>
+                <Row label={cm.agreement}>{partner.agent.agreement_date ? date(partner.agent.agreement_date) : ''}</Row>
+                {isAdmin && <Row label={cm.bank}>{[partner.agent.bank_account_name, partner.agent.bank_name, partner.agent.bank_account_number, partner.agent.bank_swift].filter(Boolean).join('\n')}</Row>}
+              </dl>
+            )}
+            {!isAdmin && <p className="mt-3 text-xs text-ink-muted">{cm.adminOnly}</p>}
+          </section>
+        )}
+
+        {partner.roles.includes('commission_agent') && (
+          <section className="card p-5" aria-labelledby="pd-introduced">
+            <h2 id="pd-introduced" className="mb-3 text-lg font-bold text-ink">{cm.introduced}</h2>
+            {(partner.introduced_buyers ?? []).length === 0 ? <p className="text-sm text-ink-muted">{cm.noIntroduced}</p> : (
+              <ul className="space-y-2">{(partner.introduced_buyers ?? []).map((b) => (
+                <li key={b.id} className="text-sm"><Link to={`/buyers/${b.id}`} className="font-semibold text-paprika hover:underline">{b.company_name}</Link><span className="text-ink-muted"> · {[b.buyer_code, b.country].filter(Boolean).join(' · ')}</span></li>
+              ))}</ul>
+            )}
+          </section>
+        )}
+
         <section className="card p-5" aria-labelledby="pd-contacts">
           <div className="mb-3 flex items-center justify-between gap-3"><h2 id="pd-contacts" className="text-lg font-bold text-ink">{p.contacts}</h2><Button variant="secondary" onClick={() => setContact('new')}><Plus className="h-4 w-4" />{p.addContact}</Button></div>
           {partner.contacts.length === 0 ? <p className="text-sm text-ink-muted">{p.noContacts}</p> : <ul className="space-y-3">{partner.contacts.map((c) => (
@@ -161,6 +217,7 @@ export default function PartnerDetail() {
     <Sheet wide open={editing} onClose={() => setEditing(false)} title={s.editTitle}><PartnerForm initial={partner} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} /></Sheet>
     <ContactSheet partner={partner} contact={contact} onClose={() => setContact(null)} />
     <ServiceSheet partner={partner} service={service} onClose={() => setService(null)} />
+    <AgentSheet partner={agentOpen ? partner : null} isAdmin={isAdmin} onClose={() => setAgentOpen(false)} />
     <LogActivitySheet partner={logging ? partner : null} onClose={() => setLogging(false)} />
   </div>;
 }

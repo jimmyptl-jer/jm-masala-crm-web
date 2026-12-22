@@ -22,6 +22,7 @@ const QuoteForm = lazy(() => import('@/pages/QuoteForm'));
 const QuoteTemplate = lazy(() => import('@/pages/QuoteTemplate'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const Payments = lazy(() => import('@/pages/Payments'));
+const Commissions = lazy(() => import('@/pages/Commissions'));
 const Dispatch = lazy(() => import('@/pages/Dispatch'));
 const Stock = lazy(() => import('@/pages/Stock'));
 const LotDetail = lazy(() => import('@/pages/LotDetail'));
@@ -114,7 +115,7 @@ export const router = createBrowserRouter([
               { path: '/dispatch', element: <Dispatch /> },
               { path: '/stock', element: <Stock /> },
               { path: '/stock/:id', element: <LotDetail /> },
-              { element: <RequireAdmin />, children: [{ path: '/settings', element: <Settings /> }, { path: '/settings/audit', element: <AuditLog /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
+              { element: <RequireAdmin />, children: [{ path: '/commissions', element: <Commissions /> }, { path: '/settings', element: <Settings /> }, { path: '/settings/audit', element: <AuditLog /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
               { path: '*', element: <Navigate to="/" replace /> },
             ],
           },

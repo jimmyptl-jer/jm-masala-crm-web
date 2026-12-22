@@ -1,7 +1,7 @@
 /** Sample partners for the screens that run without the API (illustrative records only, not real JM Masala contacts). */
 import type { PartnerDetail } from '../partners';
 
-const base = { legal_name: null, whatsapp: null, website: null, address: null, postal_code: null, gstin: null, pan: null, registration_details: null, notes: null, assigned_to: null, archived: false, activities: [] };
+const base = { legal_name: null, whatsapp: null, website: null, address: null, postal_code: null, gstin: null, pan: null, registration_details: null, notes: null, assigned_to: null, agent: null, archived: false, activities: [] };
 const contact = (id: string, name: string, designation: string, phone: string) => ({ id, name, designation, department: null, email: null, phone, whatsapp: null, is_primary: true, notes: null });
 const service = (id: string, role: PartnerDetail['roles'][number], service_name: string, products: string[], areas: string[], lead: number | null) =>
   ({ id, role, service_name, products_supplied: products, service_areas: areas, lead_time_days: lead, capacity_notes: null, documents: [], notes: null });

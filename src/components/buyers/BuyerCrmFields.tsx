@@ -3,12 +3,13 @@
  * and follow-up. Rendered by components/BuyerForm.tsx under the "Sales tracking" heading, always visible (also in the
  * quote form's quick-add). Holds no state of its own except the product search box: the parent owns the
  * form values (`f`), `set` and the API's per-field `errors`.
- * API: only GET /products (useProducts, for the product checklist) and GET /team (useTeam, for "Assigned to").
+ * API: only GET /products (useProducts, for the product checklist), GET /team (useTeam, for "Assigned to") and GET /partners?role=commission_agent
+ * (usePartners, for "Introduced by").
  * The stage / channel / business-type lists are in lib/crm.ts; their words in strings/buyersCrm.ts.
  */
 import { useMemo, useState } from 'react';
 import { BUSINESS_TYPES, CHANNELS, STAGES } from '@/lib/crm';
-import { useProducts, useTeam } from '@/lib/hooks';
+import { usePartners, useProducts, useTeam } from '@/lib/hooks';
 import type { BuyerInput, BusinessType, Channel, Stage } from '@/lib/types';
 import { isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
@@ -35,6 +36,7 @@ export function BuyerCrmFields({ f, set, errors }: {
   // text typed in the small search box above the checklist
   const [find, setFind] = useState('');
   const team = useTeam();
+  const agents = usePartners({ role: 'commission_agent' });
   const text = (k: keyof BuyerInput) => (f[k] as string | null | undefined) ?? '';
   const chosen = f.interested_products ?? [];
   // Keep products the buyer already has even if they were archived or renamed in the catalogue.
@@ -69,6 +71,10 @@ export function BuyerCrmFields({ f, set, errors }: {
           <Input label={c.sourceDetail} optional value={text('source_detail')} onChange={(e) => set('source_detail', e.target.value)} error={errors.source_detail} />
           <Input label={c.firstInquiry} optional type="date" value={text('first_inquiry_date')} onChange={(e) => set('first_inquiry_date', e.target.value || null)} error={errors.first_inquiry_date} />
           <Input label={c.leadCost} optional inputMode="decimal" value={text('lead_cost')} onChange={(e) => set('lead_cost', e.target.value)} hint={c.leadCostHint} error={errors.lead_cost} />
+          <Select label={t.commission.introducedBy} optional value={f.introduced_by ?? ''} onChange={(e) => set('introduced_by', e.target.value || null)} hint={t.commission.introducedByHint} error={errors.introduced_by}>
+            <option value="">{t.commission.noAgent}</option>
+            {(agents.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.company_name}{a.country ? ` (${a.country})` : ''}</option>)}
+          </Select>
         </div>
       </section>
 

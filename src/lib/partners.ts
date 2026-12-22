@@ -53,6 +53,26 @@ export interface PartnerService {
 }
 export interface PartnerActivity { id: string; kind: PartnerActivityKind; body: string; happened_at: string; user_id: string; user_name: string }
 
+/** A commission agent's terms. `commission_pct` and the bank fields are sent to administrators only. */
+export interface AgentTerms {
+  countries: string[];
+  products: string[];
+  agreement_date: string | null;
+  commission_pct?: string | null;
+  bank_account_name?: string | null;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  bank_swift?: string | null;
+}
+
+/** One order's commission (GET /commissions rows and GET /orders/:id/commission), administrators only. */
+export interface Commission {
+  partner_id: string; partner_code: string; agent_name: string; pct: string; base: string; amount: string; currency: string; paid: string; owed: string; set_at: string; set_by_name: string;
+  payouts: { id: string; amount: string; date: string; mode: string; reference: string | null; note: string | null; recorded_by_name: string; recorded_at: string }[];
+}
+export interface CommissionRow extends Commission { order_id: string; order_no: string; pi_no: string | null; status: string; buyer_id: string; buyer_name: string | null }
+export interface CommissionTotal { currency: string; earned: string; paid: string; owed: string }
+
 export interface Partner {
   id: string;
   partner_code: string;
@@ -76,11 +96,20 @@ export interface Partner {
   assigned_to: string | null;
   contacts: PartnerContact[];
   services: PartnerService[];
+  /** Commission agent terms (null unless the partner is a commission agent). */
+  agent: AgentTerms | null;
   archived: boolean;
   last_interaction: string | null;
   activity_count: number;
 }
-export interface PartnerDetail extends Partner { activities: PartnerActivity[] }
+export interface PartnerDetail extends Partner {
+  activities: PartnerActivity[];
+  /** Commission agents: the buyers they introduced. */
+  introduced_buyers?: { id: string; buyer_code: string; company_name: string; country: string | null; stage: string }[];
+  /** Commission agents, administrators only: their commission per order and totals per currency. */
+  commissions?: CommissionRow[];
+  commission_totals?: CommissionTotal[];
+}
 
 /** What the form sends for the company itself (contacts and services are saved on the profile page). */
 export type PartnerInput = Partial<Pick<Partner, 'company_name' | 'legal_name' | 'roles' | 'status' | 'email' | 'phone' | 'whatsapp' | 'website' | 'address' | 'city' | 'state' | 'country' | 'postal_code' | 'gstin' | 'pan' | 'registration_details' | 'notes'>>;

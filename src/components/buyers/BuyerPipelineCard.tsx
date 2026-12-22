@@ -9,6 +9,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { StagePill } from '@/components/buyers/StagePill';
 import { Button, Card, Input, Select, useToast, errorMessage } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -99,6 +100,7 @@ export function BuyerPipelineCard({ b }: { b: BuyerDetail }) {
           <Fact label={c.lastContactLabel}>{lastContact ? dateTime(lastContact) : c.noContactYet}</Fact>
           <Fact label={c.channel}>{b.channel && c.channels[b.channel]}</Fact>
           <Fact label={c.leadSource}>{[b.lead_source, b.source_detail].filter(Boolean).join(' · ')}</Fact>
+          <Fact label={t.commission.introducedBy}>{b.introduced_by && b.introduced_by_name && <Link to={`/partners/${b.introduced_by}`} className="font-semibold text-paprika hover:underline">{b.introduced_by_name}</Link>}</Fact>
           <Fact label={c.firstInquiryOn}>{b.first_inquiry_date && date(b.first_inquiry_date)}</Fact>
           <Fact label={c.leadCostIs}>{b.lead_cost && money(b.lead_cost, 'INR')}</Fact>
           <div className="sm:col-span-2">

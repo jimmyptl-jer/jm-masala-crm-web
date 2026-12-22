@@ -170,7 +170,7 @@ export default function BuyerDetail() {
 
   // Split the response: `buyer` (the plain Buyer fields) is what the edit form receives. NB: this object
   // has no quote_count, because only the list endpoint returns it.
-  const { quotes, activities, assigned_name: _assigned, performance: _perf, ...buyer } = b;
+  const { quotes, activities, assigned_name: _assigned, introduced_by_name: _agent, performance: _perf, ...buyer } = b;
   // Trimmed phone, or null.
   const phone = b.phone?.trim() || null;
   // WhatsApp number, falling back to the phone number when no WhatsApp number is stored.

@@ -14,7 +14,7 @@
  */
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, BadgeCheck, Bell, Megaphone, ChevronLeft, Columns3, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Truck, Users, Warehouse, Workflow } from 'lucide-react';
+import { Banknote, Percent, BadgeCheck, Bell, Megaphone, ChevronLeft, Columns3, FileText, FlaskConical, Handshake, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Truck, Users, Warehouse, Workflow } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -34,7 +34,7 @@ interface Item { to: string; label: string; icon: ElementType; end?: boolean; co
 
 /** Breadcrumb label of the first path segment. */
 const SECTION: Record<string, string> = {
-  payments: n.payments, dispatch: n.dispatch, stock: n.stock, '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
+  payments: n.payments, commissions: n.commissions, dispatch: n.dispatch, stock: n.stock, '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
   products: n.products, 'daily-rates': n.dailyRates, partners: n.partners, orders: n.orders, settings: n.settings,
 };
 
@@ -97,6 +97,7 @@ export function Layout() {
       { to: '/campaigns', label: n.campaigns, icon: Megaphone },
       { to: '/products', label: n.products, icon: Package },
       { to: '/partners', label: n.partners, icon: Handshake },
+      ...(isAdmin ? [{ to: '/commissions', label: n.commissions, icon: Percent, soon: !hasRoute('GET', '/commissions') }] : []),
     ] },
   ];
   /** Entries that lead somewhere (the greyed "soon" ones are left out of search and the phone menu). */

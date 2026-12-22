@@ -116,6 +116,8 @@ export interface Buyer {
   next_followup: string | null;
   /** profiles.id of the salesperson looking after this buyer. */
   assigned_to: string | null;
+  /** The commission agent (partner id) who introduced this buyer, or null. */
+  introduced_by?: string | null;
   /** Unsubscribed / asked not to get marketing e-mail: never included in a campaign. */
   marketing_opt_out: boolean;
   opted_out_at: string | null;
@@ -184,6 +186,8 @@ export interface BuyerDetail extends Buyer {
   activities: { id: string; kind: ActivityKind; body: string; happened_at: string; quote_id: string | null; quote_no: string | null; user_name: string | null }[];
   /** Name of the salesperson in `assigned_to`, or null. */
   assigned_name: string | null;
+  /** Company name of the commission agent in `introduced_by`, or null. */
+  introduced_by_name?: string | null;
   /**
    * How this buyer has performed, computed by the API. Counts cover all this buyer's quotes; the money lists are
    * decimal strings per currency (never added across currencies): `quoted` = total of issued quotes, `won` =
@@ -1063,4 +1067,6 @@ export interface OrderDetailT {
   dispatch?: Dispatch | null;
   invoice?: TaxInvoice | null;
   dispatch_checks?: DispatchChecks | null;
+  /** Administrators only: the agent's commission on this order (null when none; absent for sales users). */
+  commission?: import('./partners').Commission | null;
 }
