@@ -20,13 +20,15 @@ import { UsersPanel } from '@/components/settings/UsersPanel';
 import { AUTH_BYPASS, hasRoute } from '@/lib/config';
 import { ErrorNote, PageHeader, Spinner } from '@/components/ui';
 import { BackupsCard } from '@/components/settings/BackupsCard';
+import { AccountingPanel, BankingPanel } from '@/components/settings/AccountingPanel';
+import { acc } from '@/strings/accounting';
 import { useSettings } from '@/lib/hooks';
 import { t } from '@/strings';
 
 // Shorthand for this screen's strings.
 const s = t.settings;
 // The six collapsible sections, in the order shown.
-type SectionId = 'company' | 'bank' | 'terms' | 'templates' | 'defaults' | 'letterhead' | 'users' | 'import';
+type SectionId = 'company' | 'bank' | 'terms' | 'templates' | 'defaults' | 'letterhead' | 'accounting' | 'banking' | 'users' | 'import';
 
 /**
  * Settings screen (route /settings; admin only, wrapped in RequireAdmin, FR-04). A stack of collapsible
@@ -62,6 +64,9 @@ export default function Settings() {
           <Section title={s.defaults} open={open === 'defaults'} onToggle={() => toggle('defaults')}><DefaultsPanel settings={data} /></Section>
           {hasRoute('PUT', '/settings/letterhead-print') && <Section title={t.letterhead.section} open={open === 'letterhead'} onToggle={() => toggle('letterhead')}><LetterheadPanel settings={data} /></Section>}
           {/* user accounts and roles belong to login, which is switched off for now (set up later) */}
+          {/* the books (23 Dec 2026): automatic posting and the bank accounts (ledger accounts 1050-xx) */}
+          {hasRoute('GET', '/accounting/accounts') && <Section title={acc.settings.accountingSection} open={open === 'accounting'} onToggle={() => toggle('accounting')}><AccountingPanel settings={data} /></Section>}
+          {hasRoute('GET', '/accounting/accounts') && <Section title={acc.settings.bankingSection} open={open === 'banking'} onToggle={() => toggle('banking')}><BankingPanel /></Section>}
           {!AUTH_BYPASS && <Section title={s.users} open={open === 'users'} onToggle={() => toggle('users')}><UsersPanel /></Section>}
           {hasRoute('POST', '/import/products') && <Section title={s.import} open={open === 'import'} onToggle={() => toggle('import')}><ImportPanel /></Section>}
         </div>

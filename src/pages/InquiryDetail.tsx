@@ -104,7 +104,7 @@ export default function InquiryDetail() {
         {i.quotes.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted md:px-5">{d.noQuotes}</p> : <ul className="divide-y divide-line">{i.quotes.map((q) => <li key={q.id}>
           <Link to={`/quotes/${q.id}`} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-surface-hover md:px-5">
             <span className="font-semibold text-paprika">{q.number ?? q.quote_no ?? 'Draft'}</span><span className="text-sm text-ink-secondary">{q.products || '—'}</span>
-            <span className="tabular-nums text-sm text-ink-secondary">{moneyShort(q.grand_total, q.currency)}</span><StatusBadge status={q.status} />
+            <span className="tabular-nums text-sm text-ink-secondary">{moneyShort(q.grand_total, q.currency)}</span><StatusBadge status={q.status} display={q.display_status} />
           </Link></li>)}</ul>}
       </section>
     </div>

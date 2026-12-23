@@ -257,7 +257,10 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     } catch (e) {
       if (e instanceof ApiError && e.fields && current) {
         const row = current.key;
-        setErrors(Object.fromEntries(Object.entries(e.fields).map(([k, m]) => [k === 'name' || k.startsWith('packing_options') || k.startsWith('packing_weights') ? k : `${row}.${k}`, m])));
+        // the request leaves blank packing rows out, so `packing_weights.<n>` counts only the filled rows: map n back to the form row
+        const filled = packing.map((p, i) => (p.trim() ? i : -1)).filter((i) => i >= 0);
+        const formKey = (k: string) => k.replace(/^packing_weights\.(\d+)/, (all, n: string) => (filled[Number(n)] !== undefined ? `packing_weights.${filled[Number(n)]}` : all));
+        setErrors(Object.fromEntries(Object.entries(e.fields).map(([k, m]) => [k === 'name' || k.startsWith('packing_options') ? k : k.startsWith('packing_weights') ? formKey(k) : `${row}.${k}`, m])));
         toast(t.common.fixFields, 'error'); revealFirstError(form);
       } else { setFatal(e); toast(errorMessage(e) || t.common.saveFailed, 'error'); }
       await qc.invalidateQueries({ queryKey: ['products'] });

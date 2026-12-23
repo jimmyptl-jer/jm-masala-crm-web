@@ -13,7 +13,7 @@
 import clsx from 'clsx';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Paperclip, Printer } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card, ConfirmDialog, Input, Select, Sheet, Textarea, errorMessage, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { hasRoute, PROBE_ID } from '@/lib/config';
@@ -21,6 +21,8 @@ import { date, dateTime, moneyShort, todayIST } from '@/lib/format';
 import type { Payment, PaymentKind, PaymentMode, PaymentsBlock } from '@/lib/types';
 import { t } from '@/strings';
 import { LetterheadPrintSheet } from './LetterheadPrintSheet';
+import { bankLabel, useBankAccounts } from '@/lib/receivables';
+import { rcv } from '@/strings/receivables';
 
 const s = t.payments;
 const KINDS: PaymentKind[] = ['advance', 'balance', 'other'];
@@ -43,6 +45,8 @@ export function PaymentsCard({ orderId, block, canConfirm, canRecord, issued, ca
   const [reject, setReject] = useState<Payment | null>(null);
   // "Seen in bank" marks money received: asked first (owner's UI rules)
   const [receive, setReceive] = useState<Payment | null>(null);
+  // the books' fields of "seen in bank": the bank account and, for a USD PI, the rupees credited
+  const [recvBooks, setRecvBooks] = useState<BooksValue>({ bank: '', inr: '' });
   const [reason, setReason] = useState('');
   // the payment whose receipt is in the print preview (its id: the row is re-read after the refresh that brings the receipt number)
   const [receiptId, setReceiptId] = useState<string | null>(null);
@@ -52,8 +56,8 @@ export function PaymentsCard({ orderId, block, canConfirm, canRecord, issued, ca
   // every screen that shows this payment: the deal, Payments, Today, the buyer, Dispatch (paid check)
   const done = () => { for (const k of ['orders', 'payments', 'dashboard', 'buyers', 'dispatch']) void qc.invalidateQueries({ queryKey: [k] }); };
   const decide = useMutation({
-    mutationFn: (a: { p: Payment; to: 'receive' | 'reject' }) => api.post(`/orders/${orderId}/payments/${a.p.id}/${a.to}`, a.to === 'reject' ? { reason } : {}),
-    onSuccess: (_r, a) => { done(); toast(a.to === 'receive' ? s.receivedToast : s.rejectedToast); setReject(null); setReceive(null); setReason(''); },
+    mutationFn: (a: { p: Payment; to: 'receive' | 'reject' }) => api.post(`/orders/${orderId}/payments/${a.p.id}/${a.to}`, a.to === 'reject' ? { reason } : booksBody(recvBooks, sum.currency, false)),
+    onSuccess: (_r, a) => { done(); toast(a.to === 'receive' ? s.receivedToast : s.rejectedToast); setReject(null); setReceive(null); setReason(''); setRecvBooks({ bank: '', inr: '' }); },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   const can = canRecord && hasRoute('POST', `/orders/${PROBE_ID}/payments`);
@@ -125,6 +129,7 @@ export function PaymentsCard({ orderId, block, canConfirm, canRecord, issued, ca
       <Sheet open={receive !== null} onClose={() => setReceive(null)} title={s.receiveTitle}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setReceive(null)}>{t.orders.cancel}</Button><Button className="flex-[2]" loading={decide.isPending} onClick={() => receive && decide.mutate({ p: receive, to: 'receive' })}>{s.markReceived}</Button></div>}>
         {receive && <p className="text-base text-ink-secondary">{s.receiveText(moneyShort(receive.amount, sum.currency), date(receive.date))}</p>}
+        {receive && <div className="mt-3"><BooksFields value={recvBooks} onChange={setRecvBooks} currency={sum.currency} enabled={confirmOk} /></div>}
       </Sheet>
       {receiptOf && receiptOk && <LetterheadPrintSheet open onClose={() => setReceiptId(null)} title={receiptOf.receipt_no ?? s.receipt} docPath={`/orders/${orderId}/payments/${receiptOf.id}/receipt/document`}
         pdfPath={`/orders/${orderId}/payments/${receiptOf.id}/receipt/pdf`} fileName={receiptOf.receipt_no ?? `${s.receipt}-${receiptOf.id}`} onFirstLoad={() => void qc.invalidateQueries({ queryKey: ['orders', orderId] })} />}
@@ -165,11 +170,12 @@ function ProofButton({ orderId, p, onDone }: { orderId: string; p: Payment; onDo
 /** Record or correct a payment. Accounts and administrators (canConfirm) may tick "seen in the bank" to record it as received at once. */
 function PaymentForm({ orderId, currency, payment, canConfirm, onClose, onSaved }: { orderId: string; currency: string; payment: Payment | null; canConfirm: boolean; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ kind: payment?.kind ?? 'advance', amount: payment?.amount ?? '', date: payment?.date ?? todayIST(), mode: payment?.mode ?? 'neft', utr: payment?.utr ?? '', bank: payment?.bank ?? '', note: payment?.note ?? '', received: false });
+  const [books, setBooks] = useState<BooksValue>({ bank: payment?.bank_account_id ?? '', inr: payment?.inr_amount ?? '' });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: () => {
-      const body = { kind: f.kind, amount: f.amount.trim(), date: f.date, mode: f.mode, utr: f.utr.trim() || null, bank: f.bank.trim() || null, note: f.note.trim() || null };
+      const body = { kind: f.kind, amount: f.amount.trim(), date: f.date, mode: f.mode, utr: f.utr.trim() || null, bank: f.bank.trim() || null, note: f.note.trim() || null, ...(canConfirm ? booksBody(books, currency, true) : {}) };
       return payment ? api.put(`/orders/${orderId}/payments/${payment.id}`, body) : api.post(`/orders/${orderId}/payments`, { ...body, received: canConfirm && f.received });
     },
     onSuccess: onSaved,
@@ -190,6 +196,7 @@ function PaymentForm({ orderId, currency, payment, canConfirm, onClose, onSaved 
         {canConfirm && !payment && (
           <label className="flex min-h-tap items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" checked={f.received} onChange={(e) => setF({ ...f, received: e.target.checked })} className="h-4 w-4 accent-brandgreen" />{s.seenInBank}</label>
         )}
+        {canConfirm && <BooksFields value={books} onChange={setBooks} currency={currency} enabled fields={fields} />}
         {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
       </div>
     </Sheet>
@@ -202,12 +209,14 @@ function PaymentForm({ orderId, currency, payment, canConfirm, onClose, onSaved 
  */
 function CorrectReceivedForm({ orderId, currency, payment, onClose, onSaved }: { orderId: string; currency: string; payment: Payment; onClose: () => void; onSaved: (warnings: string[]) => void }) {
   const [f, setF] = useState({ amount: payment.amount, date: payment.date, mode: payment.mode, utr: payment.utr ?? '', bank: payment.bank ?? '', note: payment.note ?? '', reason: '' });
+  const [books, setBooks] = useState<BooksValue>({ bank: payment.bank_account_id ?? '', inr: payment.inr_amount ?? '' });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const save = useMutation({
     mutationFn: () => api.post<{ warnings?: string[] }>(`/orders/${orderId}/payments/${payment.id}/correct`, {
       amount: f.amount.trim(), date: f.date, mode: f.mode, utr: f.utr.trim() || null, bank: f.bank.trim() || null, note: f.note.trim() || null, reason: f.reason.trim(),
+      ...booksBody(books, currency, true),
     }),
     onSuccess: (r) => onSaved(r?.warnings ?? []),
     onError: (e) => { setAsking(false); setError(errorMessage(e)); setFields((e as { fields?: Record<string, string> }).fields ?? {}); },
@@ -230,6 +239,7 @@ function CorrectReceivedForm({ orderId, currency, payment, onClose, onSaved }: {
           </div>
           <Input label={s.bankLabel} optional value={f.bank} onChange={(e) => setF({ ...f, bank: e.target.value })} />
           <Textarea label={s.noteLabel} optional rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <BooksFields value={books} onChange={setBooks} currency={currency} enabled fields={fields} />
           <Textarea label={s.correctReason} hint={s.correctReasonHint} rows={2} maxLength={300} value={f.reason} error={fields.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
           {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
         </div>
@@ -238,5 +248,38 @@ function CorrectReceivedForm({ orderId, currency, payment, onClose, onSaved }: {
         message={s.correctConfirmText(moneyShort(payment.amount, currency), moneyShort(f.amount.trim() || '0', currency))}
         onClose={() => setAsking(false)} onConfirm={() => save.mutate()} />
     </>
+  );
+}
+
+/** The books' fields of a received payment (23 Dec 2026): the bank account it came into and, for a USD PI, the rupees the bank credited. */
+type BooksValue = { bank: string; inr: string };
+
+/** The request body part: `clear` sends null for an empty field (forms that show the stored value), else leaves it out (unchanged). */
+function booksBody(v: BooksValue, currency: string, clear: boolean): { bank_account_id?: string | null; inr_amount?: string | null } {
+  const out: { bank_account_id?: string | null; inr_amount?: string | null } = {};
+  if (v.bank || clear) out.bank_account_id = v.bank || null;
+  if (currency !== 'INR' && (v.inr.trim() || clear)) out.inr_amount = v.inr.trim() || null;
+  return out;
+}
+
+/** Bank account picker (only the bank accounts in Settings › Banking; defaults to the only one) and, for a USD PI, the rupees credited. */
+function BooksFields({ value, onChange, currency, enabled, fields = {} }: { value: BooksValue; onChange: (v: BooksValue) => void; currency: string; enabled: boolean; fields?: Record<string, string> }) {
+  const banks = useBankAccounts(enabled);
+  const list = banks.data?.data ?? [];
+  const only = list.length === 1 ? list[0]!.id : '';
+  // the only bank account is the default (owner's rule for part B); the person can still clear it
+  const [defaulted, setDefaulted] = useState(false);
+  useEffect(() => { if (only && !value.bank && !defaulted) { setDefaulted(true); onChange({ ...value, bank: only }); } }, [only]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list.length && currency === 'INR') return null;
+  return (
+    <div className="space-y-3 rounded-lg border border-line-soft p-3">
+      {list.length > 0 && (
+        <Select label={rcv.pay.bankAccount} optional hint={rcv.pay.bankHint} value={value.bank} error={fields.bank_account_id} onChange={(e) => onChange({ ...value, bank: e.target.value })}>
+          <option value="">{rcv.pay.bankAuto}</option>
+          {list.map((b) => <option key={b.id} value={b.id}>{bankLabel(b)}</option>)}
+        </Select>
+      )}
+      {currency !== 'INR' && <Input label={rcv.pay.inrCredited} optional hint={rcv.pay.inrHint} inputMode="decimal" value={value.inr} error={fields.inr_amount} onChange={(e) => onChange({ ...value, inr: e.target.value })} />}
+    </div>
   );
 }

@@ -142,12 +142,65 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/orders\/export\.xlsx(\?|$)/],
   // delivery challan, payment receipt and statement of account (?variant=colour|bw, ?copy=…, ?paper=letterhead, statement ?from&to)
   ['GET', /^\/orders\/[0-9a-f]{24}\/challan\/(document|pdf)(\?|$)/],
+  // the export (commercial) invoice and its packing list (23 Dec 2026): state, make, shipment correction, pages and PDFs
+  ['*', /^\/orders\/[0-9a-f]{24}\/export-invoice(\/shipment)?$/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/(export-invoice|packing-list)\/(document|pdf)(\?|$)/],
   ['GET', /^\/orders\/[0-9a-f]{24}\/payments\/[0-9a-f]{24}\/receipt\/(document|pdf)(\?|$)/],
   ['GET', /^\/buyers\/[0-9a-f]{24}\/statement\/(document|pdf)(\?|$)/],
   // internal files on quotations and PIs (list, upload ?kind=&note=, open, delete), internal PI notes, the team's reminders (23 Dec 2026)
   ['*', /^\/(quotes|orders)\/[0-9a-f]{24}\/attachments(\/[0-9a-f]{24})?(\?|$)/],
   ['*', /^\/orders\/[0-9a-f]{24}\/notes$/],
   ['GET', /^\/reminders$/],
+  // Business Memory (23 Dec 2026, administrators): days, a day and its Markdown, export, search, the Today card's counts, entries (add,
+  // star / tick / edit / hide, convert)
+  ['GET', /^\/journal\/(days|export|search|summary)(\?|$)/],
+  ['GET', /^\/journal\/days\/\d{4}-\d{2}-\d{2}(\/markdown)?(\?|$)/],
+  ['POST', /^\/journal\/entries$/],
+  ['*', /^\/journal\/entries\/[0-9a-f]{24}(\/convert)?$/],
+  // the books (23 Dec 2026, accounting part A): chart of accounts, journals (check, approve, reject, reverse), opening balances, periods, catch-up, reports, checks
+  ['*', /^\/accounting\/accounts(\/[0-9a-f]{24})?(\?|$)/],
+  ['*', /^\/accounting\/journals(\/check|\/[0-9a-f]{24}(\/(approve|reject|reverse))?)?(\?|$)/],
+  ['*', /^\/accounting\/opening-balances$/],
+  ['*', /^\/accounting\/periods(\/\d{4}-\d{2}\/(lock|unlock|checklist))?$/],
+  ['POST', /^\/accounting\/catch-up$/],
+  ['GET', /^\/accounting\/(trial-balance|day-book|checks)(\?|$)/],
+  ['GET', /^\/accounting\/ledger\/[0-9a-f]{24}(\?|$)/],
+  // part B, receivables (23 Dec 2026): customer ledger, ageing, advances, receipt checks, bank list, allocation, bank reassignment; credit / debit notes
+  ['GET', /^\/accounting\/customers\/[0-9a-f]{24}\/ledger(\?|$)/],
+  ['GET', /^\/accounting\/(receivables|advances|receipts\/checks|receipts\/bank-accounts)(\?|$)/],
+  ['POST', /^\/accounting\/receipts\/[0-9a-f]{24}\/[0-9a-f]{24}\/(allocate|bank)$/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/credit-notes$/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/credit-notes\/[0-9a-f]{24}\/(document|pdf)(\?|$)/],
+  // order costing and profitability (part F, 23 Dec 2026): the sheet, lines, files, preview, import, accept, close / reopen, snapshots, print, Excel;
+  // reports, allocations, categories, settings and the quotation margin check
+  ['*', /^\/orders\/[0-9a-f]{24}\/profitability(\/(lines(\/[0-9a-f]{24}(\/files(\/[0-9a-f]{24})?)?)?|preview|budget|import|import-candidates|accept|close|reopen|snapshots\/\d+|document|export\.xlsx))?(\?|$)/],
+  ['*', /^\/profitability\/(reports\/[a-z_]+|allocations(\/preview)?|allocation-orders|categories(\/[0-9a-f]{24})?|settings|margin-check)(\?|$)/],
+  // the books, part E (23 Dec 2026): dashboard, P&L, balance sheet, cash flow, GST registers / GSTR-1 / GSTR-3B (?format=csv|xlsx|html), GST payments,
+  // TDS, FX, the Tally export and the year-end close
+  ['GET', /^\/accounting\/reports\/(dashboard|pnl|balance-sheet|cash-flow|tds|fx|gst\/(sales-register|purchase-register|gstr1|gstr3b))(\?|$)/],
+  ['*', /^\/accounting\/gst-payments$/],
+  ['GET', /^\/accounting\/export\/tally(\?|$)/],
+  ['*', /^\/accounting\/year-end(\?|$)/],
+  // the books, part D (23 Dec 2026): bank accounts, statement import (?preview=1 / mapping), lines, suggestions, match / unmatch / post / undo, delete,
+  // reconciliation, bank book, transfers, cash book; expenses (+ submit / approve / reject / post / reverse / bill), the approval limit, recurring
+  // templates (+ run), employee advances (+ return), fixed assets (register, depreciation, dispose)
+  ['*', /^\/accounting\/bank\/(accounts|transfers|[0-9a-f]{24}\/(import|lines|reconciliation|book)|lines\/[0-9a-f]{24}(\/(suggestions|match|unmatch|post|undo))?|imports\/[0-9a-f]{24})(\?|$)/],
+  ['GET', /^\/accounting\/cash-book(\?|$)/],
+  ['*', /^\/accounting\/expenses(\/[0-9a-f]{24}(\/(submit|approve|reject|post|reverse|bill))?)?(\?|$)/],
+  ['*', /^\/accounting\/expense-settings$/],
+  ['*', /^\/accounting\/expense-templates(\/run|\/[0-9a-f]{24})?$/],
+  ['*', /^\/accounting\/employee-advances(\/[0-9a-f]{24}(\/return)?)?(\?|$)/],
+  ['*', /^\/accounting\/assets(\/register|\/depreciation|\/[0-9a-f]{24}(\/dispose)?)?(\?|$)/],
+  // accounting part C (23 Dec 2026): suppliers (+ ledger, open items), purchase bills (+ accounts, lots, calculate, post, attachments), debit
+  // notes, supplier payments (+ accounts, approve, reject, cancel, apply-advance), payables, purchase register, price history, inventory
+  // valuation, stock adjustments, a lot's books and supplier
+  ['*', /^\/accounting\/suppliers(\/[0-9a-f]{24}(\/(ledger|open-items))?)?(\?|$)/],
+  ['*', /^\/accounting\/purchase-bills(\/(accounts|lots|calculate)|\/[0-9a-f]{24}(\/(post|attachments(\/[0-9a-f]{24})?))?)?(\?|$)/],
+  ['*', /^\/accounting\/purchase-debit-notes(\/[0-9a-f]{24})?(\?|$)/],
+  ['*', /^\/accounting\/supplier-payments(\/accounts|\/[0-9a-f]{24}(\/(approve|reject|cancel|apply-advance))?)?(\?|$)/],
+  ['GET', /^\/accounting\/(payables|purchase-register|purchase-price-history|inventory\/valuation)(\?|$)/],
+  ['*', /^\/accounting\/stock-adjustments(\?|$)/],
+  ['*', /^\/accounting\/lots\/[0-9a-f]{24}\/(books|supplier)$/],
 ];
 
 /** Path of the one-time administrator set-up screen (public). AuthProvider must not auto-request access while it is open. */

@@ -8,7 +8,7 @@
  */
 import { ApiError } from '../api';
 import type {
-  Buyer, BuyerDetail, BuyerSummary, CalcResult, Currency, Dashboard, FxRate, Inquiry, InquiryDetail, Product, QuoteDetail, QuoteListRow, Stage,
+  Buyer, BuyerDetail, BuyerSummary, CalcResult, Currency, Dashboard, FxRate, Inquiry, InquiryDetail, Product, QuoteDetail, QuoteDisplayStatus, QuoteListRow, Stage,
 } from '../types';
 import { PARTNERS } from './partners';
 import { CALC_DEFAULTS, CALC_ROWS, PRICE_SHEETS } from './priceCalculator';
@@ -36,10 +36,21 @@ const needsApi = (m: string, p: string) => new ApiError(501, 'needs_api', `Not a
 let nextId = 100;
 const newId = (prefix: string) => `${prefix}${nextId++}`;
 
+/** The status as shown, the API's rule (quote-status.ts `displayStatus`); sample data has no orders, so never Converted to PI. */
+function displayOf(q: QuoteDetail): QuoteDisplayStatus {
+  const s = q.status === 'sent' && q.valid_until !== null && q.valid_until < today() ? 'expired' : q.status;
+  if (s === 'draft') return 'draft';
+  if (s === 'won') return 'accepted';
+  if (s === 'lost') return 'rejected';
+  if (s === 'expired') return 'expired';
+  if ((q.current_revision ?? 0) > 0) return 'revised';
+  return s === 'negotiating' ? 'under_negotiation' : 'sent';
+}
+
 function listRow(q: QuoteDetail): QuoteListRow {
   const rev = q.revisions[q.revisions.length - 1]!;
   return {
-    id: q.id, quote_no: q.quote_no, number: q.number, type: q.type, status: q.status, next_followup: q.next_followup,
+    id: q.id, quote_no: q.quote_no, number: q.number, type: q.type, status: q.status, display_status: displayOf(q), next_followup: q.next_followup,
     valid_until: q.valid_until, current_revision: q.current_revision, latest_revision: rev.revision, latest_state: rev.state,
     grand_total: q.grand_total, currency: q.currency, buyer_id: q.buyer_id, buyer_name: q.buyer.company_name,
     products: rev.lines.map((l) => l.product.name).join(', ') || null, activity_at: q.activities[0]?.happened_at ?? rev.issued_at ?? new Date().toISOString(),
@@ -68,14 +79,14 @@ function dashboard(): Dashboard {
     (q.status === 'sent' || q.status === 'negotiating') && q.grand_total !== null && q.currency !== null,
   );
   const due = open.filter((q) => q.next_followup && q.next_followup <= day).map((q) => ({
-    id: q.id, number: q.number ?? 'Draft', status: q.status, next_followup: q.next_followup!, grand_total: q.grand_total,
+    id: q.id, number: q.number ?? 'Draft', status: q.status, display_status: displayOf(q), next_followup: q.next_followup!, grand_total: q.grand_total,
     currency: q.currency, buyer_id: q.buyer_id, buyer_name: q.buyer.company_name, buyer_phone: q.buyer.phone,
     buyer_whatsapp: q.buyer.whatsapp, days_since_sent: Math.max(0, dayOffset(q.revisions[q.revisions.length - 1]?.issued_at?.slice(0, 10) ?? day)),
     days_overdue: Math.max(0, dayOffset(q.next_followup!)), last_kind: q.activities[0]?.kind ?? null,
     last_body: q.activities[0]?.body ?? null, last_at: q.activities[0]?.happened_at ?? null,
   }));
   const expiring = open.filter((q) => q.valid_until && q.valid_until >= day && q.valid_until <= new Date(Date.parse(`${day}T00:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10)).map((q) => ({
-    id: q.id, number: q.number ?? 'Draft', status: q.status, valid_until: q.valid_until!, grand_total: q.grand_total,
+    id: q.id, number: q.number ?? 'Draft', status: q.status, display_status: displayOf(q), valid_until: q.valid_until!, grand_total: q.grand_total,
     currency: q.currency, buyer_id: q.buyer_id, buyer_name: q.buyer.company_name, days_left: Math.max(0, -dayOffset(q.valid_until!)),
   }));
   const month = day.slice(0, 7);
@@ -362,6 +373,7 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
       const q = (params.get('q') ?? '').toLowerCase();
       const rows = QUOTES.map(listRow).filter((r) =>
         (!params.get('status') || r.status === params.get('status')) &&
+        (!params.get('display_status') || r.display_status === params.get('display_status')) &&
         (!params.get('type') || r.type === params.get('type')) &&
         (!params.get('buyer_id') || r.buyer_id === params.get('buyer_id')) &&
         (!q || (r.number ?? '').toLowerCase().includes(q) || r.buyer_name.toLowerCase().includes(q)));

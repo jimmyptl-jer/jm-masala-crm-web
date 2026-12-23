@@ -10,19 +10,22 @@ import { Paperclip } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
+import { LotBooksCard } from '@/components/accounting/LotBooksCard';
 import { CleaningSheet, PurchaseSheet } from '@/components/stock/LotForms';
 import { Button, Card, ErrorNote, Spinner, StatGrid, StatTile, errorMessage, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
+import { hasRoute, PROBE_ID } from '@/lib/config';
 import { date, kgs, money, moneyShort } from '@/lib/format';
 import type { Lot } from '@/lib/types';
 import { t } from '@/strings';
+import { pur } from '@/strings/purchases';
 
 const s = t.stock;
 const name = (p: { name: string; grade: string | null }) => `${p.name}${p.grade ? ` – ${p.grade}` : ''}`;
 
 export default function LotDetail() {
   const { id = '' } = useParams();
-  const { isAdmin } = useAuth();
+  const { isAdmin, me } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const [sheet, setSheet] = useState<'clean' | 'edit' | null>(null);
@@ -78,6 +81,8 @@ export default function LotDetail() {
                 .map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-line-soft py-2 first:border-t-0"><dt className="text-ink-muted">{k}</dt><dd className="tabular-nums text-ink">{v || '—'}</dd></div>)}</dl>
             </Card>
           )}
+          {/* the books (part C): supplier, purchase bill, journals; admin, accounts and auditor only */}
+          {hasRoute('GET', `/accounting/lots/${PROBE_ID}/books`) && <LotBooksCard lotId={l.id} role={me?.role} />}
         </div>
         <div className="min-w-0 space-y-4 md:space-y-[18px]">
           <Card className="p-4 md:px-5 md:py-[18px]">
@@ -103,6 +108,15 @@ export default function LotDetail() {
               ))}</ul>
             )}
           </Card>
+          {(l.adjustments ?? []).length > 0 && (
+            <Card className="p-4 md:px-5 md:py-[18px]">
+              <h2 className="text-base font-bold text-ink">{pur.adjustments.title}</h2>
+              <ul className="mt-2 divide-y divide-line-soft text-sm">{l.adjustments!.map((a) => (
+                <li key={a.id} className="py-2.5"><span className="font-semibold text-ink">{date(a.date)}</span> · {pur.adjustments.kinds[a.kind] ?? a.kind} · <span className="tabular-nums">{kgs(a.kg)}</span>
+                  <span className="block text-xs text-ink-muted">{a.reason} · {a.by_name}</span></li>
+              ))}</ul>
+            </Card>
+          )}
         </div>
       </div>
       {sheet === 'clean' && <CleaningSheet lot={l} onClose={() => setSheet(null)} onSaved={() => { refresh(); setSheet(null); toast(s.cleaned); }} />}

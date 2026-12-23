@@ -1,7 +1,7 @@
 // Strings for domestic dispatch and the GST tax invoice: the Dispatch page and the Dispatch card on the order (Deal) page.
 export const dispatch = {
   pageTitle: 'Dispatch',
-  pageSubtitle: 'Domestic orders ready to load, and what left in the last 30 days · a truck leaves only when the PI is fully paid',
+  pageSubtitle: 'Domestic orders ready to load, and what left in the last 30 days · a truck leaves once the tax invoice is made (after the PI advance is received)',
   unavailable: 'Dispatch is not switched on in this version of the CRM yet.',
   ready: 'Ready to dispatch', done: 'Dispatched in the last 30 days',
   colOrder: 'Order', colBuyer: 'Buyer', colGoods: 'Goods', colLot: 'Lot', colPaid: 'Paid', colInvoice: 'Tax invoice', colTruck: 'Truck', colLeft: 'Left on',
@@ -20,14 +20,18 @@ export const dispatch = {
   badTruck: 'Enter the truck number, e.g. GJ 02 AB 1234.', badPhone: 'Enter a phone number.', badEway: 'An e-way bill number has 12 digits.',
   files: { weight_slip: 'Weight slip', lr_copy: 'LR copy' } as Record<string, string>,
   upload: (what: string) => `Upload ${what.toLowerCase()}`, replace: (what: string) => `Replace ${what.toLowerCase()}`, fileSaved: 'File attached', tooBig: 'The file is larger than 5 MB.',
-  checks: 'Checks', checkPaid: 'PI fully paid (seen in bank)', checkInvoice: 'Tax invoice made', checkTruck: 'Truck number', checkEway: 'E-way bill number',
+  checks: 'Checks', checkPaid: 'PI fully paid (seen in bank)', checkAdvance: 'PI advance received (seen in bank)', checkInvoice: 'Tax invoice made', checkTruck: 'Truck number', checkEway: 'E-way bill number',
   ewayNotNeeded: 'E-way bill not needed (below the limit)',
   makeInvoice: 'Make tax invoice', invoiceTitle: 'Make the tax invoice?',
-  invoiceText: 'It is numbered like JM/INV/001/26-27 and dated today, copies the PI lines, GST and total exactly, and cannot be changed or deleted afterwards. Transport is not on it.',
+  invoiceText: 'It is numbered like JM/INV/001/26-27 and dated today, copies the PI lines, GST and total exactly, and cannot be changed or deleted afterwards. Transport is not on it. Any balance still due prints in its payment box and stays on the statement of account.',
   invoiceMade: (n: string) => `Tax invoice ${n} made`,
   notPaidTitle: 'Payment not complete',
-  needPaid: 'The tax invoice is made once the PI is fully paid and the payments are seen in the bank.',
+  needPaid: 'These payment terms ask for no advance, so the tax invoice is made once the PI is fully paid and the payments are seen in the bank.',
+  notAdvanceTitle: 'Advance not received yet',
+  needAdvance: 'The tax invoice is made once the PI advance is received and seen in the bank. The balance stays due on the invoice and the statement.',
   needAdmin: 'Accounts or an administrator makes the tax invoice.',
+  // the API's message for 409 `pi_revision_open`
+  piRevisionOpen: 'Issue or discard the PI revision first.',
   markDone: 'Mark dispatched', doneTitle: 'Mark this order dispatched?',
   doneText: 'The order becomes Shipped. The truck details can still be corrected afterwards, each time with a reason. The invoice prints with them.',
   // correcting the details after the truck left (each change with a reason, kept as history)

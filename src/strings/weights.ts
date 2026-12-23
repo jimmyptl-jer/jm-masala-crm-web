@@ -9,6 +9,9 @@ export const weights = {
   perKg: (v: string) => `${v} / kg`,
   perMt: (v: string) => `${v} / MT`,
   lineAria: 'Bags and weight of this line',
+  // a PI line on the order page (every role, warehouse included: no money in it)
+  piLine: (bags: number | null | undefined, bagKg: string | null | undefined, net: string | null, gross: string | null) =>
+    [bags !== null && bags !== undefined && bagKg ? `${bags.toLocaleString('en-IN')} bag${bags === 1 ? '' : 's'} of ${bagKg} kg` : null, net ? `Net ${net}` : null, gross ? `Gross ${gross}` : null].filter(Boolean).join(' · '),
   // the summary panel
   totalBags: 'Total bags',
   totalNet: 'Net weight',

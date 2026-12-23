@@ -60,6 +60,9 @@ export const quoteForm = {
   deliveryTime: 'Delivery time',
   deliveryHint: 'For example: 15 days from order',
   validityDays: 'Quote valid for (days)',
+  // a quotation's validity is not typed on the form: Settings `quote_validity_hours` from its issue (23 Dec 2026)
+  validity: 'Validity',
+  validityNote: (hours?: number) => (hours ? `Valid ${hours} hours from issue (Settings)` : 'Valid from issue for the hours set in Settings'),
   containerCount: 'Containers',
   containerType: 'Container type',
   containerNone: 'Not stated',

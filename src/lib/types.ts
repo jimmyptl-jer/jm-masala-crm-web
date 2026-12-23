@@ -15,8 +15,8 @@
  */
 
 /** Who a signed-in user is: 'admin' can manage products, users, settings and imports; 'sales' cannot. */
-/** The four roles (22 Dec 2026); what each may do is in lib/roles.ts. */
-export type Role = 'admin' | 'sales' | 'accounts' | 'warehouse';
+/** The five roles (22 Dec 2026; the CA's read-only 'auditor' 23 Dec 2026); what each may do is in lib/roles.ts. */
+export type Role = 'admin' | 'sales' | 'accounts' | 'warehouse' | 'auditor';
 /** Whether a buyer or quote is for export (foreign currency, no GST) or domestic (INR with GST). */
 export type QuoteType = 'export' | 'domestic';
 /** Currencies a record may carry. New data is INR or USD only (owner, 23 Dec 2026; lib/currency.ts): domestic is always INR (BR-09), export
@@ -305,6 +305,8 @@ export interface QuoteListRow {
   next_followup: string | null;
   /** 'YYYY-MM-DD' (IST) date the quote stops being valid; null until issued. */
   valid_until: string | null;
+  /** The exact moment it lapses (ISO): issue + the quotation's validity hours, quotes issued from 23 Dec 2026; null for older quotes (absent from older API answers). */
+  valid_until_at?: string | null;
   /** The latest ISSUED revision number (0 = original); null while never issued. */
   current_revision: number | null;
   /** The newest revision number, which may be an open draft. */
@@ -507,7 +509,7 @@ export interface QuoteDetail {
   external?: boolean;
   type: QuoteType;
   status: QuoteStatus;
-  /** The status as shown (Converted to PI only on GET /quotes/:id; absent from older answers). */
+  /** The status as shown, Converted to PI included (GET /quotes/:id and the answers of the quote's actions; absent from older answers). */
   display_status?: QuoteDisplayStatus;
   /** Reason the quote was lost (one of LostReason, or free text for 'other'); null otherwise. */
   lost_reason: string | null;
@@ -517,6 +519,8 @@ export interface QuoteDetail {
   next_followup: string | null;
   /** 'YYYY-MM-DD' (IST) end of validity, or null until issued. */
   valid_until: string | null;
+  /** The exact moment it lapses (ISO), quotes issued from 23 Dec 2026; null for older quotes (they lapse after the day `valid_until`). */
+  valid_until_at?: string | null;
   grand_total: string | null;
   currency: Currency | null;
   buyer_id: string;
@@ -653,6 +657,8 @@ export interface CalcResult {
  */
 export interface DueRow {
   id: string; number: string; status: QuoteStatus; next_followup: string; grand_total: string; currency: Currency;
+  /** The status as shown (absent from older API answers). */
+  display_status?: QuoteDisplayStatus;
   buyer_id: string; buyer_name: string; buyer_phone: string | null; buyer_whatsapp: string | null;
   days_since_sent: number; days_overdue: number; last_kind: ActivityKind | null; last_body: string | null; last_at: string | null;
 }
@@ -660,7 +666,7 @@ export interface DueRow {
  * A quote that expires soon, in Dashboard.expiring: `valid_until` is 'YYYY-MM-DD' (IST) and `days_left` is
  * the whole days remaining (0 = valid through today).
  */
-export interface ExpiringRow { id: string; number: string; status: QuoteStatus; valid_until: string; grand_total: string; currency: Currency; buyer_id: string; buyer_name: string; days_left: number }
+export interface ExpiringRow { id: string; number: string; status: QuoteStatus; /** the status as shown (absent from older API answers) */ display_status?: QuoteDisplayStatus; valid_until: string; /** the exact lapse time (ISO), quotes issued from 23 Dec 2026; null or absent for older ones */ valid_until_at?: string | null; grand_total: string; currency: Currency; buyer_id: string; buyer_name: string; days_left: number }
 /** The Today screen data, from GET /dashboard. */
 export interface Dashboard {
   /** Today's date in IST, 'YYYY-MM-DD'. */
@@ -715,6 +721,13 @@ export interface Settings {
   payment_advance_pct?: number;
   moq_text?: string;
   standard_packing?: string;
+  /** How export goods are shipped for GST (23 Dec 2026; ask the CA): 'lut' (no IGST, LUT number and date printed) or 'igst' (on payment
+   *  of IGST); null until chosen, and then no export invoice can be made. Absent from older answers. */
+  export_gst_basis?: 'lut' | 'igst' | null;
+  lut_number?: string;
+  lut_valid_until?: string | null;
+  /** The books (23 Dec 2026): whether the CRM posts journals by itself (Settings › Accounting, admin). Absent from older answers (off). */
+  accounting?: { auto_post: boolean };
   /** Temporary (about 1 hour) signed link to the logo, or null when there is none. */
   logo_url: string | null;
 }
@@ -1086,6 +1099,8 @@ export interface Lot {
   allocations: { id: string; order_id: string; order_no: string; buyer_name: string; kg: string; status: 'reserved' | 'dispatched' | 'released'; by_name: string; at: string; closed_at: string | null }[];
   lab_report: { name: string; content_type: string; size: number; at: string; by_name: string; url: string } | null;
   created_by_name: string; created_at: string; updated_at: string; cost?: LotCost;
+  /** stock adjustments and purchase returns (books part C, 23 Dec 2026): kg and reason, no money */
+  adjustments?: { id: string; date: string; kind: string; kg: string; reason: string; by_name: string }[];
 }
 /** GET /lots */
 export interface LotRow { id: string; lot_no: string; product: LotProductT; bought_on: string; mandi: string; farmer: string | null; village: string | null; seller: string | null; figures: LotFigures; lab_report: boolean; cost?: LotCost }
@@ -1116,7 +1131,25 @@ export interface TaxInvoice {
 /** What the dispatch still needs, worked out by the API. */
 export interface DispatchChecks {
   paid: boolean; eway_needed: boolean; eway_limit: string; invoiced: boolean; dispatched: boolean; ready_to_invoice: boolean; ready_to_dispatch: boolean; missing: string[];
+  /** A PI revision draft is open: no tax invoice until it is issued or discarded (409 `pi_revision_open`; absent from older answers). */
+  pi_revision_open?: boolean;
+  /** The invoice's payment rule (23 Dec 2026): 'advance' = the PI's advance received in the bank; 'full_payment' = no advance is due, so fully
+   *  paid. `advance_received` is null under 'full_payment'. Absent from older answers. */
+  invoice_rule?: 'advance' | 'full_payment';
+  advance_received?: boolean | null;
 }
+/** The shipment details of an export invoice (all optional; dates YYYY-MM-DD). */
+export interface ExportShipment { vessel: string | null; voyage: string | null; containers: string | null; seals: string | null; bl_no: string | null; bl_date: string | null; shipping_bill_no: string | null; shipping_bill_date: string | null; marks: string | null }
+/** The export (commercial) invoice JM/EXP/NNN/YY-YY (23 Dec 2026). Warehouse gets only number, date, shipment and edits (no amounts). */
+export interface ExportInvoiceT {
+  number: string; date: string; issued_at: string; issued_by_name: string; currency?: string; gst_basis?: 'lut' | 'igst'; lut_number?: string | null; lut_valid_until?: string | null;
+  grand_total?: string; igst_total?: string; value_with_igst?: string; shipment: ExportShipment;
+  edits?: { at: string; by_name: string; reason: string; before: Partial<ExportShipment> }[];
+}
+/** What the export invoice still needs, worked out by the API (no amounts). */
+export interface ExportInvoiceChecks { rule: 'advance' | 'documents'; advance_received: boolean | null; gst_basis: 'lut' | 'igst' | null; lut_ok: boolean; pi_revision_open: boolean; invoiced: boolean; ready: boolean; missing: string[] }
+/** GET /orders/:id/export-invoice (also the answer of making it and of a shipment correction). */
+export interface ExportInvoiceBlock { order_id: string; type: QuoteType; status: string; export_invoice: ExportInvoiceT | null; export_invoice_checks: ExportInvoiceChecks | null }
 /** GET /orders/:id/dispatch (also the answer of every dispatch action). */
 export interface DispatchBlock { order_id: string; status: string; dispatch: Dispatch | null; invoice: TaxInvoice | null; dispatch_checks: DispatchChecks | null; message: string | null }
 /** GET /dispatch */
@@ -1141,6 +1174,8 @@ export interface Payment {
   receipt_no?: string | null; receipt_date?: string | null;
   /** Corrections made after it was received, oldest first (POST /orders/:id/payments/:pid/correct). */
   edits?: { at: string; by_name: string; reason: string; before: { amount: string; date: string; mode: PaymentMode; utr: string | null; bank: string | null; note: string | null } }[];
+  /** The books (23 Dec 2026): the bank account (ledger) it came into, the rupees a USD payment brought in, receipt allocation by hand. */
+  bank_account_id?: string | null; inr_amount?: string | null; allocations?: { order_id: string; amount: string }[] | null;
 }
 export interface PaymentsBlock { summary: PaymentSummary; data: Payment[] }
 /** GET /payments/outstanding */
@@ -1165,7 +1200,10 @@ export interface PiRevisionT {
   freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
   /** The quantity tolerance printed on this revision (absent from older answers: the order's). */
   tolerance_pct?: number;
-  lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
+  /** Bags and weights stored with each line (API maths; null on lines saved before 23 Dec 2026). Warehouse gets these too, never the rates. */
+  lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string; bags?: number | null; bag_kg?: string | null; net_weight_kg?: string | null; gross_weight_kg?: string | null }[];
+  /** Total bags, net and gross kilograms (bags and gross only when every line has them; absent on older answers). */
+  weights?: WeightTotals | null;
 }
 /** One issued revision in the PI's history. */
 export interface PiRevisionRow { revision: number; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; grand_total: string; current: boolean }
@@ -1200,6 +1238,8 @@ export interface OrderDetailT {
   dispatch?: Dispatch | null;
   invoice?: TaxInvoice | null;
   dispatch_checks?: DispatchChecks | null;
+  /** Export orders: the export (commercial) invoice's number once made (23 Dec 2026; absent from older answers). */
+  export_invoice_no?: string | null;
   /** Administrators only: the agent's commission on this order (null when none; absent for sales users). */
   commission?: import('./partners').Commission | null;
 }

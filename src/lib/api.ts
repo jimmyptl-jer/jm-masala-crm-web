@@ -114,13 +114,13 @@ export const api = {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
   /**
-   * Sends one file as the raw request body (the payment advice): its type as Content-Type, its name in X-File-Name.
+   * Sends one file as the raw request body (the payment advice; with method 'POST' a bank statement import): its type as Content-Type, its name in X-File-Name.
    * @param path — e.g. `/orders/:id/payments/:pid/proof`. @returns the JSON body as T. @throws ApiError.
    */
-  async putFile<T>(path: string, file: File): Promise<T> {
-    if (!isLive('PUT', path)) throw new ApiError(501, 'not_available', 'This is not available yet');
+  async putFile<T>(path: string, file: File, method: 'PUT' | 'POST' = 'PUT'): Promise<T> {
+    if (!isLive(method, path)) throw new ApiError(501, 'not_available', 'This is not available yet');
     const token = getToken();
-    const res = await fetch(`${API_URL}${path}`, { method: 'PUT', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
+    const res = await fetch(`${API_URL}${path}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file });
     const data = (res.headers.get('content-type') ?? '').includes('application/json') ? await res.json().catch(() => null) : null;
     if (!res.ok) throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? `Upload failed (${res.status})`, data?.error?.fields);
     return data as T;

@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
 import { hasRoute, PROBE_ID } from '@/lib/config';
-import { date, digits, todayIST, waLink } from '@/lib/format';
+import { date, dateTime, digits, todayIST, waLink } from '@/lib/format';
 import { useAuth } from '@/auth/AuthProvider';
 import type { QuoteDetail as QuoteDetailT } from '@/lib/types';
 import { Button, Card, EmptyState, ErrorNote, Sheet, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
@@ -325,7 +325,8 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           {quote.valid_until && (
             <div>
               <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.validUntil}</dt>
-              <dd>{date(quote.valid_until)}</dd>
+              {/* a quotation issued from 23 Dec 2026 lapses at an exact time (issue + its validity hours); older ones after the day */}
+              <dd>{quote.valid_until_at ? d.validUntilAt(dateTime(quote.valid_until_at)) : date(quote.valid_until)}</dd>
             </div>
           )}
           {open && (

@@ -3,8 +3,9 @@
  * filter, and open a quotation. Layout follows DESIGN_SYSTEM.md and docs/UI-SCREENS.md.
  *
  * Tiles: waiting for approval (GET /approvals), sent and open with the API's open value, expiring in 3 days and won this month
- * (GET /dashboard). Status chips with counts filter the list; the table has a Product column.
- * API: GET /quotes (paged, react-query infinite key ['quotes', filters]); one GET /quotes?limit=1 per status chip for
+ * (GET /dashboard). Status chips with counts filter the list; the table has a Product column. The chips, the Status dropdown and the
+ * tiles filter on the status as shown (API `display_status`, owner 23 Dec 2026): the URL keeps `?status=`, the API gets `display_status`.
+ * API: GET /quotes (paged, react-query infinite key ['quotes', filters]); one GET /quotes?display_status=&limit=1 per status chip for
  * the counts (key ['quotes', 'count', ...], so any quote change refreshes them); GET /quotes/export.xlsx (download); GET /buyers and GET /products for the
  * Country and Product filters; GET /quotes/:id (to duplicate) and the PDF link (useful for "Download PDF").
  * Filters live in the URL: ?status=&period=&from=&to=&product_id=&country=&q=. Period defaults to the current Indian
@@ -20,9 +21,10 @@ import { CalendarDays, Download, FilePlus2, MoreHorizontal, Search } from 'lucid
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, api, qs } from '@/lib/api';
-import { date, moneyShort, todayIST } from '@/lib/format';
+import { date, dateTime, moneyShort, todayIST } from '@/lib/format';
+import { validityLapsed } from '@/lib/chase';
 import { useBuyers, useDebounced, useProducts } from '@/lib/hooks';
-import type { Dashboard, QuoteDetail, QuoteList, QuoteListRow, QuoteStatus } from '@/lib/types';
+import type { Dashboard, QuoteDetail, QuoteDisplayStatus, QuoteList, QuoteListRow } from '@/lib/types';
 import { Button, EmptyState, ErrorNote, PageHeader, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { DuplicateSheet } from '@/components/quote/DuplicateSheet';
 import { Chips, Tile, Tiles } from '@/components/today/DeskBits';
@@ -39,15 +41,22 @@ const PAGE = 50;
 /** Rows loaded at once while the browser-side country filter is on. */
 const COUNTRY_LIMIT = 500;
 
-/** The five status cards. `value` is the API status filter ('' = all). */
-const CARDS: { value: QuoteStatus | ''; label: string; tone: string }[] = [
-  { value: '', label: s.cardAll, tone: 'text-accent-ink' },
-  { value: 'draft', label: s.cardDraft, tone: 'text-ink-secondary' },
-  { value: 'sent', label: s.cardSent, tone: 'text-info-ink' },
-  { value: 'won', label: s.cardAccepted, tone: 'text-success-ink' },
-  { value: 'expired', label: s.cardExpired, tone: 'text-danger-ink' },
+/** The statuses as shown (API `display_status`), in the order of the Status dropdown and the chips. */
+const STATUS_OPTIONS: QuoteDisplayStatus[] = ['draft', 'sent', 'under_negotiation', 'revised', 'accepted', 'converted_to_pi', 'rejected', 'expired'];
+/** Chips left off a phone unless chosen (the dropdown still has them), so the row stays short. */
+const PHONE_HIDDEN: QuoteDisplayStatus[] = ['revised', 'rejected'];
+/** The status chips. `value` is the API `display_status` filter ('' = all). */
+const CARDS: { value: QuoteDisplayStatus | ''; label: string }[] = [
+  { value: '', label: s.cardAll },
+  ...STATUS_OPTIONS.map((v) => ({ value: v, label: t.common.displayStatus[v] ?? v })),
 ];
-const STATUS_OPTIONS: QuoteStatus[] = ['draft', 'sent', 'negotiating', 'won', 'lost', 'expired'];
+/** Older links name a stored status (?status=won / lost / negotiating): the shown status they mean. */
+const LEGACY_STATUS: Record<string, QuoteDisplayStatus> = { won: 'accepted', lost: 'rejected', negotiating: 'under_negotiation' };
+/** The `status` URL param as a shown status ('' when it names none). */
+function shownStatus(raw: string): QuoteDisplayStatus | '' {
+  const v = LEGACY_STATUS[raw] ?? raw;
+  return (STATUS_OPTIONS as string[]).includes(v) ? (v as QuoteDisplayStatus) : '';
+}
 
 /** Indian financial year (April to March) containing `ymd`: its dates and a label like '2026-27'. */
 function fyOf(ymd: string, back = 0) {
@@ -126,15 +135,16 @@ function RowMenu({ q }: { q: QuoteListRow }) {
   );
 }
 
-/** Valid-until cell: the date, orange when 3 days or fewer remain, red when expired. */
+/** Valid-until cell: the date (with the time for a quote issued from 23 Dec 2026), orange when 3 days or fewer remain, red when expired. */
 function Valid({ q, today }: { q: QuoteListRow; today: string }) {
   if (!q.valid_until) return <span className="text-ink-placeholder">{'—'}</span>;
   const left = daysBetween(today, q.valid_until);
-  const expired = q.status === 'expired' || left < 0;
+  // lapsed: after the exact time `valid_until_at` when there is one, else after the day
+  const expired = q.status === 'expired' || validityLapsed(q, today);
   const soon = !expired && left <= 3 && (q.status === 'sent' || q.status === 'negotiating');
   return (
     <div className={clsx(expired ? 'text-danger-ink' : soon ? 'text-warning-ink' : 'text-ink-secondary')}>
-      <div className={clsx((expired || soon) && 'font-bold')}>{date(q.valid_until)}</div>
+      <div className={clsx((expired || soon) && 'font-bold')}>{q.valid_until_at ? dateTime(q.valid_until_at) : date(q.valid_until)}</div>
       {expired ? <div className="text-xs">{s.expiredWord}</div> : soon ? <div className="text-xs">{s.inDays(left)}</div> : null}
     </div>
   );
@@ -163,7 +173,7 @@ export default function Quotes() {
   const approvalsOn = hasRoute('GET', '/approvals');
   const dash = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dashboard>('/dashboard'), enabled: dashOn });
   const approvals = useQuery({ queryKey: ['approvals'], queryFn: () => api.get<{ data: unknown[]; total: number }>('/approvals'), enabled: approvalsOn });
-  const status = params.get('status') ?? '';
+  const status = shownStatus(params.get('status') ?? '');
   const productId = params.get('product_id') ?? '';
   const country = params.get('country') ?? '';
   const urlQ = params.get('q') ?? '';
@@ -203,10 +213,10 @@ export default function Quotes() {
   const countries = useMemo(() => [...new Set((buyers.data ?? []).map((b) => b.country).filter((c): c is string => !!c))].sort(), [buyers.data]);
   const countryOf = useMemo(() => new Map((buyers.data ?? []).map((b) => [b.id, b.country ?? b.state ?? ''])), [buyers.data]);
 
-  // everything except the status goes to the API; with a country chosen the status is applied in the browser too
+  // everything except the status goes to the API; with a country chosen the status is applied in the browser too (the shown status)
   const clientMode = !!country;
   const base = { product_id: productId, from: range.from, to: range.to, q: urlQ };
-  const filters = useMemo(() => ({ ...base, status: clientMode ? '' : status }), [productId, range.from, range.to, urlQ, status, clientMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filters = useMemo(() => ({ ...base, display_status: clientMode ? '' : status }), [productId, range.from, range.to, urlQ, status, clientMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useInfiniteQuery({
     queryKey: ['quotes', filters, clientMode],
@@ -216,15 +226,15 @@ export default function Quotes() {
   });
   const loaded = list.data?.pages.flatMap((p) => p.data) ?? [];
   const rows = clientMode
-    ? loaded.filter((r) => countryOf.get(r.buyer_id) === country && (!status || r.status === status))
+    ? loaded.filter((r) => countryOf.get(r.buyer_id) === country && (!status || r.display_status === status))
     : loaded;
   const total = clientMode ? rows.length : (list.data?.pages[0]?.total ?? 0);
 
   // card counts: one tiny request per status (same filters), or counted from the loaded rows in country mode
   const counts = useQueries({
     queries: CARDS.map((c) => ({
-      queryKey: ['quotes', 'count', { ...base, status: c.value }],
-      queryFn: () => api.get<QuoteList>(`/quotes${qs({ ...base, status: c.value, limit: 1, offset: 0 })}`).then((r) => r.total),
+      queryKey: ['quotes', 'count', { ...base, display_status: c.value }],
+      queryFn: () => api.get<QuoteList>(`/quotes${qs({ ...base, display_status: c.value, limit: 1, offset: 0 })}`).then((r) => r.total),
       enabled: !clientMode,
     })),
   });
@@ -232,7 +242,7 @@ export default function Quotes() {
     const c = CARDS[i]!;
     if (clientMode) {
       const inCountry = loaded.filter((r) => countryOf.get(r.buyer_id) === country);
-      return String(c.value ? inCountry.filter((r) => r.status === c.value).length : inCountry.length);
+      return String(c.value ? inCountry.filter((r) => r.display_status === c.value).length : inCountry.length);
     }
     return counts[i]?.data === undefined ? '—' : String(counts[i]!.data);
   };
@@ -284,13 +294,13 @@ export default function Quotes() {
         <Tile onClick={() => setParam({ status: 'sent' })} pressed={status === 'sent'} label={s.tileOpen} value={dash.data ? String(dash.data.counts.awaiting_reply + dash.data.counts.negotiating) : '—'}
           sub={dash.data ? (dash.data.open_value?.length ? dash.data.open_value.map((r) => moneyShort(r.total, r.currency)).join(' · ') : s.tileOpenSub(dash.data.counts.negotiating)) : s.notLive} />
         <Tile label={s.tileExpiring} value={dash.data ? String(dash.data.expiring.length) : '—'} to={dash.data?.expiring[0] ? `/quotes/${dash.data.expiring[0].id}` : undefined}
-          sub={dash.data ? (dash.data.expiring[0] ? `${dash.data.expiring[0].buyer_name}, ${date(dash.data.expiring[0].valid_until)}` : s.tileExpiringNone) : s.notLive} subTone={dash.data?.expiring.length ? 'warn' : undefined} />
-        <Tile onClick={() => setParam({ status: 'won' })} pressed={status === 'won'} label={s.tileWon} value={dash.data ? String(dash.data.counts.won_this_month) : '—'} sub={dash.data ? s.tileWonSub(dash.data.counts.lost_this_month) : s.notLive} />
+          sub={dash.data ? (dash.data.expiring[0] ? `${dash.data.expiring[0].buyer_name}, ${dash.data.expiring[0].valid_until_at ? dateTime(dash.data.expiring[0].valid_until_at) : date(dash.data.expiring[0].valid_until)}` : s.tileExpiringNone) : s.notLive} subTone={dash.data?.expiring.length ? 'warn' : undefined} />
+        <Tile onClick={() => setParam({ status: 'accepted' })} pressed={status === 'accepted'} label={s.tileWon} value={dash.data ? String(dash.data.counts.won_this_month) : '—'} sub={dash.data ? s.tileWonSub(dash.data.counts.lost_this_month) : s.notLive} />
       </Tiles>
 
       {/* status chips with counts (the same filter as the Status dropdown) */}
-      <Chips label={s.cardsLabel} value={status as QuoteStatus | ''} onChange={(v) => setParam({ status: v })}
-        items={CARDS.map((c, i) => ({ value: c.value, label: c.label, count: countOf(i) }))} />
+      <Chips label={s.cardsLabel} value={status} onChange={(v) => setParam({ status: v })}
+        items={CARDS.map((c, i) => ({ value: c.value, label: c.label, count: countOf(i), className: c.value && c.value !== status && PHONE_HIDDEN.includes(c.value) ? 'hidden sm:inline-flex' : undefined }))} />
 
       {/* filter bar */}
       <div className="flex flex-wrap items-center gap-2">
@@ -301,7 +311,7 @@ export default function Quotes() {
         </label>
         <select aria-label={s.statusFilter2} value={status} onChange={(e) => setParam({ status: e.target.value })} className={ctl}>
           <option value="">{s.allStatuses}</option>
-          {STATUS_OPTIONS.map((v) => <option key={v} value={v}>{t.common.status[v]}</option>)}
+          {STATUS_OPTIONS.map((v) => <option key={v} value={v}>{t.common.displayStatus[v] ?? v}</option>)}
         </select>
         <select aria-label={s.country} value={country} onChange={(e) => setParam({ country: e.target.value })} className={ctl}>
           <option value="">{s.allCountries}</option>

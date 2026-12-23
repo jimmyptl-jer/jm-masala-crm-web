@@ -39,6 +39,15 @@ const ymdIST = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { time
 /** Whole days from `a` to `b` (both 'YYYY-MM-DD'). */
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
+/**
+ * Whether a quote's validity has run out: after the exact time `valid_until_at` (quotes issued from 23 Dec 2026, valid Settings
+ * `quote_validity_hours` from their issue), else after the India day `valid_until` (older quotes). False when it has neither.
+ */
+export function validityLapsed(q: { valid_until: string | null; valid_until_at?: string | null }, today: string, now = Date.now()): boolean {
+  if (q.valid_until_at) return Date.parse(q.valid_until_at) < now;
+  return !!q.valid_until && q.valid_until < today;
+}
+
 /** Days since a buyer's last contact, or null when there was none. */
 export function daysSinceContact(b: Buyer, today: string): number | null {
   return b.last_contact_at ? Math.max(0, daysBetween(ymdIST(b.last_contact_at), today)) : null;
@@ -60,7 +69,7 @@ export function buildChase(buyers: Buyer[], quotes: QuoteListRow[], dueQuotes: D
     const since = daysSinceContact(b, today);
     const mineDue = dueQuotes.filter((d) => d.buyer_id === b.id);
     const expiring = quotes
-      .filter((q) => q.buyer_id === b.id && q.status === 'sent' && !!q.valid_until)
+      .filter((q) => q.buyer_id === b.id && q.status === 'sent' && !!q.valid_until && !validityLapsed(q, today))
       .map((q) => ({ q, left: daysBetween(today, q.valid_until as string) }))
       .filter((x) => x.left >= 0 && x.left <= 3)
       .sort((a, c) => a.left - c.left)[0];

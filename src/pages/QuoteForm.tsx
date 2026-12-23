@@ -99,7 +99,7 @@ const archivedProduct = (l: QuoteDetail['revisions'][number]['lines'][number]): 
  *
  * What the user sees: a page with five cards - 1 Buyer (searchable picker with "add new buyer"; shown locked
  * with a padlock once the quote has ever been issued), 2 Terms (Export/Domestic switch, currency, Incoterm,
- * ports, payment terms, delivery time, validity days; collapses to a one-line summary once complete),
+ * ports, payment terms, delivery time, a read-only note of the validity in hours from Settings; collapses to a one-line summary once complete),
  * 3 Products (one LineCard per product line, "Add product", a show/hide-cost toggle that reveals cost rate
  * and margin), 4 Charges (freight and insurance only for CIF/CFR export quotes, plus discount), 5 Notes - and
  * a fixed totals bar at the bottom (TotalsBar) with live totals and the "Save draft" / "Issue" buttons.
@@ -136,7 +136,7 @@ const archivedProduct = (l: QuoteDetail['revisions'][number]['lines'][number]): 
  *  - `addBuyerOpen`: quick-add buyer sheet visibility; `addedBuyers`: buyers created in that sheet.
  *  - `goto`: URL to navigate to; navigation is done from an effect (see below).
  * Refs: `busyRef` (synchronous double-click guard), `initRef` (edit data copied only once),
- * `validityDefaulted` / `preselected` (one-time defaults), `createdId` (draft created by this screen),
+ * `preselected` (one-time default), `createdId` (draft created by this screen),
  * `formRef` (to find the first error element).
  */
 function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
@@ -180,11 +180,10 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   // Refs (do not cause re-renders):
   //  busyRef            true while a save/issue request runs; a sync guard because `busy` state updates late
   //  initRef            edit mode: set after the draft was copied into the form, so refetches cannot
-  //  overwrite edits validityDefaulted  set after the Settings validity-days default was applied
+  //  overwrite edits
   //  preselected        set after the ?buyer= preselection ran
   const busyRef = useRef(false);
   const initRef = useRef(false);
-  const validityDefaulted = useRef(false);
   const preselected = useRef(false);
   const createdId = useRef<string | null>(null); // a draft created by this screen but not yet navigated to
   const formRef = useRef<HTMLFormElement>(null);
@@ -230,7 +229,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     const rev = detail.revisions.find((r) => r.state === 'draft' && r.revision === detail.open_draft_revision)
       ?? detail.revisions.find((r) => r.state === 'draft');
     if (!rev) { setGoto(`/quotes/${quoteId}`); return; }
-    const f = formFromRevision(detail, rev);
+    // a quotation is valid Settings `quote_validity_hours` from its issue (23 Dec 2026): the draft's old days are not sent back
+    const f = { ...formFromRevision(detail, rev), validity: '' };
     setForm(f);
     setTermsOpen(!shippingComplete(f));
     setShowCost(rev.lines.some((l) => !!l.cost_rate));
@@ -387,16 +387,6 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     setForm((f) => (f.lines.some((l) => l.product_id) ? f : { ...f, lines }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inquiryQ.data, productsQ.data, buyersQ.data]);
-
-  /**
-   * Effect: for a NEW quote, pre-fills "validity days" from Settings (`validity_days`) once Settings have
-   * loaded, but only if the field is still empty. Done once (`validityDefaulted`). Not marked dirty.
-   */
-  useEffect(() => {
-    if (quoteId || validityDefaulted.current || !settingsQ.data) return;
-    validityDefaulted.current = true;
-    setForm((f) => (f.validity === '' ? { ...f, validity: String(settingsQ.data.validity_days) } : f));
-  }, [quoteId, settingsQ.data]);
 
   /**
    * Handler for the Export / Domestic switch.
@@ -770,7 +760,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
           <h1 className="text-2xl font-bold leading-8 tracking-tight text-ink">{quoteId ? s.editTitle : s.newTitle}</h1>
           {quoteId && revNumber && <p className="text-sm text-ink-muted">{s.revisingSubtitle(revNumber)}</p>}
         </div>
-        <StatusBadge status={detail?.status ?? 'draft'} />
+        <StatusBadge status={detail?.status ?? 'draft'} display={detail?.display_status} />
         <span className={clsx('ml-auto text-sm', saveState === 'failed' ? 'text-danger-ink' : 'text-ink-muted')} role="status">{saveText}</span>
       </div>
       {formError && <div className="mb-4"><ErrorNote error={formError} /></div>}
@@ -887,8 +877,11 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                 {CONTAINER_TYPES.map((c) => <option key={c} value={c}>{c}</option>)}
               </Select>
             </div>
-            <NumberInput label={s.validityDays} decimals={0} value={form.validity} error={errors.validity_days}
-              onChange={(v) => upd({ validity: v }, ['validity', 'validity_days'])} />
+            {/* a quotation's validity is not typed: Settings `quote_validity_hours` from its issue (owner, 23 Dec 2026) */}
+            <div>
+              <p className="mb-1 block text-[12.5px] font-bold leading-[18px] text-ink-muted">{s.validity}</p>
+              <p className="text-sm text-ink">{s.validityNote(settingsQ.data?.quote_validity_hours)}</p>
+            </div>
           </Section>
 
           {/* 3. Products */}
@@ -974,7 +967,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
       <Sheet huge open={previewOpen} onClose={() => setPreviewOpen(false)} title={s.previewSheetTitle}>
         {apiDoc
           ? <ApiQuotePreview doc={apiDoc} />
-          : <QuotePreview settings={settingsQ.data} buyer={buyer} form={form} products={productMap} calc={calc} currency={currency} number={revNumber} lineAmount={(uid) => calcLineFor(uid)?.amount} />}
+          : <QuotePreview settings={settingsQ.data} buyer={buyer} form={form} products={productMap} calc={calc} currency={currency} number={revNumber} lineAmount={(uid) => calcLineFor(uid)?.amount} lineBags={(uid) => calcLineFor(uid)?.bags} />}
       </Sheet>
 
       {/* Issue sheet: confirm, and choose Email / WhatsApp / don't send */}

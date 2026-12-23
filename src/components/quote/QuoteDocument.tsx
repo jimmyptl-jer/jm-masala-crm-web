@@ -13,8 +13,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { pdfBrand } from '@/lib/design-tokens';
 import { LETTERHEAD, LETTERHEAD_ASSETS } from '@/lib/letterhead';
 
-/** One row of the product table; every value is already formatted text. */
-export interface DocLine { name: string; spec: string | null; hsn: string | null; packing: string | null; qty: string; rate: string; amount: string }
+/** One row of the product table; every value is already formatted text. `bags` ("120 bags", from the API calculation) is printed under the packing. */
+export interface DocLine { name: string; spec: string | null; hsn: string | null; packing: string | null; bags?: string | null; qty: string; rate: string; amount: string }
 
 /** Everything the document shows. */
 export interface QuoteDocData {
@@ -40,6 +40,8 @@ export interface QuoteDocData {
   terms: { label: string | null; text: string }[];
   bank: [string, string][];
   notes: string | null;
+  /** Total bags, net and gross weight as [label, value], from the API calculation; printed under the table. Empty or absent: nothing. */
+  weights?: [string, string][];
 }
 
 // the PDF keeps the letterhead look (brown + gold), see pdfBrand in lib/design-tokens.ts; small gold text uses goldInk for contrast
@@ -113,7 +115,7 @@ export function QuoteDocument({ data: d, className }: { data: QuoteDocData; clas
                 <td className="px-2 py-2 text-center" style={{ color: BROWN, fontWeight: 600 }}>{i + 1}</td>
                 <td className="px-2 py-2"><div className="font-bold">{l.name}</div>{l.spec && <div className="whitespace-pre-line">{l.spec}</div>}</td>
                 <td className="px-2 py-2 text-center">{l.hsn ?? '—'}</td>
-                <td className="px-2 py-2 text-center">{l.packing ?? '—'}</td>
+                <td className="px-2 py-2 text-center">{l.packing ?? '—'}{l.bags && <div className="text-[10.5px]">{l.bags}</div>}</td>
                 <td className="px-2 py-2 text-right tabular-nums">{l.qty}</td>
                 <td className="px-2 py-2 text-right tabular-nums">{l.rate}</td>
                 <td className="px-2 py-2 text-right tabular-nums">{l.amount}</td>
@@ -127,6 +129,8 @@ export function QuoteDocument({ data: d, className }: { data: QuoteDocData; clas
             </tr>
           </tbody>
         </table>
+
+        {d.weights && d.weights.length > 0 && <p className="mt-2 text-right text-[11px] tabular-nums">{d.weights.map(([k, v]) => <span key={k} className="ml-4"><b style={{ color: GOLD_INK }}>{k}:</b> {v}</span>)}</p>}
 
         {d.amountWords && <p className="mt-3 text-[12px]"><span className="font-bold" style={{ color: GOLD_INK }}>AMOUNT IN WORDS:</span> {d.amountWords}</p>}
 

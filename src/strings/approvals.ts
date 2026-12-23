@@ -12,6 +12,8 @@ export const approvals = {
   colProduct: 'Product', colQty: 'Qty', colRate: 'Rate', colAmount: 'Amount',
   total: 'Total',
   basis: 'Price basis', payment: 'Payment', delivery: 'Delivery', container: 'Container', validity: (d: number) => `Valid ${d} days`,
+  // a quotation issued from 23 Dec 2026 is valid Settings `quote_validity_hours` from its issue (the days wording stays for an older API)
+  validityHours: (h: number) => `Valid ${h} hours from issue`,
   approveSend: 'Approve & e-mail',
   approveOnly: 'Approve only',
   giveBack: 'Return',

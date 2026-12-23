@@ -1,7 +1,8 @@
 /**
  * Live preview of the quotation on the right of the quote form (wide screens) and under the form (phones): the
  * real quotation document (letterhead + predefined layout, components/quote/QuoteDocument.tsx) filled from the
- * form and the totals returned by POST /quotes/calculate. "Download PDF" prints the document to PDF through the
+ * form and the totals returned by POST /quotes/calculate (bags per line and the weight totals too: shown as the API returned them,
+ * never worked out here). "Download PDF" prints the document to PDF through the
  * browser; the issued PDF that goes into the e-mail is made by the API from the saved revision in the same layout
  * (docs/QUOTE-DOCUMENT.md).
  * Pure presentation: no amount is worked out here (only the API does money maths) and nothing staff-only (cost
@@ -11,11 +12,12 @@ import { Download } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { QuoteDocument, ScaledPage, type QuoteDocData } from '@/components/quote/QuoteDocument';
 import { Button } from '@/components/ui';
-import { addDays, money, qty, todayIST } from '@/lib/format';
+import { dateTime, kgs, money, qty, todayIST } from '@/lib/format';
 import type { Buyer, CalcResult, Currency, Product, Settings } from '@/lib/types';
 import { standardTerms } from '@/lib/quoteTerms';
 import type { FormState } from './model';
 import { t } from '@/strings';
+import { weights as w } from '@/strings/weights';
 
 const s = t.quoteForm;
 
@@ -26,15 +28,16 @@ const dotted = (ymd: string) => ymd.split('-').reverse().join('.');
  * Turns the form, the buyer, the products, the settings and the calculation into the data the document shows.
  * Exported so the same mapping can be checked or reused.
  */
-export function buildDocData({ settings, buyer, form, products, calc, lineAmount, currency, number }: {
+export function buildDocData({ settings, buyer, form, products, calc, lineAmount, lineBags, currency, number }: {
   settings?: Settings; buyer?: Buyer; form: FormState; products: Map<string, Product>; calc?: CalcResult;
-  lineAmount: (uid: string) => string | undefined; currency: Currency; number?: string | null;
+  lineAmount: (uid: string) => string | undefined; lineBags?: (uid: string) => number | null | undefined; currency: Currency; number?: string | null;
 }): QuoteDocData {
   const lines = form.lines.filter((l) => l.product_id);
   const units = [...new Set(lines.map((l) => products.get(l.product_id)?.unit).filter(Boolean))];
   const unit = units.length === 1 ? units[0] : null;
   const today = todayIST();
-  const days = Number(form.validity);
+  // a quotation is valid Settings `quote_validity_hours` from its issue (23 Dec 2026); here: from now, as the API's draft page
+  const hours = settings?.quote_validity_hours;
   const port = form.port_discharge || form.port_loading;
   const details: [string, string][] = [];
   if (form.type === 'export' && form.incoterm) details.push(['Price Basis', [form.incoterm, port].filter(Boolean).join(' ')]);
@@ -66,7 +69,7 @@ export function buildDocData({ settings, buyer, form, products, calc, lineAmount
     },
     number: number ?? null,
     date: dotted(today),
-    validUntil: Number.isFinite(days) && days > 0 ? `${dotted(addDays(today, days))} (${days} days)` : null,
+    validUntil: hours ? `${dateTime(new Date(Date.now() + hours * 3_600_000).toISOString())} (${hours} hours)` : null,
     buyer: {
       name: buyer?.company_name ?? '—',
       lines: [buyer?.address, [buyer?.city, buyer?.country || buyer?.state].filter(Boolean).join(', ')].filter((x): x is string => !!x),
@@ -82,7 +85,7 @@ export function buildDocData({ settings, buyer, form, products, calc, lineAmount
       const spec = p?.specification ?? ([p?.cleaning, p?.purity && `${p.purity} purity`, p?.moisture && `Moisture ${p.moisture}`].filter(Boolean).join(', ') || null);
       return {
         name: `${p?.name ?? '—'}${p?.grade ? ` – ${p.grade}` : ''}`, spec,
-        hsn: (form.type === 'domestic' ? p?.hsn_code : p?.hs_code) ?? null, packing: l.packing || null,
+        hsn: (form.type === 'domestic' ? p?.hsn_code : p?.hs_code) ?? null, packing: l.packing || null, bags: bagsText(lineBags?.(l.uid)),
         qty: l.quantity ? qty(l.quantity) : '—', rate: l.rate ? money(l.rate, currency, { symbol: false }) : '—',
         amount: lineAmount(l.uid) ? money(lineAmount(l.uid), currency, { symbol: false }) : '—',
       };
@@ -93,7 +96,22 @@ export function buildDocData({ settings, buyer, form, products, calc, lineAmount
     terms,
     bank: bank ? ([['Beneficiary', bank.beneficiary || settings?.company.name || ''], ['Bank', bank.bank_name], ['Branch', bank.branch], ['Account No.', bank.account_no], ['IFSC', bank.ifsc], ['SWIFT', bank.swift]] as [string, string][]).filter(([, v]) => !!v) : [],
     notes: form.notes || null,
+    weights: weightRows(calc),
   };
+}
+
+/** "120 bags" from the API's whole-bag count; null when not known. */
+const bagsText = (n: number | null | undefined) => (n !== null && n !== undefined ? `${n.toLocaleString('en-IN')} bag${n === 1 ? '' : 's'}` : null);
+
+/** The weight rows under the table, from the calculation's totals (bags and gross only when the API gave them). */
+function weightRows(calc: CalcResult | undefined): [string, string][] {
+  const tot = calc?.weights;
+  if (!tot) return [];
+  const rows: [string, string][] = [];
+  if (tot.bags !== null) rows.push([w.totalBags, tot.bags.toLocaleString('en-IN')]);
+  if (tot.net_weight_kg) rows.push([w.totalNet, kgs(tot.net_weight_kg)]);
+  if (tot.gross_weight_kg) rows.push([w.totalGross, kgs(tot.gross_weight_kg)]);
+  return rows;
 }
 
 /** @param props - see buildDocData. */

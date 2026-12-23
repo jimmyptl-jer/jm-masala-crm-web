@@ -2,14 +2,16 @@
  * Order detail (route `/orders/:id`), the Deal page of the design: the buyer and order header (on a phone the paprika header of PhoneDeal), a
  * stage strip (Quote → PI issued → Payment → Shipped → Closed; thin bars on a phone), the Proforma Invoice (PI) with its lines and actions, and beside it Payments (components/orders/PaymentsCard.tsx),
  * Lots allocated to the order (components/orders/LotsCard.tsx), the agent's commission for administrators and accounts (components/orders/CommissionCard.tsx), Dispatch and tax invoice for a domestic order (components/orders/DispatchCard.tsx),
- * Terms and History; the PI page itself below.
+ * the Export invoice and packing list for an export order (components/orders/ExportInvoiceCard.tsx; 23 Dec 2026), Credit / debit notes against the tax invoice for the books roles
+ * (components/orders/CreditNotesCard.tsx; 23 Dec 2026), Terms and History; the PI page itself below.
  * A domestic order is shipped only from the Dispatch card (the API refuses Mark shipped for it).
  * A draft PI can be edited by sales and administrators; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
  * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi,
  * POST /orders/:id/pi/{issue,send}, GET /orders/:id/pi/{document,pdf}, PATCH /orders/:id/status.
  * Roles (lib/roles.ts): editing and sending the PI and the status button are sales work (canSell); issuing it and cancelling stay admin.
  * Warehouse sees no money: the API leaves every amount out of its answer (the fields are missing, not null), so this page then shows the
- * lines as product, grade, packing and quantity only, with no rates, totals, payments, PI page, PDF or print. Commission for admin and
+ * lines as product, grade, packing, quantity, bags and net / gross weight only, with no rates, totals, payments, PI page, PDF or print.
+ * Every role sees each line's bags and weights and the weight totals as the API stored them (nothing worked out here). Commission for admin and
  * accounts (canSeeCommission); Lots for the stock roles (hasRoute); amounts on screen with moneyShort (no decimals).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,15 +22,17 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { PaymentsCard } from '@/components/orders/PaymentsCard';
 import { DispatchCard } from '@/components/orders/DispatchCard';
+import { ExportInvoiceCard } from '@/components/orders/ExportInvoiceCard';
 import { LotsCard } from '@/components/orders/LotsCard';
 import { CommissionCard } from '@/components/orders/CommissionCard';
+import { CreditNotesCard } from '@/components/orders/CreditNotesCard';
 import { ScaledPage } from '@/components/orders/ScaledPage';
 import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
 import { hasRoute, PROBE_ID } from '@/lib/config';
-import { canConfirmPayments, canDispatch, canIssueInvoice, canPrintChallan, canPrintReceipt, canReadBuyers, canRecordPayments, canSeeCommission, canSeeMoney, canSell } from '@/lib/roles';
+import { canConfirmPayments, canDispatch, canIssueInvoice, canKeepBooks, canPrintChallan, canPrintReceipt, canReadBooks, canReadBuyers, canRecordPayments, canSeeCommission, canSeeMoney, canSell } from '@/lib/roles';
 import clsx from 'clsx';
 import { api } from '@/lib/api';
-import { date, dateTime, moneyShort, waLink } from '@/lib/format';
+import { date, dateTime, kgs, moneyShort, qty, waLink } from '@/lib/format';
 import type { OrderDetailT, PaymentSummary, PiRevisionT } from '@/lib/types';
 import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
@@ -39,10 +43,14 @@ import { piList } from '@/strings/piList';
 import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
 import { PiNotesCard } from '@/components/extras/PiNotesCard';
 import { RevisionCompare } from '@/components/quote/RevisionCompare';
+import { weights as wt } from '@/strings/weights';
+import { OrderProfitability } from '@/components/profitability/OrderProfitability';
 
 const s = t.orders;
 const g = t.stages;
 const NEXT: Record<string, string> = { confirmed: 'in_progress', in_progress: 'shipped', shipped: 'closed' };
+/** "120 bags of 25 kg · Net 3,000 kg · Gross 3,024 kg" from the API's stored figures (nothing worked out here); '' when there are none. */
+const lineWeights = (l: PiRevisionT['lines'][number]) => (l.net_weight_kg ? wt.piLine(l.bags, l.bag_kg ? qty(l.bag_kg) : null, kgs(l.net_weight_kg), l.gross_weight_kg ? kgs(l.gross_weight_kg) : null) : '');
 
 export default function OrderDetail() {
   const { id = '' } = useParams();
@@ -76,7 +84,8 @@ export default function OrderDetail() {
   // recorded from an existing document (its own printed number): marked with a chip, otherwise printed, sent and paid like any PI
   const external = !!(pi.external ?? o.external);
   // an issued PI is never changed (owner, 23 Dec 2026): an administrator revises it (a new R<n>); never once a tax invoice was made from it
-  const invoiced = o.invoice_no ?? o.invoice?.number ?? null;
+  // a tax invoice (domestic) or an export invoice (export, 23 Dec 2026): the PI can no longer be revised, nor the order cancelled
+  const invoiced = o.invoice_no ?? o.invoice?.number ?? o.export_invoice_no ?? null;
   const revDraft = pi.revision_draft ?? null;
   const nextRev = Math.max(...(pi.revisions ?? []).map((r) => r.revision), pi.revision ?? 0) + 1;
   const canRevise = isAdmin && !draft && !revDraft && !invoiced && o.status !== 'cancelled' && hasRoute('POST', `/orders/${PROBE_ID}/pi/revise`);
@@ -101,7 +110,7 @@ export default function OrderDetail() {
     <div className="flex flex-wrap gap-2">
       <span className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-secondary">{s.status[o.status] ?? o.status}</span>
       {step && sells && <Button variant="secondary" loading={act.isPending} onClick={() => act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: step }), msg: () => s.statusChanged })}>{s.next[o.status]}</Button>}
-      {isAdmin && (o.status === 'draft' || o.status === 'confirmed') && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('cancel')}>{s.cancelOrder}</Button>}
+      {isAdmin && (o.status === 'draft' || o.status === 'confirmed') && !invoiced && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('cancel')}>{s.cancelOrder}</Button>}
       {/* the one main action once the PI is issued (owner's UI rules): the print preview */}
       {!draft && piDoc && <Button onClick={() => setLetterhead(true)}><Printer className="h-4 w-4" aria-hidden />{pp.open}</Button>}
     </div>
@@ -148,6 +157,7 @@ export default function OrderDetail() {
                 <div className="min-w-0">
                   <div className="break-words text-[14.5px] font-bold text-ink">{l.product_name}{l.grade ? ` · ${l.grade}` : ''}</div>
                   <div className="mt-0.5 break-words text-[12.5px] text-ink-muted">{seeMoney && l.rate != null ? g.lineSub(l.quantity, l.unit, l.rate) : `${l.quantity} ${l.unit}`}{l.packing ? ` · ${l.packing}` : ''}</div>
+                  {lineWeights(l) && <div className="mt-0.5 break-words text-[12.5px] tabular-nums text-ink-muted">{lineWeights(l)}</div>}
                 </div>
                 {seeMoney && <div className="shrink-0 text-right text-[14.5px] font-bold tabular-nums text-ink">{moneyShort(l.amount, pi.currency)}</div>}
               </li>
@@ -156,10 +166,17 @@ export default function OrderDetail() {
             <div className="mt-3.5 hidden overflow-x-auto md:block"><table className="w-full text-left text-sm">
               <thead><tr className="text-[12.5px] text-ink-muted"><th className="border-b-[1.5px] border-ink px-1.5 py-2 font-semibold">{s.lines}</th><th className="border-b-[1.5px] border-ink px-1.5 py-2 text-right font-semibold">{s.qty}</th>{seeMoney && <><th className="border-b-[1.5px] border-ink px-1.5 py-2 text-right font-semibold">{s.rate}</th><th className="border-b-[1.5px] border-ink px-1.5 py-2 text-right font-semibold">{s.amount}</th></>}</tr></thead>
               <tbody>{pi.lines.map((l) => (
-                <tr key={l.id}><td className="border-b border-line-soft px-1.5 py-2.5 font-bold text-ink">{l.product_name}{l.grade ? ` · ${l.grade}` : ''}{l.packing ? <span className="block text-[12.5px] font-normal text-ink-muted">{l.packing}</span> : null}</td>
+                <tr key={l.id}><td className="border-b border-line-soft px-1.5 py-2.5 font-bold text-ink">{l.product_name}{l.grade ? ` · ${l.grade}` : ''}{l.packing ? <span className="block text-[12.5px] font-normal text-ink-muted">{l.packing}</span> : null}{lineWeights(l) ? <span className="block text-[12.5px] font-normal tabular-nums text-ink-muted">{lineWeights(l)}</span> : null}</td>
                   <td className="whitespace-nowrap border-b border-line-soft px-1.5 py-2.5 text-right tabular-nums">{l.quantity} {l.unit}</td>{seeMoney && <><td className="whitespace-nowrap border-b border-line-soft px-1.5 py-2.5 text-right tabular-nums">{l.rate ?? '—'}</td><td className="whitespace-nowrap border-b border-line-soft px-1.5 py-2.5 text-right tabular-nums">{moneyShort(l.amount, pi.currency)}</td></>}</tr>
               ))}</tbody>
             </table></div>
+            {pi.weights && (pi.weights.bags !== null || pi.weights.net_weight_kg) && (
+              <dl className="ml-auto mt-1.5 max-w-sm text-sm">
+                {pi.weights.bags !== null && <div className="flex justify-between gap-3 py-1"><dt className="text-ink-muted">{wt.totalBags}</dt><dd className="tabular-nums">{pi.weights.bags.toLocaleString('en-IN')}</dd></div>}
+                {pi.weights.net_weight_kg && <div className="flex justify-between gap-3 py-1"><dt className="text-ink-muted">{wt.totalNet}</dt><dd className="tabular-nums">{kgs(pi.weights.net_weight_kg, true)}</dd></div>}
+                {pi.weights.gross_weight_kg && <div className="flex justify-between gap-3 py-1"><dt className="text-ink-muted">{wt.totalGross}</dt><dd className="tabular-nums">{kgs(pi.weights.gross_weight_kg, true)}</dd></div>}
+              </dl>
+            )}
             {seeMoney && pi.grand_total != null && <>
               <dl className="ml-auto mt-1.5 max-w-sm text-sm">
                 {pi.gst_total != null && Number(pi.gst_total) > 0 && <div className="flex justify-between gap-3 py-1.5"><dt className="text-ink-muted">GST</dt><dd className="tabular-nums">{moneyShort(pi.gst_total, pi.currency)}</dd></div>}
@@ -250,6 +267,9 @@ export default function OrderDetail() {
           {canSeeCommission(role) && o.commission !== undefined && o.status !== 'cancelled' && <CommissionCard orderId={o.id} commission={o.commission} issued={!draft} canSet={isAdmin} />}
           {!draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/lots`) && <LotsCard orderId={o.id} open={o.status === 'confirmed' || o.status === 'in_progress'} />}
           {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} canInvoice={canIssueInvoice(role)} canEdit={canDispatch(role)} seeMoney={seeMoney} canChallan={canPrintChallan(role)} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
+          {o.type === 'export' && !draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/export-invoice`) && <ExportInvoiceCard orderId={o.id} canMake={canIssueInvoice(role)} seeMoney={seeMoney} />}
+          {/* credit / debit notes against the tax invoice (the books, 23 Dec 2026): read by the books roles, made by admin and accounts */}
+          {o.type === 'domestic' && !!(o.invoice_no ?? o.invoice?.number) && canReadBooks(role) && hasRoute('GET', `/orders/${PROBE_ID}/credit-notes`) && <CreditNotesCard orderId={o.id} canMake={canKeepBooks(role) && hasRoute('POST', `/orders/${PROBE_ID}/credit-notes`)} />}
           <Card className="p-4 md:px-5 md:py-[18px]">
             <h2 className="mb-2.5 text-base font-bold text-ink">{s.activity}</h2>
             {o.activities.length === 0 ? <p className="text-sm text-ink-muted">{g.noHistory}</p> : (
@@ -266,6 +286,9 @@ export default function OrderDetail() {
           </Card>
         </div>
       </div>
+
+      {/* order costing and profitability (the books, 23 Dec 2026): admin and accounts here; the auditor reads it under Accounting */}
+      {canReadBooks(role) && hasRoute('GET', `/orders/${PROBE_ID}/profitability`) && <div className="mt-4"><OrderProfitability orderId={o.id} /></div>}
 
       {!draft && piDoc && <LetterheadPrintSheet open={letterhead} onClose={() => setLetterhead(false)} title={pi.number ?? s.piTitle} docPath={`/orders/${id}/pi/document`} pdfPath={`/orders/${id}/pi/pdf`} fileName={pi.number ?? 'PI'} onEmail={o.status !== 'cancelled' && sells ? () => setConfirm('send') : undefined} />}
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}

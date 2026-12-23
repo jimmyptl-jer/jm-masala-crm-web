@@ -8,6 +8,8 @@ export const quoteDetail = {
   loadFailed: 'Could not load this quote.',
   buyer: 'Buyer',
   validUntil: 'Valid until',
+  /** the exact expiry of a quotation issued from 23 Dec 2026 (India time), e.g. "24 Dec 2026, 03:15 pm IST" */
+  validUntilAt: (when: string) => `${when} IST`,
   nextFollowup: 'Next follow-up',
   noFollowup: 'Not set',
   followupOverdue: 'overdue',
@@ -71,6 +73,8 @@ export const quoteDetail = {
   validity: 'Validity',
   validityDays: (n: number) => (n === 1 ? '1 day' : `${n} days`),
   validityHours: (n: number) => (n === 1 ? '1 hour from issue' : `${n} hours from issue`),
+  /** a draft revision: a quotation takes its hours from Settings when it is issued (23 Dec 2026) */
+  validityOnIssue: 'The hours set in Settings, from issue',
   items: 'Items',
   packing: 'Packing',
   gst: (rate: string) => `GST ${rate}%`,

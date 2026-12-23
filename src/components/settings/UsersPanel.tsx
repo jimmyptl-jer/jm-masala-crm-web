@@ -1,6 +1,6 @@
 /**
  * Settings > Users (admin only, FR-04): see everyone, approve people who signed up (they have no access until approved; approving means
- * choosing their role), and edit a user's name, phone, role (admin, sales, accounts, warehouse: lib/roles.ts) and access (active / deactivated).
+ * choosing their role), and edit a user's name, phone, role (admin, sales, accounts, warehouse, auditor: lib/roles.ts) and access (active / deactivated).
  * API: GET /users (key ['users']) and PATCH /users/:id (invalidates ['users']; also refreshes the auth
  * profile via useAuth().refreshMe when editing yourself, so "Prepared by" is current). The API refuses to remove the last active admin.
  * Rendered by pages/Settings.tsx. Composes Sheet, Input, Button, ErrorNote, Spinner, EmptyState.
@@ -21,7 +21,7 @@ const s = t.settings;
 /** Display word for a role: Admin, Sales, Accounts or Warehouse. */
 const roleLabel = (r: Role) => ROLE_LABEL[r] ?? r;
 /** The role badge's colours (design tokens). */
-const ROLE_BADGE: Record<Role, string> = { admin: 'bg-gold-100 text-wood-800', sales: 'bg-forest-100 text-forest-900', accounts: 'bg-cream-100 text-wood-800', warehouse: 'bg-surface-muted text-ink-secondary' };
+const ROLE_BADGE: Record<Role, string> = { admin: 'bg-gold-100 text-wood-800', sales: 'bg-forest-100 text-forest-900', accounts: 'bg-cream-100 text-wood-800', warehouse: 'bg-surface-muted text-ink-secondary', auditor: 'bg-info-bg text-info-ink' };
 /** Shown under the role picker of a pending person until a role is chosen. */
 const CHOOSE_ROLE = 'Choose the role before approving.';
 

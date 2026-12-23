@@ -144,7 +144,7 @@ function StatusForm({ onClose, quote }: { onClose: () => void; quote: QuoteDetai
       ) : undefined}
     >
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-sm text-ink-secondary">{d.statusCurrent}: <StatusBadge status={quote.status} /></div>
+        <div className="flex items-center gap-2 text-sm text-ink-secondary">{d.statusCurrent}: <StatusBadge status={quote.status} display={quote.display_status} /></div>
 
         {hint && <p className="rounded-lg bg-gold-100 p-3 text-sm text-forest-900">{hint}</p>}
 

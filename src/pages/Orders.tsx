@@ -94,7 +94,7 @@ export default function Orders() {
                 <td className={td}><Link to={`/buyers/${row.buyer_id}`} className="break-words font-semibold text-ink hover:underline">{row.buyer_name}</Link></td>
                 <td className={`${td} break-words text-ink-secondary md:max-w-[240px]`}>{row.products || '—'}</td>
                 <td className={`${td} text-right font-semibold tabular-nums`}>{moneyShort(row.grand_total, row.currency)}</td>
-                <td className={td}><div><StatusBadge status={row.status} /><span className="mt-1 block text-xs text-ink-muted">{date(row.activity_at)}</span></div></td>
+                <td className={td}><div><StatusBadge status={row.status} display={row.display_status} /><span className="mt-1 block text-xs text-ink-muted">{date(row.activity_at)}</span></div></td>
                 <td className={`${td} text-right`}><Button variant="secondary" className="w-full md:w-auto" loading={make.isPending && make.variables === row.id} onClick={() => make.mutate(row.id)}>{o.makeOrder}</Button></td>
               </tr>
             ))}</tbody>

@@ -9,7 +9,7 @@ export const revisions = {
   reviseText: (no: string, n: number) => `A draft R${n} is made from ${no}. ${no} stays as it is and is kept in the history. Payments stay on the order.`,
   reviseYes: 'Yes, start the revision',
   revising: (n: number) => `Revision R${n} started. Change it, then issue it.`,
-  piLockedInvoiced: (inv: string) => `The tax invoice ${inv} was made from this PI, so it can no longer be revised.`,
+  piLockedInvoiced: (inv: string) => `${inv.startsWith('JM/EXP/') ? 'The export invoice' : 'The tax invoice'} ${inv} was made from this PI, so it can no longer be revised.`,
   draftTitle: (n: number) => `Revision R${n} (draft)`,
   draftNote: (no: string) => `Being prepared. ${no} stays in force until this revision is issued.`,
   draftNumber: (no: string) => `Will be numbered ${no}`,

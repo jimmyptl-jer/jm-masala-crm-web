@@ -20,6 +20,7 @@ import { useInvalidateQuote, useMediaQuery } from '@/components/quote/shared';
 import { hasRoute } from '@/lib/config';
 import { api } from '@/lib/api';
 import { date, dateTime, money, moneyShort, qty } from '@/lib/format';
+import { useSettings } from '@/lib/hooks';
 import type { ApprovalRow, BuyerEmail, QuoteDetail } from '@/lib/types';
 import { t } from '@/strings';
 
@@ -39,6 +40,8 @@ const total = (r: ApprovalRow) => moneyShort(r.draft?.grand_total ?? r.grand_tot
  * lines (quantity with unit, rate per unit, amount), terms, and the actions. `onAction` opens the confirm sheet.
  */
 function QuoteCard({ r, isAdmin, meId, onAction }: { r: ApprovalRow; isAdmin: boolean; meId: string | undefined; onAction: (row: ApprovalRow, action: Action) => void }) {
+  // the waiting draft is issued valid Settings `quote_validity_hours` from that moment (23 Dec 2026); days only when the API has no hours
+  const hours = useSettings().data?.quote_validity_hours;
   return (
     <Card className="space-y-3 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -77,7 +80,7 @@ function QuoteCard({ r, isAdmin, meId, onAction }: { r: ApprovalRow; isAdmin: bo
             {r.draft.payment_terms && <div><dt className="inline text-ink-muted">{a.payment}: </dt><dd className="inline">{r.draft.payment_terms}</dd></div>}
             {r.draft.delivery_time && <div><dt className="inline text-ink-muted">{a.delivery}: </dt><dd className="inline">{r.draft.delivery_time}</dd></div>}
             {r.draft.container_count && r.draft.container_type && <div><dt className="inline text-ink-muted">{a.container}: </dt><dd className="inline">{r.draft.container_count} x {r.draft.container_type}</dd></div>}
-            <div className="text-ink-muted">{a.validity(r.draft.validity_days)}</div>
+            <div className="text-ink-muted">{hours ? a.validityHours(hours) : a.validity(r.draft.validity_days)}</div>
           </dl>
         </>
       )}

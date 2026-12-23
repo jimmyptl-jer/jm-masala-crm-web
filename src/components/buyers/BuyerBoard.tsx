@@ -8,6 +8,7 @@ import { StagePill } from '@/components/buyers/StagePill';
 import { stageColors } from '@/lib/design-tokens';
 import { date, moneyShort } from '@/lib/format';
 import type { Buyer, QuoteListRow, Stage } from '@/lib/types';
+import { validityLapsed } from '@/lib/chase';
 import { t } from '@/strings';
 
 const c = t.crm;
@@ -55,7 +56,7 @@ export function BuyerBoard({ buyers, quotes = [], onOpen, only }: { buyers: Buye
                   const overdue = open && !!buyer.next_followup && buyer.next_followup < today;
                   const quote = latestQuote.get(buyer.id);
                   const location = [buyer.city, buyer.type === 'export' ? buyer.country : buyer.state].filter(Boolean).join(', ');
-                  const expiresIn = quote?.valid_until && quote.status === 'sent' ? Math.round((Date.parse(`${quote.valid_until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
+                  const expiresIn = quote?.valid_until && quote.status === 'sent' && !validityLapsed(quote, today) ? Math.round((Date.parse(`${quote.valid_until}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000) : null;
                   const expiring = expiresIn !== null && expiresIn >= 0 && expiresIn <= 3;
                   const body = (
                     <>

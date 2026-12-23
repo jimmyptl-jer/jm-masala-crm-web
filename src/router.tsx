@@ -55,6 +55,55 @@ const Today = lazy(() => import('@/pages/Today'));
 const Reports = lazy(() => import('@/pages/Reports'));
 const Search = lazy(() => import('@/pages/Search'));
 const RecordExisting = lazy(() => import('@/pages/RecordExisting'));
+// Business Memory, the owner's daily notes (23 Dec 2026): administrators only
+const BusinessMemory = lazy(() => import('@/pages/BusinessMemory'));
+// the books (owner, 23 Dec 2026): pages under /accounting; each accounting part adds its own lazy page here
+const AccountingDashboard = lazy(() => import('@/pages/accounting/AccountingDashboard'));
+const ChartOfAccounts = lazy(() => import('@/pages/accounting/ChartOfAccounts'));
+const Journals = lazy(() => import('@/pages/accounting/Journals'));
+const JournalNew = lazy(() => import('@/pages/accounting/JournalNew'));
+const JournalDetail = lazy(() => import('@/pages/accounting/JournalDetail'));
+const Ledger = lazy(() => import('@/pages/accounting/Ledger'));
+const TrialBalance = lazy(() => import('@/pages/accounting/TrialBalance'));
+const DayBook = lazy(() => import('@/pages/accounting/DayBook'));
+const Periods = lazy(() => import('@/pages/accounting/Periods'));
+const OpeningBalances = lazy(() => import('@/pages/accounting/OpeningBalances'));
+const AccountingChecks = lazy(() => import('@/pages/accounting/Checks'));
+// part B: receivables
+const Receivables = lazy(() => import('@/pages/accounting/Receivables'));
+const Advances = lazy(() => import('@/pages/accounting/Advances'));
+const CustomerLedger = lazy(() => import('@/pages/accounting/CustomerLedger'));
+// order costing and profitability (part F)
+const ProfitabilityPage = lazy(() => import('@/pages/accounting/Profitability'));
+const ProfitabilityOrder = lazy(() => import('@/pages/accounting/ProfitabilityOrder'));
+// part E: the financial statements, GST, TDS, FX, the Tally export and the year-end close (the dashboard is AccountingDashboard above)
+const ProfitLoss = lazy(() => import('@/pages/accounting/ProfitLoss'));
+const BalanceSheet = lazy(() => import('@/pages/accounting/BalanceSheet'));
+const CashFlow = lazy(() => import('@/pages/accounting/CashFlow'));
+const Gst = lazy(() => import('@/pages/accounting/Gst'));
+const Tds = lazy(() => import('@/pages/accounting/Tds'));
+const FxReport = lazy(() => import('@/pages/accounting/FxReport'));
+const TallyExport = lazy(() => import('@/pages/accounting/TallyExport'));
+const YearEnd = lazy(() => import('@/pages/accounting/YearEnd'));
+// part D: banking, transfers, bank and cash book, expenses, employee advances, fixed assets
+const Banking = lazy(() => import('@/pages/accounting/Banking'));
+const BankAccount = lazy(() => import('@/pages/accounting/BankAccount'));
+const Transfers = lazy(() => import('@/pages/accounting/Transfers'));
+const MoneyBook = lazy(() => import('@/pages/accounting/MoneyBook'));
+const Expenses = lazy(() => import('@/pages/accounting/Expenses'));
+const EmployeeAdvances = lazy(() => import('@/pages/accounting/EmployeeAdvances'));
+const FixedAssets = lazy(() => import('@/pages/accounting/FixedAssets'));
+// part C: suppliers, purchase bills, supplier payments, payables, purchase register, inventory valuation, stock adjustments
+const Suppliers = lazy(() => import('@/pages/accounting/Suppliers'));
+const SupplierDetail = lazy(() => import('@/pages/accounting/SupplierDetail'));
+const PurchaseBills = lazy(() => import('@/pages/accounting/PurchaseBills'));
+const PurchaseBillForm = lazy(() => import('@/pages/accounting/PurchaseBillForm'));
+const PurchaseBillDetail = lazy(() => import('@/pages/accounting/PurchaseBillDetail'));
+const SupplierPayments = lazy(() => import('@/pages/accounting/SupplierPayments'));
+const Payables = lazy(() => import('@/pages/accounting/Payables'));
+const PurchaseRegister = lazy(() => import('@/pages/accounting/PurchaseRegister'));
+const InventoryValuation = lazy(() => import('@/pages/accounting/InventoryValuation'));
+const StockAdjustments = lazy(() => import('@/pages/accounting/StockAdjustments'));
 
 /** Top-level route element: renders whichever child route matched. Has no UI of its own. */
 const Root = () => <Outlet />;
@@ -68,7 +117,7 @@ const Root = () => <Outlet />;
  * - Layout: sidebar (desktop) / tab bar (phone) around the screen.
  * - Private screens: / (Today), /pipeline, /buyers, /buyers/:id, /inquiries (+ new, :id, :id/edit), /samples (+ new, :id, :id/edit), /quotes (+ new, template, :id,
  *   :id/edit), /follow-ups, /products (+ new, :name, :name/edit), /daily-rates, /partners (+ :id), /pis (Proforma Invoices), /orders, /payments, /dispatch, /stock,
- *   /reports, /search, /commissions and /settings. /quotes/record and /orders/record (record a quotation or PI made outside the CRM) are admin only. Each group is wrapped in RequireRole / RequireAdmin by role (lib/roles.ts, 22 Dec 2026):
+ *   /reports, /search, /commissions, /settings and /accounting/* (the books: admin, accounts, auditor). /quotes/record and /orders/record (record a quotation or PI made outside the CRM) are admin only. Each group is wrapped in RequireRole / RequireAdmin by role (lib/roles.ts, 22 Dec 2026):
  *   sales work for admin and sales; buyers, payments and reports also for accounts; stock also for warehouse; commissions for admin and
  *   accounts; settings admin only. A role that cannot open a screen lands on its own start screen (Today, Payments or Dispatch).
  *   /quotations redirects to /quotes; any unknown URL redirects to / (replace, so Back does not loop).
@@ -140,6 +189,56 @@ export const router = createBrowserRouter([
               // commission payouts: admin, accounts
               { element: <RequireRole roles={G.accounts} />, children: [{ path: '/commissions', element: <Commissions /> }] },
               { element: <RequireAdmin />, children: [{ path: '/quotes/record', element: <RecordExisting kind="quote" /> }, { path: '/orders/record', element: <RecordExisting kind="pi" /> }, { path: '/settings', element: <Settings /> }, { path: '/settings/audit', element: <AuditLog /> }, { path: '/products/new', element: <ProductEdit /> }, { path: '/products/:name/edit', element: <ProductEdit /> }] },
+              // Business Memory: administrators only (no other role, not even the auditor)
+              { element: <RequireAdmin />, children: [{ path: '/memory', element: <BusinessMemory /> }] },
+              // the books: admin, accounts and the CA's read-only auditor (G.books; the API decides each action). One route line per page,
+              // paths relative to /accounting; the menu is lib/accountingNav.ts
+              { path: '/accounting', element: <RequireRole roles={G.books} />, children: [
+                { index: true, element: <AccountingDashboard /> },
+                { path: 'accounts', element: <ChartOfAccounts /> },
+                { path: 'journals', element: <Journals /> },
+                { path: 'journals/new', element: <JournalNew /> },
+                { path: 'journals/:id', element: <JournalDetail /> },
+                { path: 'ledger', element: <Ledger /> },
+                { path: 'ledger/:accountId', element: <Ledger /> },
+                { path: 'trial-balance', element: <TrialBalance /> },
+                { path: 'day-book', element: <DayBook /> },
+                { path: 'periods', element: <Periods /> },
+                { path: 'opening-balances', element: <OpeningBalances /> },
+                { path: 'checks', element: <AccountingChecks /> },
+                { path: 'receivables', element: <Receivables /> },
+                { path: 'advances', element: <Advances /> },
+                { path: 'customers/:buyerId', element: <CustomerLedger /> },
+                { path: 'pnl', element: <ProfitLoss /> },
+                { path: 'balance-sheet', element: <BalanceSheet /> },
+                { path: 'cash-flow', element: <CashFlow /> },
+                { path: 'gst', element: <Gst /> },
+                { path: 'tds', element: <Tds /> },
+                { path: 'fx', element: <FxReport /> },
+                { path: 'tally', element: <TallyExport /> },
+                { path: 'year-end', element: <YearEnd /> },
+                { path: 'banking', element: <Banking /> },
+                { path: 'banking/:accountId', element: <BankAccount /> },
+                { path: 'transfers', element: <Transfers /> },
+                { path: 'bank-book', element: <MoneyBook kind="bank" /> },
+                { path: 'cash-book', element: <MoneyBook kind="cash" /> },
+                { path: 'expenses', element: <Expenses /> },
+                { path: 'employee-advances', element: <EmployeeAdvances /> },
+                { path: 'assets', element: <FixedAssets /> },
+                { path: 'profitability', element: <ProfitabilityPage /> },
+                { path: 'profitability/orders/:id', element: <ProfitabilityOrder /> },
+                { path: 'suppliers', element: <Suppliers /> },
+                { path: 'suppliers/:id', element: <SupplierDetail /> },
+                { path: 'purchase-bills', element: <PurchaseBills /> },
+                { path: 'purchase-bills/new', element: <PurchaseBillForm /> },
+                { path: 'purchase-bills/:id', element: <PurchaseBillDetail /> },
+                { path: 'purchase-bills/:id/edit', element: <PurchaseBillForm /> },
+                { path: 'supplier-payments', element: <SupplierPayments /> },
+                { path: 'payables', element: <Payables /> },
+                { path: 'purchase-register', element: <PurchaseRegister /> },
+                { path: 'inventory', element: <InventoryValuation /> },
+                { path: 'stock-adjustments', element: <StockAdjustments /> },
+              ] },
               { path: '*', element: <Navigate to="/" replace /> },
             ],
           },

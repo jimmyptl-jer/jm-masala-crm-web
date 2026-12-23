@@ -23,7 +23,7 @@ import { api } from '@/lib/api';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { addDays, date, moneyShort, todayIST, waLink } from '@/lib/format';
 import { useBuyers } from '@/lib/hooks';
-import type { Buyer, Currency, Dashboard, QuoteList, QuoteStatus } from '@/lib/types';
+import type { Buyer, Currency, Dashboard, QuoteDisplayStatus, QuoteList, QuoteStatus } from '@/lib/types';
 import { t } from '@/strings';
 import { RemindersCard } from '@/components/extras/RemindersCard';
 
@@ -33,7 +33,7 @@ type Tab = 'overdue' | 'today' | 'week' | 'later';
 
 /** One quotation to chase, from a dashboard `due` row or a quotes-list row. */
 interface Row {
-  id: string; number: string | null; status: QuoteStatus; next_followup: string; grand_total: string | null; currency: Currency | null;
+  id: string; number: string | null; status: QuoteStatus; display_status?: QuoteDisplayStatus; next_followup: string; grand_total: string | null; currency: Currency | null;
   buyer_id: string; buyer_name: string; phone: string | null; whatsapp: string | null;
   days_overdue: number; about: string | null; last_body: string | null;
 }
@@ -66,7 +66,7 @@ export default function Followups() {
   // overdue and today come from the dashboard; later dates from the quotes list (Sent / Negotiating only, like the API's rule)
   const rows: Row[] = useMemo(() => {
     const due: Row[] = (dashboard.data?.due ?? []).map((r) => ({
-      id: r.id, number: r.number, status: r.status, next_followup: r.next_followup, grand_total: r.grand_total, currency: r.currency,
+      id: r.id, number: r.number, status: r.status, display_status: r.display_status, next_followup: r.next_followup, grand_total: r.grand_total, currency: r.currency,
       buyer_id: r.buyer_id, buyer_name: r.buyer_name, phone: r.buyer_phone, whatsapp: r.buyer_whatsapp,
       days_overdue: r.days_overdue, about: null, last_body: r.last_body,
     }));
@@ -75,7 +75,7 @@ export default function Followups() {
       .map((q) => {
         const b = buyerById.get(q.buyer_id);
         return {
-          id: q.id, number: q.number, status: q.status, next_followup: q.next_followup!, grand_total: q.grand_total, currency: q.currency,
+          id: q.id, number: q.number, status: q.status, display_status: q.display_status, next_followup: q.next_followup!, grand_total: q.grand_total, currency: q.currency,
           buyer_id: q.buyer_id, buyer_name: q.buyer_name, phone: b?.phone ?? null, whatsapp: b?.whatsapp ?? null,
           days_overdue: 0, about: q.products, last_body: null,
         };
@@ -164,7 +164,7 @@ export default function Followups() {
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <Link to={`/quotes/${row.id}`} className="font-bold text-paprika hover:underline">{quoteLabel(row)}</Link>
                               {amount(row) && <span className="tabular-nums text-ink">{amount(row)}</span>}
-                              <StatusBadge status={row.status} />
+                              <StatusBadge status={row.status} display={row.display_status} />
                             </div>
                             {row.about && <p className="break-words text-xs text-ink-muted">{row.about}</p>}
                             {row.last_body && <p className="break-words text-xs text-ink-muted">{f.lastNoteLabel(row.last_body)}</p>}
@@ -192,7 +192,7 @@ export default function Followups() {
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                           <Link to={`/quotes/${row.id}`} className="font-bold text-paprika">{quoteLabel(row)}</Link>
                           {amount(row) && <span className="tabular-nums text-ink">{amount(row)}</span>}
-                          <StatusBadge status={row.status} />
+                          <StatusBadge status={row.status} display={row.display_status} />
                         </div>
                         {row.about && <p className="break-words text-xs text-ink-muted">{row.about}</p>}
                         {row.last_body && <p className="break-words text-xs text-ink-muted">{f.lastNoteLabel(row.last_body)}</p>}

@@ -38,8 +38,8 @@ export function Tile({ label, value, sub, to, onClick, accent, subTone, pressed 
   return <div className={cls}>{body}</div>;
 }
 
-/** One chip of a Chips row. `count` is shown after the label when given. */
-export interface ChipItem<T extends string> { value: T; label: string; count?: number | string }
+/** One chip of a Chips row. `count` is shown after the label when given; `className` is added to the chip (e.g. 'hidden sm:inline-flex'). */
+export interface ChipItem<T extends string> { value: T; label: string; count?: number | string; className?: string }
 
 /**
  * A wrapping row of filter chips (a group of toggle buttons, aria-pressed).
@@ -51,7 +51,7 @@ export function Chips<T extends string>({ label, items, value, onChange, classNa
       {items.map((c) => (
         <button key={c.value} type="button" aria-pressed={value === c.value} onClick={() => onChange(c.value)}
           className={clsx('inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold transition-colors',
-            value === c.value ? 'bg-paprika text-white' : 'bg-surface-muted text-ink-secondary hover:bg-surface-hover hover:text-ink')}>
+            value === c.value ? 'bg-paprika text-white' : 'bg-surface-muted text-ink-secondary hover:bg-surface-hover hover:text-ink', c.className)}>
           {c.label}{c.count !== undefined && <span className={clsx('tabular-nums', value === c.value ? 'text-white/85' : 'text-ink-muted')}>{c.count}</span>}
         </button>
       ))}

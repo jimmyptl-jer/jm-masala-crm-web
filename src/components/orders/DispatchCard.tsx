@@ -1,6 +1,7 @@
 /**
  * Dispatch card of a domestic order (Deal page and the Dispatch page): the truck details, the weight slip and LR copy, the checks the API
- * works out, and the actions in order: Make tax invoice (administrator, once the PI is fully paid), Mark dispatched (needs the invoice, the
+ * works out, and the actions in order: Make tax invoice (accounts or administrator, once the PI advance is received in the bank; when the
+ * payment terms ask for no advance, once the PI is fully paid: the API's `invoice_rule`, 23 Dec 2026), Mark dispatched (needs the invoice, the
  * truck and, above the limit, the e-way bill), then the invoice PDF, E-mail invoice (a person's click, with a confirm) and a WhatsApp
  * message that only opens WhatsApp. Nothing is calculated here: the invoice figures and the checks come from the API.
  * Roles (lib/roles.ts): the truck details, files and Mark dispatched for the stock roles (canDispatch: admin, sales, warehouse; accounts
@@ -105,7 +106,10 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
   // the challan once the truck details are in (or the order has left)
   const showChallan = challanDocs && !!dp && (!!dp.truck_no || c.dispatched);
   const challanLabel = dp?.challan_no ? s.challanNo(dp.challan_no) : s.challan;
-  const checks: [string, boolean][] = [...(typeof c.paid === 'boolean' ? [[s.checkPaid, c.paid] as [string, boolean]] : []), [s.checkInvoice, c.invoiced], [s.checkTruck, !!dp?.truck_no], ...(c.eway_needed ? [[s.checkEway, !!dp?.eway_bill_no] as [string, boolean]] : [])];
+  // the invoice's payment rule (API, 23 Dec 2026): the PI advance received, or fully paid when no advance is due; only for roles that see money
+  const advanceRule = c.invoice_rule === 'advance';
+  const moneyOk: boolean | undefined = !seeMoney ? undefined : advanceRule ? c.advance_received ?? undefined : typeof c.paid === 'boolean' ? c.paid : undefined;
+  const checks: [string, boolean][] = [...(typeof moneyOk === 'boolean' ? [[advanceRule ? s.checkAdvance : s.checkPaid, moneyOk] as [string, boolean]] : []), [s.checkInvoice, c.invoiced], [s.checkTruck, !!dp?.truck_no], ...(c.eway_needed ? [[s.checkEway, !!dp?.eway_bill_no] as [string, boolean]] : [])];
 
   return (
     <Card className="p-4 md:px-5 md:py-[18px]">
@@ -120,10 +124,10 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
         </details>
       )}
       {/* PhoneDispatch: say plainly when the truck may not be loaded yet */}
-      {!inv && c.paid === false && (
+      {!inv && moneyOk === false && (
         <div role="status" className="mt-3 flex items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-pi-bg text-pi-ink" aria-hidden><AlertTriangle className="h-5 w-5" /></span>
-          <div className="min-w-0"><p className="text-[14.5px] font-bold text-ink">{s.notPaidTitle}</p><p className="text-[12.5px] text-ink-muted">{s.needPaid}</p></div>
+          <div className="min-w-0"><p className="text-[14.5px] font-bold text-ink">{advanceRule ? s.notAdvanceTitle : s.notPaidTitle}</p><p className="text-[12.5px] text-ink-muted">{advanceRule ? s.needAdvance : s.needPaid}</p></div>
         </div>
       )}
       {inv && (
@@ -160,12 +164,13 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
           ))}
           {!c.eway_needed && <li className="flex items-center gap-2 text-ink-muted"><Check className="h-4 w-4" aria-hidden />{s.ewayNotNeeded}</li>}
         </ul>
-        {!inv && c.paid === true && !canInvoice && <p className="mt-2 text-xs text-ink-muted">{s.needAdmin}</p>}
+        {!inv && moneyOk === true && !canInvoice && <p className="mt-2 text-xs text-ink-muted">{s.needAdmin}</p>}
+        {!inv && canInvoice && c.pi_revision_open && <p className="mt-2 text-xs text-warning-ink">{s.piRevisionOpen}</p>}
         {inv && !locked && canEdit && c.missing.length > 0 && <p className="mt-2 text-xs text-warning-ink">{s.missing(c.missing)}</p>}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
-        {!inv && canInvoice && hasRoute('POST', `/orders/${PROBE_ID}/invoice`) && <Button disabled={!c.ready_to_invoice} onClick={() => setConfirm('invoice')}>{s.makeInvoice}</Button>}
+        {!inv && canInvoice && hasRoute('POST', `/orders/${PROBE_ID}/invoice`) && <Button disabled={!c.ready_to_invoice || c.pi_revision_open === true} title={c.pi_revision_open ? s.piRevisionOpen : undefined} onClick={() => setConfirm('invoice')}>{s.makeInvoice}</Button>}
         {inv && !locked && canEdit && <Button disabled={!c.ready_to_dispatch} onClick={() => setConfirm('done')}>{s.markDone}</Button>}
         {inv && invoiceDocs && <Button variant="secondary" onClick={() => void api.download(`/orders/${orderId}/invoice/pdf`, `${inv.number.replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
         {inv && invoiceDocs && <Button variant="secondary" onClick={() => setLetterhead(true)}><Printer className="h-4 w-4" aria-hidden />{pp.open}</Button>}

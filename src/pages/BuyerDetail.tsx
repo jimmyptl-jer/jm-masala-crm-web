@@ -15,7 +15,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, FileText, Mail, MessageCircle, NotebookPen, Phone, Plus } from 'lucide-react';
+import { BookText, ChevronLeft, ChevronRight, FileText, Mail, MessageCircle, NotebookPen, Phone, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -32,7 +32,8 @@ import { Tile, Tiles } from '@/components/today/DeskBits';
 import { Button, Card, EmptyState, ErrorNote, Input, Sheet, Spinner, StatusBadge, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { date, dateTime, digits, moneyShort, todayIST, waLink } from '@/lib/format';
-import { canPrintStatement, canSell } from '@/lib/roles';
+import { canPrintStatement, canReadBooks, canSell } from '@/lib/roles';
+import { rcv } from '@/strings/receivables';
 import type { Buyer, BuyerDetail as BuyerDetailData, QuoteListRow } from '@/lib/types';
 import { t } from '@/strings';
 
@@ -97,7 +98,7 @@ function QuoteRow({ q, link }: { q: QuoteListRow; link: boolean }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-ink">{q.quote_no ?? s.draftLabel}</span>
-            <StatusBadge status={q.status} />
+            <StatusBadge status={q.status} display={q.display_status} />
           </div>
           <div className="break-words text-sm text-ink-muted">{[q.products, date(q.activity_at)].filter(Boolean).join(' · ')}</div>
         </div>
@@ -237,6 +238,8 @@ export default function BuyerDetail() {
         <ContactButton href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null} icon={<Phone className="h-4 w-4" aria-hidden />} label={s.call} missing={s.noPhone} />
         <ContactButton href={mail ? `mailto:${mail}` : null} icon={<Mail className="h-4 w-4" aria-hidden />} label={s.email} missing={s.noEmail} onClick={crmMail && mail && !b.archived ? () => setComposing(true) : undefined} />
         {logOn && !b.archived && <ContactButton href="#log" icon={<NotebookPen className="h-4 w-4" aria-hidden />} label={s.logActivity} missing="" onClick={() => setLogging(true)} />}
+        {/* the buyer's ledger from the books (23 Dec 2026): the roles that read the books */}
+        {canReadBooks(role) && hasRoute('GET', `/accounting/customers/${PROBE_ID}/ledger`) && <Link to={`/accounting/customers/${b.id}`} className="tap inline-flex flex-[1_1_7rem] items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-bold text-ink hover:bg-surface-hover sm:flex-none"><BookText className="h-4 w-4" aria-hidden />{rcv.ledger.link}</Link>}
         {statementOn && <ContactButton href="#statement" icon={<FileText className="h-4 w-4" aria-hidden />} label={s.statement} missing="" onClick={() => { setRange({ from: fyStart(todayIST()), to: todayIST() }); setPicking(true); }} />}
         {canEdit && <Link to={`/inquiries/new?buyer=${b.id}`} className="tap inline-flex flex-[1_1_9rem] items-center justify-center gap-1.5 rounded-lg border border-paprika bg-surface px-3.5 text-sm font-bold text-paprika hover:bg-paprika-50 sm:flex-none">{s.newInquiryButton}</Link>}
         {canEdit && <Link to={`/quotes/new?buyer=${b.id}`} className="tap inline-flex flex-[1_1_9rem] items-center justify-center gap-1.5 rounded-lg bg-paprika px-3.5 text-sm font-bold text-white hover:bg-paprika-700 sm:flex-none">{s.newQuoteButton}</Link>}

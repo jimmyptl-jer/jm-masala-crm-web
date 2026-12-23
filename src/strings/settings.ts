@@ -91,6 +91,18 @@ export const settings = {
   quoteHoursInvalid: 'Enter a whole number of hours from 1 to 720.',
   piDaysInvalid: 'Enter a whole number of days from 1 to 90.',
   advanceInvalid: 'Enter a whole number from 0 to 100.',
+  // the export GST basis (23 Dec 2026)
+  exportGstHeading: 'Export invoice: GST basis',
+  exportGstHelp: 'How export goods are shipped for GST. Ask your CA. Until you choose, export invoices can be previewed but not made.',
+  exportGstBasis: 'GST basis for exports',
+  exportGstUnset: 'Not chosen yet',
+  exportGstLut: 'Under LUT, without IGST',
+  exportGstIgst: 'On payment of IGST (refund claimed)',
+  lutNumber: 'LUT number',
+  lutValidUntil: 'LUT valid till',
+  lutHint: 'Printed on every export invoice made under LUT.',
+  lutNumberNeeded: 'Under LUT the LUT number is needed.',
+  lutDateNeeded: 'Under LUT the date it is valid till is needed.',
   // users
   usersNote: 'New people sign up themselves at /sign-up. They appear here as "Waiting for approval" with no access until you approve them and choose their role (Admin, Sales, Accounts or Warehouse).',
   statusPending: 'Waiting for approval',

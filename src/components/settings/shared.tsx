@@ -39,6 +39,12 @@ export interface SettingsPatch {
   payment_advance_pct?: number;
   moq_text?: string;
   standard_packing?: string;
+  /** The export GST basis (23 Dec 2026): null = not chosen. */
+  export_gst_basis?: 'lut' | 'igst' | null;
+  lut_number?: string;
+  lut_valid_until?: string | null;
+  /** The books (23 Dec 2026): automatic posting; left out, the API keeps what is saved. */
+  accounting?: { auto_post: boolean };
 }
 
 /**
@@ -64,6 +70,10 @@ export async function saveSettings(qc: ReturnType<typeof useQueryClient>, patch:
     const v = patch[k] ?? cur[k];
     return v === undefined ? {} : { [k]: v };
   };
+  const exportPick = <K extends 'export_gst_basis' | 'lut_number' | 'lut_valid_until'>(k: K) => {
+    const v = k in patch ? patch[k] : cur[k];
+    return v === undefined ? {} : { [k]: v };
+  };
   // The full PUT body. `...patch.company` / `...patch.bank` override just the edited keys. logo_path is
   // deliberately not included: the API keeps the existing one.
   const body = {
@@ -86,6 +96,10 @@ export async function saveSettings(qc: ReturnType<typeof useQueryClient>, patch:
     followup_days: Number(patch.followup_days ?? cur.followup_days),
     // the document standard: left out (an API without it) the API keeps its standard values
     ...pick('quote_validity_hours'), ...pick('pi_validity_days'), ...pick('payment_advance_pct'), ...pick('moq_text'), ...pick('standard_packing'),
+    // the export GST basis: from the patch when it carries the key (null = not chosen), else as the server has it; left out when neither has it
+    ...exportPick('export_gst_basis'), ...exportPick('lut_number'), ...exportPick('lut_valid_until'),
+    // the books' automatic posting: only when this save changes it (left out, the API keeps it)
+    ...(patch.accounting ? { accounting: patch.accounting } : {}),
   };
   const saved = await api.put<Settings>('/settings', body);
   // Put the saved copy into the cache immediately, then mark it stale so it is re-read.

@@ -94,7 +94,7 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
       <Card className="p-4">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
           <Term label={d.currency} value={cur} />
-          <Term label={d.validity} value={revision.validity_hours ? d.validityHours(revision.validity_hours) : d.validityDays(revision.validity_days)} />
+          <Term label={d.validity} value={revision.validity_hours ? d.validityHours(revision.validity_hours) : revision.state === 'issued' ? d.validityDays(revision.validity_days) : d.validityOnIssue} />
           <Term label={d.incoterm} value={revision.incoterm} />
           <Term label={d.portLoading} value={revision.port_loading} />
           <Term label={d.portDischarge} value={revision.port_discharge} />

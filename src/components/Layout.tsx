@@ -14,6 +14,9 @@
  *    bar per role: admin and sales Today, Inbox (/approvals, with the count), Deals (/orders), Buyers, More; accounts Payments, Deals,
  *    Dispatch, Buyers, More; warehouse Dispatch, Stock, Deals, More. More opens a sheet with the Create actions (sales work only), every
  *    other page as a tile (Price list among them) and Sign out.
+ *  - Accounting (23 Dec 2026): a group "Accounting" for admin, accounts and the CA's auditor, its entries from ONE list (lib/accountingNav.ts).
+ *    Outside /accounting only its Dashboard entry shows (the dashboard links to every page); inside /accounting, and always for the auditor,
+ *    every entry. The auditor sees only Accounting (and their profile); their phone bar: Dashboard, Journals, Trial balance, Ledger, More.
  *  - Roles (lib/roles.ts, 22 Dec 2026): an entry the signed-in role cannot use is left out altogether (`hidden`); the greyed "Soon" state
  *    is only for a screen whose API route is not live yet. "+ New", the Create sheet, the follow-ups bell and the Assistant note are
  *    sales work (canSell). Home and the breadcrumb's first link go to the role's start screen (homePath: Today, Payments or Dispatch).
@@ -35,11 +38,17 @@ import { useMediaQuery } from '@/components/quote/shared';
 import { Sheet, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { AUTH_BYPASS, LIVE_MODE, hasRoute } from '@/lib/config';
-import { canSeeMoney, canSell, homePath, roleMayCall } from '@/lib/roles';
+import { canSeeMoney, canSell, G, homePath, ROLE_LABEL, roleMayCall } from '@/lib/roles';
+import { ACCOUNTING_NAV } from '@/lib/accountingNav';
+import { acc } from '@/strings/accounting';
 import { useBuyerSummary } from '@/lib/hooks';
 import type { QuoteList } from '@/lib/types';
 import { t } from '@/strings';
 import { shell } from '@/strings/shell';
+// Business Memory menu entry (administrators only)
+import { Brain } from 'lucide-react';
+import { journalAllowed } from '@/lib/journal';
+import { journal } from '@/strings/journal';
 
 const n = t.nav;
 
@@ -54,6 +63,8 @@ interface Item {
 const SECTION: Record<string, string> = {
   payments: n.payments, commissions: n.commissions, dispatch: n.dispatch, stock: n.stock, '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, pis: n.pis, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
   products: n.products, 'daily-rates': n.dailyRates, partners: n.partners, orders: n.orders, settings: n.settings, reports: n.reports, search: n.search,
+  accounting: acc.section,
+  memory: journal.nav,
 };
 
 /** Shell around every signed-in screen. Local state: sidebar preference, palette, the "+ New" and More menus, the Create sheet. */
@@ -127,8 +138,14 @@ export function Layout() {
       { to: '/partners', label: n.partners, icon: Handshake, hidden: may('/partners') },
       { to: '/commissions', label: n.commissions, icon: Percent, ...gate('/commissions') },
       { to: '/reports', label: n.reports, icon: BarChart3, ...gate('/reports/sales') },
+      // Business Memory: administrators only, with the real API (lib/journal.ts journalAllowed)
+      { to: '/memory', label: journal.nav, icon: Brain, hidden: !journalAllowed() },
     ] },
-  ].map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden) }));
+    // the books (lib/accountingNav.ts): every entry inside /accounting (and always for the auditor), only the dashboard elsewhere
+    { label: acc.section, items: ACCOUNTING_NAV
+      .filter((i) => !!role && (i.roles ?? G.books).includes(role) && (role === 'auditor' || pathname.startsWith('/accounting') || i.to === '/accounting'))
+      .map((i): Item => ({ to: i.to, label: i.label, icon: i.icon, end: i.end })) },
+  ].map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden) })).filter((g) => g.items.length > 0);
   /** Entries that lead somewhere (the greyed "soon" ones are left out of search and the phone menu). */
   const live = groups.flatMap((g) => g.items).filter((i) => !i.soon);
   const liveKey = live.map((i) => i.to).join('|');
@@ -137,7 +154,12 @@ export function Layout() {
     [isAdmin, sells, liveKey]);
   /** Phone bottom bar for this role (at most four tabs and More); a tab whose screen the role cannot open or that is not live is left out. */
   const tabDefs: { to: string; label: string; icon: ElementType; end?: boolean; count?: number }[] =
-    role === 'accounts' ? [
+    role === 'auditor' ? [
+      { to: '/accounting', label: acc.nav.dashboard, icon: LayoutDashboard, end: true },
+      { to: '/accounting/journals', label: acc.nav.journals, icon: ClipboardList },
+      { to: '/accounting/trial-balance', label: acc.nav.trialBalance, icon: BarChart3 },
+      { to: '/accounting/ledger', label: acc.nav.ledger, icon: FileText },
+    ] : role === 'accounts' ? [
       { to: '/payments', label: n.navPayments, icon: Banknote },
       { to: '/orders', label: n.navDeals, icon: ClipboardList },
       { to: '/dispatch', label: n.navDispatch, icon: Truck },
@@ -157,9 +179,10 @@ export function Layout() {
 
   // breadcrumb: Home > section [> New / Edit / Details]
   const segs = pathname.split('/').filter(Boolean);
-  const crumbs = [SECTION[segs[0] ?? ''] ?? segs[0] ?? n.today, ...(segs.length > 1 ? [segs[1] === 'new' ? n.pageNew : segs[segs.length - 1] === 'edit' ? n.pageEdit : n.pageDetails] : [])];
+  const accPage = segs[0] === 'accounting' && segs.length > 1 ? ACCOUNTING_NAV.find((i) => i.to === `/accounting/${segs[1]}`) : undefined;
+  const crumbs = [SECTION[segs[0] ?? ''] ?? segs[0] ?? n.today, ...(segs.length > 1 ? [accPage && segs.length === 2 ? accPage.label : segs[segs.length - 1] === 'new' ? n.pageNew : segs[segs.length - 1] === 'edit' ? n.pageEdit : n.pageDetails] : [])];
   const initials = (me?.full_name ?? 'JM').slice(0, 2).toUpperCase();
-  const roleLabel = role === 'admin' ? n.roleOwner : role === 'accounts' ? n.roleAccounts : role === 'warehouse' ? n.roleWarehouse : role === 'sales' ? n.roleSales : '';
+  const roleLabel = role === 'admin' ? n.roleOwner : role === 'accounts' ? n.roleAccounts : role === 'warehouse' ? n.roleWarehouse : role === 'sales' ? n.roleSales : role ? ROLE_LABEL[role] : '';
 
   /** Sidebar entry on the white desk: 40 px, paprika pill when active; icon only in the rail. Counts are paprika pills. */
   const entry = (i: Item) => i.soon ? (
