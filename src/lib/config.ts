@@ -30,6 +30,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/me$/],
   ['*', /^\/buyers(\/[0-9a-f]{24})?(\?|$)/],
   ['GET', /^\/quotes(\?|$)/],
+  // price comparison of two revisions of a quotation or of an order's PI (owner, 23 Dec 2026)
+  ['GET', /^\/(quotes\/[0-9a-f]{24}|orders\/[0-9a-f]{24}\/pi)\/compare(\?(from|to)=\d+(&(from|to)=\d+)?)?$/],
   ['POST', /^\/signup$/],
   ['GET', /^\/users$/],
   ['PATCH', /^\/users\/[0-9a-f]{24}$/],
@@ -56,6 +58,11 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['PUT', /^\/settings\/letterhead\/(colour|bw)$/],
   ['DELETE', /^\/settings\/letterhead\/(colour|bw)$/],
   ['GET', /^\/settings\/letterhead\/(colour|bw)\/image$/],
+  // the company stamp and authorised signature (Settings › Letterhead; printed on the Proforma Invoice only)
+  ['GET', /^\/settings\/company-images$/],
+  ['PUT', /^\/settings\/company-images\/(stamp|signature)$/],
+  ['DELETE', /^\/settings\/company-images\/(stamp|signature)$/],
+  ['GET', /^\/settings\/company-images\/(stamp|signature)\/image$/],
   ['*', /^\/fx-rate$/],
   ['GET', /^\/send-channels$/],
   // quotes: live totals, drafts, issue (with the PDF), the page and e-mail preview, the PDF and sending. Ids of the sample data are not 24 hex characters, so they stay on the sample data.
@@ -63,9 +70,6 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // record a quotation or PI made outside the CRM, keeping its printed number (administrators)
   ['POST', /^\/quotes\/record-existing$/],
   ['POST', /^\/orders\/record-existing$/],
-  // correct an issued quotation revision or PI in place, keeping its number (administrators)
-  ['PUT', /^\/quotes\/[0-9a-f]{24}\/revisions\/\d+\/correct$/],
-  ['PUT', /^\/orders\/[0-9a-f]{24}\/pi\/correct$/],
   ['POST', /^\/quotes$/],
   ['GET', /^\/quotes\/[0-9a-f]{24}$/],
   ['*', /^\/quotes\/[0-9a-f]{24}\/draft$/],
@@ -80,7 +84,12 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['PUT', /^\/orders\/[0-9a-f]{24}\/pi$/],
   // the print preview's options, always sent in the order variant, copy, paper
   ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
-  ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send)$/],
+  ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send|revise|mark-sent)$/],
+  // PI revisions (23 Dec 2026): discard the open one, the page / PDF / e-mail of any revision by number, and the hand-set PI status
+  ['DELETE', /^\/orders\/[0-9a-f]{24}\/pi\/draft$/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/revisions\/\d+\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
+  ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/revisions\/\d+\/send$/],
+  ['PATCH', /^\/orders\/[0-9a-f]{24}\/pi\/stage$/],
   ['PATCH', /^\/orders\/[0-9a-f]{24}\/status$/],
   // payments against an issued PI (record, correct, receive / reject, proof, correct a received one) and who still owes what
   ['*', /^\/orders\/[0-9a-f]{24}\/payments(\/[0-9a-f]{24}(\/(receive|reject|proof|correct))?)?$/],
@@ -126,12 +135,19 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // the CRM-wide search, reports, a buyer's payment figures and the order list as Excel (agent 5's routes, 22 Dec 2026)
   ['GET', /^\/search(\?|$)/],
   ['GET', /^\/reports\/(sales|conversion|payment-speed|lead-cost|pipeline)(\?|$)/],
+  // the Quotations / PI dashboards and the CSV exports (23 Dec 2026)
+  ['GET', /^\/reports\/(quotations|pis)(\?|$)/],
+  ['GET', /^\/exports\/(quotations|pis|payments|buyers)\.csv(\?|$)/],
   ['GET', /^\/buyers\/[0-9a-f]{24}\/payment-stats$/],
   ['GET', /^\/orders\/export\.xlsx(\?|$)/],
   // delivery challan, payment receipt and statement of account (?variant=colour|bw, ?copy=…, ?paper=letterhead, statement ?from&to)
   ['GET', /^\/orders\/[0-9a-f]{24}\/challan\/(document|pdf)(\?|$)/],
   ['GET', /^\/orders\/[0-9a-f]{24}\/payments\/[0-9a-f]{24}\/receipt\/(document|pdf)(\?|$)/],
   ['GET', /^\/buyers\/[0-9a-f]{24}\/statement\/(document|pdf)(\?|$)/],
+  // internal files on quotations and PIs (list, upload ?kind=&note=, open, delete), internal PI notes, the team's reminders (23 Dec 2026)
+  ['*', /^\/(quotes|orders)\/[0-9a-f]{24}\/attachments(\/[0-9a-f]{24})?(\?|$)/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/notes$/],
+  ['GET', /^\/reminders$/],
 ];
 
 /** Path of the one-time administrator set-up screen (public). AuthProvider must not auto-request access while it is open. */

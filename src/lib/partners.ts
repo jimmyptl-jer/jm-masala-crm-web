@@ -12,7 +12,8 @@ export const PARTNER_STATUSES = ['active', 'under_review', 'inactive'] as const;
 export type PartnerStatus = (typeof PARTNER_STATUSES)[number];
 export const ACTIVITY_KINDS = ['call', 'whatsapp', 'email', 'meeting', 'note'] as const;
 export type PartnerActivityKind = (typeof ACTIVITY_KINDS)[number];
-export const RATE_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED'] as const;
+/** Rate currencies offered for a new or changed rate (owner, 23 Dec 2026). A stored EUR / GBP / AED rate still shows and may stay as it is. */
+export const RATE_CURRENCIES = ['INR', 'USD'] as const;
 
 const GENERIC_UNITS = ['per_job', 'per_kg', 'per_ton', 'per_container', 'per_trip', 'per_document', 'per_month'];
 const UNITS: Partial<Record<PartnerRole, string[]>> = {

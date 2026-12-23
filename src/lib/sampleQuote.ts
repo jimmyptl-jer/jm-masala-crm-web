@@ -18,7 +18,7 @@ export const SAMPLE_QUOTE: QuoteDocData = {
     ],
     signatory: { name: 'ManojKumar K Patel', title: 'Authorised Signatory' },
   },
-  number: 'JM/Q/001/26-27',
+  number: 'JM/QT/001/26-27',
   date: '28.10.2026',
   validUntil: '12.11.2026 (15 days)',
   buyer: {

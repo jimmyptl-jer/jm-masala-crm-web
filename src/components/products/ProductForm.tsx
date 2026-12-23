@@ -19,7 +19,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpToLine, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Button, ErrorNote, Input, Select, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
+import { Button, ErrorNote, Input, NumberInput, Select, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { revealFirstError } from '@/lib/formFeedback';
@@ -27,6 +27,7 @@ import { useProducts } from '@/lib/hooks';
 import type { Product } from '@/lib/types';
 import { APPROVED_PRODUCT_NAMES, isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
+import { weights as sw } from '@/strings/weights';
 
 const s = t.products;
 const UNITS: Product['unit'][] = ['MT', 'KG', 'QTL'];
@@ -50,6 +51,11 @@ interface GradeRow {
   ref_rate_inr: string;
   archived: boolean;
 }
+
+/** Kg per bag and empty bag kg of one packing option, as text ('' = not known). */
+interface BagW { bag_kg: string; tare_kg: string }
+/** '25.000' -> '25'. */
+const trimKg = (v: string) => (v.includes('.') ? v.replace(/\.?0+$/, '') : v);
 
 let counter = 0;
 const newKey = () => `g${++counter}`;
@@ -115,6 +121,14 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
   // the product code (e.g. SPC-CUM) is shared like the two tax codes: one value written to every grade
   const [code, setCode] = useState(() => existing.find((p) => p.product_code)?.product_code ?? '');
   const [packing, setPacking] = useState<string[]>(() => [...(existing.find((p) => p.packing_options.length)?.packing_options ?? [])]);
+  // kg per bag and empty bag kg of each packing option, in the same order as `packing` (the API prefills kg per bag from the packing text)
+  const [bagW, setBagW] = useState<BagW[]>(() => {
+    const src = existing.find((p) => p.packing_options.length);
+    return (src?.packing_options ?? []).map((o) => { const w = src?.packing_weights?.find((x) => x.packing.toLowerCase() === o.toLowerCase()); return { bag_kg: w?.bag_kg ? trimKg(w.bag_kg) : '', tare_kg: w?.tare_kg ? trimKg(w.tare_kg) : '' }; });
+  });
+  /** Changes the packing list and the bag weights together: `order` lists the old positions in their new order, so both stay aligned. */
+  const reorderPacking = (order: number[]) => { setPacking((x) => order.map((j) => x[j] ?? '')); setBagW((x) => order.map((j) => x[j] ?? { bag_kg: '', tare_kg: '' })); };
+  const setBag = (i: number, patch: Partial<BagW>) => setBagW((x) => packing.map((_, j) => (j === i ? { ...(x[j] ?? { bag_kg: '', tare_kg: '' }), ...patch } : x[j] ?? { bag_kg: '', tare_kg: '' })));
   const [grades, setGrades] = useState<GradeRow[]>(() => (existing.length ? existing.map(fromProduct) : [blankGrade()]));
   // field-level messages: 'name', 'grades', 'packing_options...' or `${row key}.${field}`
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -193,6 +207,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     status,
     unit: r.unit,
     packing_options: packing.map((p) => p.trim()).filter(Boolean),
+    packing_weights: packing.map((p, i) => ({ packing: p.trim(), bag_kg: bagW[i]?.bag_kg || null, tare_kg: bagW[i]?.tare_kg || null })).filter((w) => w.packing),
     ref_rate_usd: r.ref_rate_usd || null,
     ref_rate_inr: r.ref_rate_inr || null,
   });
@@ -242,7 +257,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     } catch (e) {
       if (e instanceof ApiError && e.fields && current) {
         const row = current.key;
-        setErrors(Object.fromEntries(Object.entries(e.fields).map(([k, m]) => [k === 'name' || k.startsWith('packing_options') ? k : `${row}.${k}`, m])));
+        setErrors(Object.fromEntries(Object.entries(e.fields).map(([k, m]) => [k === 'name' || k.startsWith('packing_options') || k.startsWith('packing_weights') ? k : `${row}.${k}`, m])));
         toast(t.common.fixFields, 'error'); revealFirstError(form);
       } else { setFatal(e); toast(errorMessage(e) || t.common.saveFailed, 'error'); }
       await qc.invalidateQueries({ queryKey: ['products'] });
@@ -386,19 +401,23 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
                 <div className="min-w-0 flex-1">
                   <Input label={s.packingLabel(i + 1)} placeholder={s.packingPlaceholder} value={p} onChange={(e) => setPack(i, e.target.value)} autoComplete="off"
                     hint={i === 0 && packing.length > 1 ? s.packingDefault : undefined} />
+                  <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label={sw.weightsFor(p || s.packingLabel(i + 1))}>
+                    <NumberInput label={sw.bagKg} optional decimals={3} value={bagW[i]?.bag_kg ?? ''} hint={sw.bagKgHint} error={errors[`packing_weights.${i}.bag_kg`]} onChange={(v) => setBag(i, { bag_kg: v })} />
+                    <NumberInput label={sw.tareKg} optional decimals={3} value={bagW[i]?.tare_kg ?? ''} hint={sw.tareKgHint} error={errors[`packing_weights.${i}.tare_kg`]} onChange={(v) => setBag(i, { tare_kg: v })} />
+                  </div>
                 </div>
                 {i > 0 && (
-                  <Button variant="secondary" className="px-2" aria-label={s.makeDefaultAria(i + 1)} title={s.makeDefault} onClick={() => setPacking((x) => [x[i]!, ...x.filter((_, j) => j !== i)])}>
+                  <Button variant="secondary" className="px-2" aria-label={s.makeDefaultAria(i + 1)} title={s.makeDefault} onClick={() => reorderPacking([i, ...packing.map((_, j) => j).filter((j) => j !== i)])}>
                     <ArrowUpToLine className="h-5 w-5" aria-hidden />
                   </Button>
                 )}
-                <Button variant="secondary" className="px-2 text-red-700" aria-label={s.removePacking(i + 1)} onClick={() => setPacking((x) => x.filter((_, j) => j !== i))}>
+                <Button variant="secondary" className="px-2 text-red-700" aria-label={s.removePacking(i + 1)} onClick={() => reorderPacking(packing.map((_, j) => j).filter((j) => j !== i))}>
                   <Trash2 className="h-5 w-5" aria-hidden />
                 </Button>
               </div>
             ))}
             {packingError && <p role="alert" className="text-sm text-red-700">{packingError}</p>}
-            <Button variant="secondary" className="w-full" onClick={() => setPacking((x) => [...x, ''])}><Plus className="h-5 w-5" aria-hidden />{s.addPacking}</Button>
+            <Button variant="secondary" className="w-full" onClick={() => { setPacking((x) => [...x, '']); setBagW((x) => [...x, { bag_kg: '', tare_kg: '' }]); }}><Plus className="h-5 w-5" aria-hidden />{s.addPacking}</Button>
             {grades.length > 1 && <p className="text-xs text-ink-muted">{s.packingShared}</p>}
           </FormCard>
         </div>

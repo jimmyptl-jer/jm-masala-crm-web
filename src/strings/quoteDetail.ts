@@ -70,6 +70,7 @@ export const quoteDetail = {
   currency: 'Currency',
   validity: 'Validity',
   validityDays: (n: number) => (n === 1 ? '1 day' : `${n} days`),
+  validityHours: (n: number) => (n === 1 ? '1 hour from issue' : `${n} hours from issue`),
   items: 'Items',
   packing: 'Packing',
   gst: (rate: string) => `GST ${rate}%`,

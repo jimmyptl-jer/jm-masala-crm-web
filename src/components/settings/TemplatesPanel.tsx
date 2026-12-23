@@ -13,7 +13,7 @@ import { t } from '@/strings';
 
 const s = t.settings;
 type Form = Omit<TermsTemplate, 'id' | 'updated_at'>;
-const blank = (): Form => ({ name: '', type: 'export', incoterm: 'CIF', payment_text: '', delivery_text: '', clauses: [{ label: 'Payment', text: '{payment}', locked: false }], is_default: false, active: true });
+const blank = (): Form => ({ name: '', type: 'export', incoterm: 'CIF', payment_text: '', delivery_text: '', clauses: [{ label: 'Payment', text: '{payment}', locked: false }], is_default: false, active: true, for_pi: false });
 
 export function TemplatesPanel() {
   const [editing, setEditing] = useState<TermsTemplate | 'new' | null>(null);
@@ -25,7 +25,7 @@ export function TemplatesPanel() {
         <button key={x.id} type="button" onClick={() => setEditing(x)} className="block w-full rounded-lg border border-line p-3 text-left">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-semibold text-fg">{x.name}</span>
-            <span className="text-xs text-fg-muted">{[x.type === 'domestic' ? t.common.type.domestic : x.incoterm, x.is_default ? s.templateDefault : '', x.active ? '' : s.templateOff].filter(Boolean).join(' · ')}</span>
+            <span className="text-xs text-fg-muted">{[x.type === 'domestic' ? t.common.type.domestic : x.incoterm, x.for_pi ? s.templateForPi : s.templateForQuote, x.is_default ? s.templateDefault : '', x.active ? '' : s.templateOff].filter(Boolean).join(' · ')}</span>
           </div>
           <div className="text-xs text-fg-muted">{x.clauses.map((c) => c.label).join(', ')}</div>
         </button>
@@ -39,7 +39,7 @@ export function TemplatesPanel() {
 function TemplateSheet({ existing, onClose }: { existing: TermsTemplate | null; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const [f, setF] = useState<Form>(existing ? { name: existing.name, type: existing.type, incoterm: existing.incoterm, payment_text: existing.payment_text, delivery_text: existing.delivery_text, clauses: existing.clauses.map((c) => ({ ...c })), is_default: existing.is_default, active: existing.active } : blank());
+  const [f, setF] = useState<Form>(existing ? { name: existing.name, type: existing.type, incoterm: existing.incoterm, payment_text: existing.payment_text, delivery_text: existing.delivery_text, clauses: existing.clauses.map((c) => ({ ...c })), is_default: existing.is_default, active: existing.active, for_pi: existing.for_pi === true } : blank());
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const save = useMutation({
@@ -80,6 +80,7 @@ function TemplateSheet({ existing, onClose }: { existing: TermsTemplate | null; 
           ))}
           <Button variant="secondary" className="w-full" onClick={() => setF((x) => ({ ...x, clauses: [...x.clauses, { label: '', text: '', locked: false }] }))}><Plus className="h-5 w-5" aria-hidden />{s.clauseAdd}</Button>
         </fieldset>
+        <label className="flex min-h-tap items-center gap-2 text-sm"><input type="checkbox" checked={f.for_pi === true} onChange={(e) => setF({ ...f, for_pi: e.target.checked })} />{s.templateIsPi}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.is_default} onChange={(e) => setF({ ...f, is_default: e.target.checked })} />{s.templateIsDefault}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />{s.templateActive}</label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

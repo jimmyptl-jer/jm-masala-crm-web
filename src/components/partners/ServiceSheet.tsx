@@ -9,9 +9,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
-import { Button, ErrorNote, Input, Select, Sheet, Textarea, useToast } from '@/components/ui';
+import { Button, ErrorNote, Input, Segmented, Select, Sheet, Textarea, useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { RATE_CURRENCIES, unitsFor, type PartnerDetail, type PartnerRole, type PartnerService } from '@/lib/partners';
+import { currencyChoices, isOlderCurrency } from '@/lib/currency';
+import { unitsFor, type PartnerDetail, type PartnerRole, type PartnerService } from '@/lib/partners';
 import { t } from '@/strings';
 
 const s = t.partners.p;
@@ -125,7 +126,11 @@ function ServiceForm({ partner, service, onClose }: { partner: PartnerDetail; se
           <p className="text-xs text-ink-muted">{sv.adminOnly}</p>
           <div className="grid gap-4 sm:grid-cols-3">
             <Input label={sv.rate} optional inputMode="decimal" {...text('rate_amount')} />
-            <Select label={sv.currency} value={f.rate_currency} onChange={(e) => set('rate_currency', e.target.value)} error={err('rate_currency')}>{RATE_CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select>
+            <div>
+              <Segmented<string> label={sv.currency} value={f.rate_currency} onChange={(v) => set('rate_currency', v)} options={currencyChoices(editing?.rate_currency)} />
+              {err('rate_currency') ? <p role="alert" className="mt-1 text-xs text-danger-ink">{err('rate_currency')}</p>
+                : isOlderCurrency(f.rate_currency) && <p className="mt-1 text-xs text-ink-muted">{t.common.olderCurrencyHint(f.rate_currency)}</p>}
+            </div>
             <Select label={sv.unit} optional value={f.rate_unit} onChange={(e) => set('rate_unit', e.target.value)} error={err('rate_unit')}><option value="">—</option>{units.map((u) => <option key={u} value={u}>{s.units[u] ?? u}</option>)}</Select>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

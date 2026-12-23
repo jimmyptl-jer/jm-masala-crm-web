@@ -16,6 +16,7 @@ import type { CalcLineInput, CalcLineOut, PriceSheet } from '../priceCalculator'
 import { SAMPLES } from './samples';
 import type { Sample } from '../samples';
 import { BUYERS, INQUIRIES, ME, PRODUCTS, QUOTES, SETTINGS, TEAM, USERS } from './data';
+import { mockAnalytics } from './analytics';
 
 /** Today's dollar rate in the sample data; nobody has set it until the first PUT /fx-rate. */
 const MOCK_FX: FxRate = { rate: null, rate_date: null, updated_by_name: null, updated_at: null, is_today: false };
@@ -128,10 +129,15 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
     return out(MOCK_FX);
   }
   if (method === 'GET' && path === '/dashboard') return out(dashboard());
+  // the Quotations / PI dashboards (sample figures typed in, see mock/analytics.ts)
+  const analytics = mockAnalytics(method, path, params);
+  if (analytics !== undefined) return out(analytics);
   // payments, the audit log and backups need the real API: sample data answers with empty lists, never made-up money
   if (method === 'GET' && path === '/lots') return out({ data: [], totals: { stock_kg: '0.000', lots: 0, reserved_kg: '0.000', orders: 0, lab_missing: 0, loss_pct_month: null } });
   if (method === 'GET' && /^\/orders\/[^/]+\/lots$/.test(path)) return out({ allocations: [], candidates: [] });
   if (method === 'GET' && path === '/dispatch') return out({ ready: [], done: [] });
+  // orders and Proforma Invoices (Deals, /pis): no sample orders, so an empty list rather than made-up PI numbers and money
+  if (method === 'GET' && path === '/orders') return out({ data: [], total: 0 });
   if (method === 'GET' && path === '/payments/outstanding') return out({ today: today(), data: [], totals: {}, to_confirm: 0 });
   if (method === 'GET' && path.startsWith('/audit/events')) return out({ data: [] });
   if (method === 'GET' && path.startsWith('/audit')) return out({ data: [], next_before: null });

@@ -18,7 +18,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { Link } from 'react-router-dom';
 import { t } from '@/strings';
 import { shell } from '@/strings/shell';
-import type { QuoteStatus } from '@/lib/types';
+import type { QuoteDisplayStatus, QuoteStatus } from '@/lib/types';
 import { ApiError } from '@/lib/api';
 
 // ---- Button -----------------------------------------------------------------------------------
@@ -217,9 +217,15 @@ const STATUS_STYLE: Record<QuoteStatus, string> = {
  * lists, the buyer's quote list and quote detail. Canvas look: 6 px radius, 11.5 px bold, never wraps.
  * @param props.status — 'draft' | 'sent' | 'negotiating' | 'won' | 'lost' | 'expired'.
  */
-export function StatusBadge({ status }: { status: QuoteStatus }) {
-  return <span className={clsx('inline-flex items-center whitespace-nowrap rounded-md px-2 py-[3px] text-[11.5px] font-bold leading-4', STATUS_STYLE[status])}>{t.common.status[status]}</span>;
+export function StatusBadge({ status, display }: { status: QuoteStatus; display?: QuoteDisplayStatus | null }) {
+  // the status as shown (API `display_status`, owner 23 Dec 2026) when given, else the stored status
+  const shown = display ?? null;
+  return <span className={clsx('inline-flex items-center whitespace-nowrap rounded-md px-2 py-[3px] text-[11.5px] font-bold leading-4', shown ? DISPLAY_STYLE[shown] : STATUS_STYLE[status])}>{shown ? t.common.displayStatus[shown] : t.common.status[status]}</span>;
 }
+const DISPLAY_STYLE: Record<QuoteDisplayStatus, string> = {
+  draft: STATUS_STYLE.draft, sent: STATUS_STYLE.sent, under_negotiation: STATUS_STYLE.negotiating, revised: STATUS_STYLE.negotiating,
+  accepted: STATUS_STYLE.won, rejected: STATUS_STYLE.lost, expired: STATUS_STYLE.expired, converted_to_pi: 'bg-pi-bg text-pi-ink',
+};
 
 /** Tints a Chip can take: neutral grey, paprika, and the status tints. */
 export type ChipTone = 'neutral' | 'paprika' | 'success' | 'warning' | 'danger' | 'info' | 'pi' | 'paid';

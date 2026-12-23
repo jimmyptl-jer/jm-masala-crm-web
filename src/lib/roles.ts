@@ -80,10 +80,13 @@ const ROUTES: readonly Row[] = [
   ['GET', '/fx-rate', G.office],
   ['PUT', '/fx-rate', G.admin], ['PUT', '/settings', G.admin], ['PUT', '/settings/letterhead-print', G.admin],
   ['*', '/settings/letterhead', G.admin], ['*', '/settings/letterhead/*', G.admin],
+  ['*', '/settings/company-images', G.admin], ['*', '/settings/company-images/*', G.admin],
   ['*', '/users/*', G.admin], ['*', '/users', G.admin],
   ['*', '/audit/*', G.admin], ['*', '/audit', G.admin], ['*', '/backups/*', G.admin],
   ['*', '/price-calculator/*', G.admin], ['*', '/price-calculator', G.admin],
   ['GET', '/search', G.all],
+  ['GET', '/reports/quotations', G.sales], ['GET', '/exports/quotations.csv', G.sales],
+  ['GET', '/exports/pis.csv', G.office], ['GET', '/exports/payments.csv', G.office], ['GET', '/exports/buyers.csv', G.office],
   ['GET', '/reports/*', G.office],
   ['GET', '/orders/export.xlsx', G.office],
   ['*', '/buyers/:id/statement/*', G.accounts], ['*', '/buyers/:id/statement', G.accounts],
@@ -101,13 +104,14 @@ const ROUTES: readonly Row[] = [
   ['*', '/campaigns', G.sales], ['*', '/campaigns/*', G.sales],
   ['GET', '/terms-templates', G.sales], ['*', '/terms-templates', G.admin], ['*', '/terms-templates/*', G.admin],
   // recording a quotation made outside the CRM, keeping its printed number: administrators only
+  // a quotation's internal files: only an administrator deletes (23 Dec 2026)
+  ['DELETE', '/quotes/:id/attachments/:aid', G.admin],
   ['POST', '/quotes/record-existing', G.admin],
-  // correcting an issued revision in place (same number, reason required): administrators only
-  ['PUT', '/quotes/:id/revisions/:rev/correct', G.admin],
   ['*', '/quotes', G.sales], ['*', '/quotes/*', G.sales],
   ['GET', '/approvals', G.sales],
   ['GET', '/dashboard', G.sales],
   ['GET', '/price-list', G.sales],
+  ['GET', '/reminders', G.office],
   ['GET', '/products', G.all], ['GET', '/products/:id', G.all],
   ['GET', '/products/:id/rate-history', G.sales], ['GET', '/products/:id/price-hints', G.sales],
   ['*', '/products', G.admin], ['*', '/products/*', G.admin], ['PUT', '/daily-rates', G.admin],
@@ -130,8 +134,17 @@ const ROUTES: readonly Row[] = [
   ['*', '/orders/:id/dispatch', G.warehouse], ['*', '/orders/:id/dispatch/*', G.warehouse],
   ['GET', '/orders/:id/lots', G.warehouse],
   ['*', '/lots', G.warehouse], ['*', '/lots/*', G.warehouse],
+  // a PI's internal files (warehouse: COA and specification only) and its internal notes (never warehouse)
+  ['GET', '/orders/:id/attachments', G.all], ['GET', '/orders/:id/attachments/:aid', G.all],
+  ['POST', '/orders/:id/attachments', G.sales], ['DELETE', '/orders/:id/attachments/:aid', G.admin],
+  ['*', '/orders/:id/notes', G.office],
   ['GET', '/orders/:id/pi/document', G.office], ['GET', '/orders/:id/pi/pdf', G.office],
-  ['POST', '/orders/:id/pi/issue', G.admin], ['PUT', '/orders/:id/pi/correct', G.admin],
+  ['GET', '/orders/:id/pi/revisions/:rev/document', G.office], ['GET', '/orders/:id/pi/revisions/:rev/pdf', G.office],
+  ['POST', '/orders/:id/pi/issue', G.admin],
+  // revisions of an issued PI (revisions only since 23 Dec 2026): administrators open, issue and discard them
+  ['POST', '/orders/:id/pi/revise', G.admin], ['DELETE', '/orders/:id/pi/draft', G.admin],
+  // the hand-set PI status (Processing, Ready for dispatch): the stock roles too
+  ['PATCH', '/orders/:id/pi/stage', G.warehouse],
   ['GET', '/orders', G.all], ['GET', '/orders/:id', G.all],
   ['*', '/orders', G.sales], ['*', '/orders/*', G.sales],
 ];

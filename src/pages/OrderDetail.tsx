@@ -29,13 +29,16 @@ import { canConfirmPayments, canDispatch, canIssueInvoice, canPrintChallan, canP
 import clsx from 'clsx';
 import { api } from '@/lib/api';
 import { date, dateTime, moneyShort, waLink } from '@/lib/format';
-import type { OrderDetailT, PaymentSummary } from '@/lib/types';
+import type { OrderDetailT, PaymentSummary, PiRevisionT } from '@/lib/types';
 import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
 import { ExternalChip } from '@/components/record/ExternalOriginal';
-import { RecordExistingForm } from '@/components/record/RecordExistingForm';
 import { CorrectionsList } from '@/components/record/CorrectionsList';
-import { corrections as cs } from '@/strings/corrections';
+import { revisions as rv } from '@/strings/revisions';
+import { piList } from '@/strings/piList';
+import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
+import { PiNotesCard } from '@/components/extras/PiNotesCard';
+import { RevisionCompare } from '@/components/quote/RevisionCompare';
 
 const s = t.orders;
 const g = t.stages;
@@ -51,11 +54,12 @@ export default function OrderDetail() {
   const toast = useToast();
   const qc = useQueryClient();
   const [edit, setEdit] = useState(false);
-  // correcting the issued PI in place (admin; the form replaces the page while open)
-  const [correcting, setCorrecting] = useState(false);
+  // the revision being prepared is edited in the same PI form; an earlier issued revision opens in the print preview
+  const [editRev, setEditRev] = useState(false);
+  const [printRev, setPrintRev] = useState<number | null>(null);
   // the print preview of the issued PI (Print / PDF)
   const [letterhead, setLetterhead] = useState(false);
-  const [confirm, setConfirm] = useState<'issue' | 'send' | 'cancel' | null>(null);
+  const [confirm, setConfirm] = useState<'issue' | 'send' | 'cancel' | 'revise' | 'issueRev' | 'discardRev' | 'markSent' | null>(null);
   const q = useQuery({ queryKey: ['orders', id], queryFn: () => api.get<OrderDetailT>(`/orders/${id}`) });
   const doc = useQuery({ queryKey: ['orders', id, 'document', q.data?.pi.state, q.data?.updated_at], enabled: !!q.data && piDoc, queryFn: () => api.get<{ html: string }>(`/orders/${id}/pi/document`) });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['orders'] }); };
@@ -71,15 +75,14 @@ export default function OrderDetail() {
   const draft = pi.state === 'draft';
   // recorded from an existing document (its own printed number): marked with a chip, otherwise printed, sent and paid like any PI
   const external = !!(pi.external ?? o.external);
-  // an administrator corrects the issued PI in place (same number); never once a tax invoice was made from it
+  // an issued PI is never changed (owner, 23 Dec 2026): an administrator revises it (a new R<n>); never once a tax invoice was made from it
   const invoiced = o.invoice_no ?? o.invoice?.number ?? null;
-  const canCorrect = isAdmin && !draft && o.status !== 'cancelled' && hasRoute('PUT', `/orders/${PROBE_ID}/pi/correct`);
-  if (correcting && canCorrect && !invoiced) {
-    return <RecordExistingForm kind="pi" correct={{
-      kind: 'pi', order: o, onCancel: () => setCorrecting(false),
-      onDone: (u) => { setCorrecting(false); refresh(); const w = (u as { warnings?: string[] }).warnings; if (w?.length) toast(w.join(' ')); },
-    }} />;
-  }
+  const revDraft = pi.revision_draft ?? null;
+  const nextRev = Math.max(...(pi.revisions ?? []).map((r) => r.revision), pi.revision ?? 0) + 1;
+  const canRevise = isAdmin && !draft && !revDraft && !invoiced && o.status !== 'cancelled' && hasRoute('POST', `/orders/${PROBE_ID}/pi/revise`);
+  const canMarkSent = sells && !draft && !pi.sent && o.status !== 'cancelled' && hasRoute('POST', `/orders/${PROBE_ID}/pi/mark-sent`);
+  const canStage = canDispatch(role) && !draft && o.status !== 'cancelled' && hasRoute('PATCH', `/orders/${PROBE_ID}/pi/stage`);
+  const printing = printRev === null ? null : (pi.revisions ?? []).find((r) => r.revision === printRev) ?? null;
   // a domestic order is shipped from the Dispatch card, not with the status button
   const step = o.type === 'domestic' && NEXT[o.status] === 'shipped' ? undefined : NEXT[o.status];
   // the buyer page and the quote are not open to every role: plain text then
@@ -172,10 +175,23 @@ export default function OrderDetail() {
               {draft && o.status === 'draft' && isAdmin && <Button onClick={() => setConfirm('issue')}>{s.issuePi}</Button>}
               {!draft && seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/pdf`) && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
               {!draft && o.status !== 'cancelled' && sells && <Button variant="secondary" onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
-              {canCorrect && !invoiced && <Button variant="secondary" onClick={() => setCorrecting(true)}>{cs.correctPi}</Button>}
+              {canMarkSent && <Button variant="secondary" onClick={() => setConfirm('markSent')}>{rv.markSent}</Button>}
+              {canRevise && <Button variant="secondary" onClick={() => setConfirm('revise')}>{rv.revisePi(nextRev)}</Button>}
             </div>
-            {canCorrect && invoiced && <p className="mt-2 text-xs text-ink-muted">{cs.piLockedInvoiced(invoiced)}</p>}
+            {isAdmin && !draft && invoiced && <p className="mt-2 text-xs text-ink-muted">{rv.piLockedInvoiced(invoiced)}</p>}
           </Card>
+
+          {/* the next revision while it is prepared: edited in the PI form, issued by an administrator as <PI number>-R<n> */}
+          {revDraft && seeMoney && <Card className="border-warning p-4 md:px-[22px] md:py-5">
+            <h2 className="text-base font-bold text-ink md:text-[17px]">{rv.draftTitle(revDraft.revision ?? nextRev)}</h2>
+            <p className="mt-1 text-sm text-ink-muted">{rv.draftNote(pi.number ?? '')} {rv.draftNumber(revDraft.number_on_issue)}</p>
+            <p className="mt-2 text-sm font-bold tabular-nums text-ink">{moneyShort(revDraft.grand_total, revDraft.currency)}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {sells && <Button variant="secondary" onClick={() => setEditRev(true)}>{rv.editDraft}</Button>}
+              {isAdmin && <Button onClick={() => setConfirm('issueRev')}>{rv.issueDraft(revDraft.revision ?? nextRev)}</Button>}
+              {isAdmin && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('discardRev')}>{rv.discardDraft}</Button>}
+            </div>
+          </Card>}
 
           {piDoc && <Card className="space-y-2 p-4 md:p-5">
             <h2 className="text-base font-bold text-ink md:text-[17px]">{s.preview}</h2>
@@ -194,7 +210,43 @@ export default function OrderDetail() {
                 .filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-line-soft py-[7px]"><dt className="shrink-0 text-ink-muted">{k}</dt><dd className="min-w-0 break-words text-right text-ink">{v}</dd></div>)}
             </dl>
           </Card>
+          {/* the PI's own status (API pi_status), when it went to the buyer, the advance due and the hand-set production step */}
+          {!draft && o.pi_status && <Card className="p-4 md:px-5 md:py-[18px]">
+            <h2 className="mb-2 text-base font-bold text-ink">{rv.piStatusLabel}</h2>
+            <span className="inline-block rounded-md bg-paprika-50 px-2 py-0.5 text-sm font-bold text-paprika-700">{piList.status[o.pi_status] ?? o.pi_status}</span>
+            {pi.sent && <p className="mt-2 text-xs text-ink-muted">{rv.sentOn(dateTime(pi.sent.at), pi.sent.by_name)}</p>}
+            {seeMoney && pi.advance_pct != null && pi.advance_due != null && pi.advance_pct > 0 && <p className="mt-1 text-xs text-ink-muted">{rv.advanceDue(pi.advance_pct, moneyShort(pi.advance_due, pi.currency))}</p>}
+            {canStage && (
+              <label className="mt-3 block text-sm">
+                <span className="mb-1 block font-semibold text-ink">{rv.stageLabel}</span>
+                <select value={o.pi_stage ?? ''} disabled={act.isPending}
+                  onChange={(e) => act.mutate({ call: () => api.patch(`/orders/${id}/pi/stage`, { stage: e.target.value || null }), msg: () => rv.stageSaved })}
+                  className="h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-base text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 md:text-sm">
+                  <option value="">{rv.stageNone}</option>
+                  <option value="processing">{rv.stage.processing}</option>
+                  <option value="ready_for_dispatch">{rv.stage.ready_for_dispatch}</option>
+                </select>
+                <span className="mt-1 block text-xs text-ink-muted">{rv.stageNeedsAdvance}</span>
+              </label>
+            )}
+          </Card>}
+          {/* every issued revision of the PI, each with its own print preview */}
+          {seeMoney && (pi.revisions?.length ?? 0) > 1 && <Card className="p-4 md:px-5 md:py-[18px]">
+            <h2 className="mb-2 text-base font-bold text-ink">{rv.historyTitle}</h2>
+            <ol className="divide-y divide-line-soft">{[...(pi.revisions ?? [])].reverse().map((r) => (
+              <li key={r.revision} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13.5px]">
+                <div className="min-w-0">
+                  <div className="break-words font-bold text-ink">{r.number}{r.current ? ` · ${rv.current}` : ''}</div>
+                  <div className="mt-0.5 text-xs text-ink-muted">{rv.historyRow(r.issued_at ? date(r.issued_at) : '', r.issued_by_name ?? '')} · {moneyShort(r.grand_total, r.currency)}</div>
+                </div>
+                {piDoc && <Button variant="secondary" onClick={() => setPrintRev(r.revision)}><Printer className="h-4 w-4" aria-hidden />{rv.printRevision}</Button>}
+              </li>
+            ))}</ol>
+          </Card>}
           <CorrectionsList list={pi.corrections} />
+          {seeMoney && <RevisionCompare base={`/orders/${o.id}/pi`} revisions={[...(pi.revisions ?? []).map((r) => ({ revision: r.revision, number: r.number, state: 'issued' as const })), ...(pi.revision_draft?.revision != null ? [{ revision: pi.revision_draft.revision, number: null, state: 'draft' as const }] : [])]} />}
+          <PiNotesCard orderId={o.id} />
+          <AttachmentsCard base="orders" id={o.id} limited={!seeMoney} />
           {canSeeCommission(role) && o.commission !== undefined && o.status !== 'cancelled' && <CommissionCard orderId={o.id} commission={o.commission} issued={!draft} canSet={isAdmin} />}
           {!draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/lots`) && <LotsCard orderId={o.id} open={o.status === 'confirmed' || o.status === 'in_progress'} />}
           {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} canInvoice={canIssueInvoice(role)} canEdit={canDispatch(role)} seeMoney={seeMoney} canChallan={canPrintChallan(role)} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
@@ -217,25 +269,32 @@ export default function OrderDetail() {
 
       {!draft && piDoc && <LetterheadPrintSheet open={letterhead} onClose={() => setLetterhead(false)} title={pi.number ?? s.piTitle} docPath={`/orders/${id}/pi/document`} pdfPath={`/orders/${id}/pi/pdf`} fileName={pi.number ?? 'PI'} onEmail={o.status !== 'cancelled' && sells ? () => setConfirm('send') : undefined} />}
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}
-      <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : s.cancelTitle}
+      {editRev && revDraft && <EditPi order={o} rev={revDraft} onClose={() => setEditRev(false)} onSaved={() => { refresh(); toast(s.piSaved); setEditRev(false); }} />}
+      {printing && piDoc && <LetterheadPrintSheet open onClose={() => setPrintRev(null)} title={printing.number ?? s.piTitle} docPath={`/orders/${id}/pi/revisions/${printing.revision}/document`} pdfPath={`/orders/${id}/pi/revisions/${printing.revision}/pdf`} fileName={printing.number ?? 'PI'} />}
+      <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : confirm === 'revise' ? rv.reviseTitle : confirm === 'issueRev' ? rv.issueDraftTitle(revDraft?.revision ?? nextRev) : confirm === 'discardRev' ? rv.discardTitle(revDraft?.revision ?? nextRev) : confirm === 'markSent' ? rv.markSentTitle : s.cancelTitle}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button>
           <Button className="flex-[2]" loading={act.isPending} onClick={() => {
             // the PI is issued even when its PDF could not be made: say so, the PDF is made again on Open PDF
             if (confirm === 'issue') act.mutate({ call: () => api.post(`/orders/${id}/pi/issue`, {}), msg: () => s.issued });
+            else if (confirm === 'revise') act.mutate({ call: () => api.post(`/orders/${id}/pi/revise`, {}), msg: () => rv.revising(nextRev) });
+            else if (confirm === 'issueRev') act.mutate({ call: () => api.post<OrderDetailT & { warnings?: string[] }>(`/orders/${id}/pi/issue`, {}), msg: (r: OrderDetailT & { warnings?: string[] }) => [rv.issued(r.pi.number ?? ''), ...(r.warnings ?? [])].join(' ') });
+            else if (confirm === 'discardRev') act.mutate({ call: () => api.del(`/orders/${id}/pi/draft`), msg: () => rv.discarded });
+            else if (confirm === 'markSent') act.mutate({ call: () => api.post(`/orders/${id}/pi/mark-sent`, {}), msg: () => rv.markedSent });
             else if (confirm === 'send') act.mutate({ call: () => api.post<{ to: string }>(`/orders/${id}/pi/send`, {}), msg: (r: { to: string }) => s.sent(r.to) });
             else act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: 'cancelled' }), msg: () => s.statusChanged });
           }}>{s.yes}</Button></div>}>
-        <p className="text-base text-fg-secondary">{confirm === 'issue' ? s.issueText : confirm === 'send' ? s.sendText(o.buyer_email ?? '') : s.cancelText}</p>
+        <p className="text-base text-fg-secondary">{confirm === 'issue' ? s.issueText : confirm === 'send' ? s.sendText(o.buyer_email ?? '') : confirm === 'revise' ? rv.reviseText(pi.number ?? '', nextRev) : confirm === 'issueRev' ? rv.issueDraftText(revDraft?.number_on_issue ?? '') : confirm === 'discardRev' ? rv.discardText : confirm === 'markSent' ? rv.markSentText(pi.number ?? '') : s.cancelText}</p>
       </Sheet>
     </div>
   );
 }
 
-function EditPi({ order, onClose, onSaved }: { order: OrderDetailT; onClose: () => void; onSaved: () => void }) {
-  const p = order.pi;
+/** The PI draft form: the first PI before it is issued, or (`rev`) the revision being prepared of an issued PI; both save with PUT /orders/:id/pi. */
+function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: PiRevisionT; onClose: () => void; onSaved: () => void }) {
+  const p = rev ?? order.pi;
   const domestic = order.type === 'domestic';
   const [f, setF] = useState({
-    payment_terms: p.payment_terms ?? '', delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(order.tolerance_pct),
+    payment_terms: p.payment_terms ?? '', delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(p.tolerance_pct ?? order.tolerance_pct),
     lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit })),
   });
   const [fields, setFields] = useState<Record<string, string>>({});

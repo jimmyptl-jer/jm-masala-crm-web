@@ -26,11 +26,13 @@ import type { Dashboard, QuoteDetail, QuoteList, QuoteListRow, QuoteStatus } fro
 import { Button, EmptyState, ErrorNote, PageHeader, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { DuplicateSheet } from '@/components/quote/DuplicateSheet';
 import { Chips, Tile, Tiles } from '@/components/today/DeskBits';
+import { QuoteDashboardTiles } from '@/components/analytics/DashboardTiles';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { QuoteRow } from '@/components/quote/QuoteRow';
 import { RouterButton, usePdfFetcher } from '@/components/quote/shared';
 import { t } from '@/strings';
 import { useAuth } from '@/auth/AuthProvider';
+import { ViewedEye } from '@/components/extras/ViewedMarker';
 
 const s = t.quotes;
 const PAGE = 50;
@@ -273,6 +275,9 @@ export default function Quotes() {
         action={<RouterButton to="/quotes/new">{s.newQuotation}</RouterButton>}
       />
 
+      {/* the financial year's quotation dashboard (GET /reports/quotations; admin and sales) */}
+      <QuoteDashboardTiles />
+
       {/* figures from GET /dashboard and GET /approvals (counts and the API's own totals; nothing is added up here) */}
       <Tiles label={s.tilesLabel}>
         <Tile to="/approvals" label={s.tileWaiting} value={approvals.data ? String(approvals.data.total) : '—'} sub={approvalsOn ? s.tileWaitingSub : s.notLive} accent={!!approvals.data?.total} />
@@ -358,12 +363,12 @@ export default function Quotes() {
                 {rows.map((q) => (
                   <tr key={q.id} tabIndex={0} onClick={() => open(q)} onKeyDown={(e) => { if (e.key === 'Enter') open(q); }}
                     aria-label={s.rowAria(q.number ?? s.draftNumber, q.buyer_name)} className="cursor-pointer align-top hover:bg-surface-hover focus-visible:bg-surface-hover">
-                    <td className="px-4 py-3"><div className="whitespace-nowrap font-bold text-ink">{q.number ?? s.draftNumber}</div>{q.latest_state === 'draft' && q.quote_no ? <div className="text-xs text-warning-ink">{s.revisionDraft}</div> : null}</td>
+                    <td className="px-4 py-3"><div className="flex items-center gap-1.5 whitespace-nowrap font-bold text-ink">{q.number ?? s.draftNumber}<ViewedEye views={q.views} /></div>{q.latest_state === 'draft' && q.quote_no ? <div className="text-xs text-warning-ink">{s.revisionDraft}</div> : null}</td>
                     <td className="px-4 py-3"><Link to={`/buyers/${q.buyer_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-ink hover:text-paprika hover:underline">{q.buyer_name}</Link><div className="text-xs text-ink-muted">{countryOf.get(q.buyer_id) || '—'}</div></td>
                     <td className="px-4 py-3 text-ink-secondary">{q.products || <span className="text-ink-muted">{s.noProducts}</span>}</td>
                     <td className="num whitespace-nowrap px-4 py-3 font-bold text-ink">{moneyShort(q.grand_total, q.currency)}</td>
                     <td className="px-4 py-3"><Valid q={q} today={today} /></td>
-                    <td className="px-4 py-3"><StatusBadge status={q.status} /></td>
+                    <td className="px-4 py-3"><StatusBadge status={q.status} display={q.display_status} /></td>
                     <td className="px-2 py-2"><RowMenu q={q} /></td>
                   </tr>
                 ))}

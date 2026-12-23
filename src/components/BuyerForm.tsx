@@ -15,6 +15,7 @@ import { BuyerCrmFields } from '@/components/buyers/BuyerCrmFields';
 import { ApiError, api } from '@/lib/api';
 import { revealFirstError } from '@/lib/formFeedback';
 import { INDIAN_STATES } from '@/lib/india';
+import { currencyChoices, isOlderCurrency } from '@/lib/currency';
 import { isApprovedProduct } from '@/lib/products';
 import type { Buyer, BuyerInput, Currency, Incoterm, QuoteType } from '@/lib/types';
 import { t } from '@/strings';
@@ -27,9 +28,6 @@ const sb = t.buyers;
 const API_GSTIN = /^\d{2}[A-Z0-9]{13}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_MAX = 40;
-// Currencies selectable for an export buyer. Domestic buyers are always INR (BR-09), so INR is not offered
-// here.
-const EXPORT_CURRENCIES: Currency[] = ['USD', 'EUR', 'GBP', 'AED'];
 // Default incoterm options for an export buyer (optional).
 const INCOTERMS: Incoterm[] = ['FOB', 'CIF', 'CFR', 'EXW'];
 
@@ -90,13 +88,13 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
 
   /**
    * Handler for the Export/Domestic toggle. Switching to domestic sets currency INR and clears the default
-   * incoterm; switching to export keeps the current currency unless it is INR (then USD). Other typed
+   * incoterm; switching to export sets USD (the export default; INR can then be chosen). Other typed
    * values are kept.
    * The toggle is disabled when editing a buyer whose quote_count is above 0 (changing type would not fit
    * existing quotes); note that quote_count is only present when the buyer came from the list endpoint.
    */
   const changeType = (type: QuoteType) =>
-    setF((x) => ({ ...x, type, default_currency: type === 'domestic' ? 'INR' : x.default_currency && x.default_currency !== 'INR' ? x.default_currency : 'USD', default_incoterm: type === 'domestic' ? null : x.default_incoterm }));
+    setF((x) => ({ ...x, type, default_currency: type === 'domestic' ? 'INR' : x.type === 'domestic' ? 'USD' : x.default_currency ?? 'USD', default_incoterm: type === 'domestic' ? null : x.default_incoterm }));
 
   /**
    * Browser-side check that mirrors the API rules (checkBuyer in api/src/schemas.ts) so errors appear
@@ -151,6 +149,8 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
         ...f,
         gstin: text('gstin').trim().toUpperCase(),
         interested_products: (f.interested_products ?? []).filter((name) => isApprovedProduct(name)),
+        // an older EUR / GBP / AED default left as it was is not sent, so it stays (the API takes only INR or USD)
+        ...(initial && isOlderCurrency(initial.default_currency) && f.default_currency === initial.default_currency ? { default_currency: undefined } : {}),
       };
       const saved = initial
         ? await api.patch<Buyer>(`/buyers/${initial.id}`, body)
@@ -196,9 +196,11 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Input label={s.country} value={text('country')} onChange={(e) => set('country', e.target.value)} error={errors.country} autoComplete="country-name" />
-          <Select label={s.currency} value={f.default_currency ?? 'USD'} onChange={(e) => set('default_currency', e.target.value as Currency)} error={errors.default_currency}>
-            {EXPORT_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
-          </Select>
+          <div>
+            <Segmented<Currency> label={s.currency} value={f.default_currency ?? 'USD'} onChange={(v) => set('default_currency', v)} options={currencyChoices(initial?.default_currency)} />
+            {errors.default_currency ? <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.default_currency}</p>
+              : isOlderCurrency(f.default_currency) && <p className="mt-1 text-xs text-ink-muted">{t.common.olderCurrencyHint(f.default_currency)}</p>}
+          </div>
           <Select label={s.incoterm} optional value={f.default_incoterm ?? ''} onChange={(e) => set('default_incoterm', (e.target.value || null) as Incoterm | null)}>
             <option value="">{t.common.none}</option>
             {INCOTERMS.map((c) => <option key={c}>{c}</option>)}

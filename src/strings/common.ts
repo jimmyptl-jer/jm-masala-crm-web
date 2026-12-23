@@ -30,7 +30,10 @@ export const common = {
   export: 'Export',
   download: 'Download',
   type: { export: 'Export', domestic: 'Domestic' },
-  status: { draft: 'Draft', sent: 'Sent', negotiating: 'Negotiating', won: 'Won', lost: 'Lost', expired: 'Expired' },
+  // the stored quote status, labelled as the owner names it (23 Dec 2026): won = Accepted, lost = Rejected
+  status: { draft: 'Draft', sent: 'Sent', negotiating: 'Under Negotiation', won: 'Accepted', lost: 'Rejected', expired: 'Expired' },
+  // the status a quote is shown with (API display_status)
+  displayStatus: { draft: 'Draft', sent: 'Sent', under_negotiation: 'Under Negotiation', revised: 'Revised', accepted: 'Accepted', rejected: 'Rejected', expired: 'Expired', converted_to_pi: 'Converted to PI' } as Record<string, string>,
   lostReason: { price: 'Price', quality: 'Quality', delivery: 'Delivery time', no_reply: 'No reply', other: 'Other' },
   activityKind: { call: 'Call', whatsapp: 'WhatsApp', email: 'Email', meeting: 'Meeting', note: 'Note', status_change: 'Status' },
   unit: { MT: 'MT', KG: 'KG', QTL: 'QTL' },
@@ -40,11 +43,16 @@ export const common = {
   /** Shown above a list that was cut off at the page size: `shown` rows of `total`. */
   listTruncated: (shown: number, total: number) => `Showing the first ${shown} of ${total}. Totals and lists on this page cover only these ${shown}.`,
   unsavedChanges: 'You have unsaved changes. Leave without saving?',
+  /** A currency option for an older record still in EUR, GBP or AED (new data is INR or USD only, owner 23 Dec 2026). */
+  olderCurrency: (c: string) => `${c} (older)`,
+  /** Under a currency picker that shows an older currency: it stays unless INR or USD is chosen. */
+  olderCurrencyHint: (c: string) => `Saved in ${c} before. It stays ${c} unless you choose INR or USD; new records use INR or USD only.`,
 };
 
 export const nav = {
   today: 'Today',
-  quotes: 'Quotes & PIs',
+  quotes: 'Quotations',
+  pis: 'Proforma Invoices',
   newQuote: 'New quote',
   buyers: 'Buyers',
   inquiries: 'Inquiries',

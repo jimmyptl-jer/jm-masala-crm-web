@@ -4,8 +4,9 @@
  * router.tsx inside RequireAuth; the page renders in the <Outlet />.
  *
  *  - Desktop sidebar: 248 px expanded, 64 px icon rail. It collapses automatically under 1280 px and by the collapse button;
- *    the choice is remembered in localStorage ('jm.nav'). Main entries in the design's order: Today, Inbox & approvals (paprika count of
- *    quotes and e-mails waiting), Deals (orders and their PI), Buyers, Quotes & PIs, Price list, Payments, Dispatch, Stock; then a "More" group with the
+ *    the choice is remembered in localStorage ('jm.nav'). Main entries: Today, Inbox & approvals (paprika count of quotes and e-mails
+ *    waiting), then the sales order of 23 Dec 2026: Buyers, Inquiries, Quotations, Proforma Invoices (/pis, not warehouse), Deals, Payments,
+ *    Dispatch; then Price list and Stock; then a "More" group with the
  *    other pages; Settings (admin only), the Assistant note and the signed-in person at the bottom; a Search button (Ctrl/Cmd + K).
  *    The active item is a paprika pill (light paprika background, paprika text).
  *  - Top bar (md and up): breadcrumb, the bell (dot when follow-ups are due) and a "+ New" menu.
@@ -25,7 +26,7 @@
  */
 import clsx from 'clsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Banknote, Percent, BadgeCheck, Bell, WifiOff, X, Megaphone, ChevronLeft, ClipboardList, Columns3, FileText, FlaskConical, Handshake, Home, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Truck, Users, Warehouse, Workflow } from 'lucide-react';
+import { BarChart3, Banknote, Percent, BadgeCheck, Bell, WifiOff, X, Megaphone, ChevronLeft, ClipboardList, Columns3, FileCheck2, FileText, FlaskConical, Handshake, Home, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Truck, Users, Warehouse, Workflow } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -34,7 +35,7 @@ import { useMediaQuery } from '@/components/quote/shared';
 import { Sheet, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { AUTH_BYPASS, LIVE_MODE, hasRoute } from '@/lib/config';
-import { canSell, homePath, roleMayCall } from '@/lib/roles';
+import { canSeeMoney, canSell, homePath, roleMayCall } from '@/lib/roles';
 import { useBuyerSummary } from '@/lib/hooks';
 import type { QuoteList } from '@/lib/types';
 import { t } from '@/strings';
@@ -51,7 +52,7 @@ interface Item {
 
 /** Breadcrumb label of the first path segment. */
 const SECTION: Record<string, string> = {
-  payments: n.payments, commissions: n.commissions, dispatch: n.dispatch, stock: n.stock, '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
+  payments: n.payments, commissions: n.commissions, dispatch: n.dispatch, stock: n.stock, '': n.today, pipeline: n.pipeline, buyers: n.buyers, inquiries: n.inquiries, samples: n.samples, quotes: n.quotes, quotations: n.quotes, pis: n.pis, approvals: n.approvals, campaigns: n.campaigns, 'follow-ups': n.followups,
   products: n.products, 'daily-rates': n.dailyRates, partners: n.partners, orders: n.orders, settings: n.settings, reports: n.reports, search: n.search,
 };
 
@@ -105,17 +106,20 @@ export function Layout() {
     { items: [
       { to: '/', label: n.today, icon: LayoutDashboard, end: true, hidden: may('/dashboard') },
       { to: '/approvals', label: n.approvals, icon: BadgeCheck, count: waiting || undefined, alert: waiting > 0, hidden: may('/approvals') },
-      { to: '/orders', label: n.orders, icon: PackageCheck, hidden: may('/orders') },
+      // the sales and commercial order (owner, 23 Dec 2026): Buyers, Enquiries, Quotations, Proforma Invoices, Deals, Payments, Dispatch
       { to: '/buyers', label: n.buyers, icon: Users, hidden: may('/buyers') },
+      { to: '/inquiries', label: n.inquiries, icon: Inbox, hidden: may('/inquiries') },
       { to: '/quotes', label: n.quotes, icon: FileText, count: drafts || undefined, hidden: may('/quotes') },
-      { to: '/daily-rates', label: n.dailyRates, icon: IndianRupee, hidden: may('/price-list') },
+      // Proforma Invoices: every role that sees money (not warehouse); the list is GET /orders?has_pi=1
+      { to: '/pis', label: n.pis, icon: FileCheck2, hidden: !canSeeMoney(role) || may('/orders') },
+      { to: '/orders', label: n.orders, icon: PackageCheck, hidden: may('/orders') },
       { to: '/payments', label: n.payments, icon: Banknote, ...gate('/payments/outstanding') },
       { to: '/dispatch', label: n.dispatch, icon: Truck, ...gate('/dispatch') },
+      { to: '/daily-rates', label: n.dailyRates, icon: IndianRupee, hidden: may('/price-list') },
       { to: '/stock', label: n.stock, icon: Warehouse, ...gate('/lots') },
     ] },
     { label: n.groupMore, items: [
       { to: '/pipeline', label: n.pipeline, icon: Columns3, hidden: may('/quotes') },
-      { to: '/inquiries', label: n.inquiries, icon: Inbox, hidden: may('/inquiries') },
       { to: '/follow-ups', label: n.followups, icon: Workflow, count: due || undefined, alert: true, hidden: may('/quotes') },
       { to: '/samples', label: n.samples, icon: FlaskConical, hidden: may('/samples') },
       { to: '/campaigns', label: n.campaigns, icon: Megaphone, hidden: may('/campaigns') },

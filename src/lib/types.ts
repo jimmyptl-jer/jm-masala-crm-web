@@ -19,7 +19,8 @@
 export type Role = 'admin' | 'sales' | 'accounts' | 'warehouse';
 /** Whether a buyer or quote is for export (foreign currency, no GST) or domestic (INR with GST). */
 export type QuoteType = 'export' | 'domestic';
-/** Quote currencies. Domestic quotes are always INR (BR-09); export offers USD, EUR, GBP and AED. */
+/** Currencies a record may carry. New data is INR or USD only (owner, 23 Dec 2026; lib/currency.ts): domestic is always INR (BR-09), export
+ * USD by default or INR. EUR, GBP and AED appear only on older records, which still load and print. */
 export type Currency = 'USD' | 'EUR' | 'GBP' | 'AED' | 'INR';
 /** Delivery terms printed on export quotes (optional): FOB, CIF, CFR or EXW. */
 export type Incoterm = 'FOB' | 'CIF' | 'CFR' | 'EXW';
@@ -29,6 +30,11 @@ export type Incoterm = 'FOB' | 'CIF' | 'CFR' | 'EXW';
  * daily job when valid_until has passed.
  */
 export type QuoteStatus = 'draft' | 'sent' | 'negotiating' | 'won' | 'lost' | 'expired';
+/**
+ * The status a quotation is SHOWN with (owner, 23 Dec 2026), worked out by the API (`display_status`, api/src/services/quote-status.ts) from
+ * the stored status, the current revision and whether its order has an issued PI. Lists, filters, badges and the quote page use it.
+ */
+export type QuoteDisplayStatus = 'draft' | 'sent' | 'under_negotiation' | 'revised' | 'accepted' | 'rejected' | 'expired' | 'converted_to_pi';
 /** Why a quote was lost (BR-13). 'other' also needs a written note. */
 export type LostReason = 'price' | 'quality' | 'delivery' | 'no_reply' | 'other';
 /** Kinds of entry in a quote's activity log; 'status_change' is written by the system, the rest by users. */
@@ -235,6 +241,8 @@ export interface Product {
   unit: 'MT' | 'KG' | 'QTL';
   /** Packing descriptions offered on a quote line; the first is the default. Empty array when none. */
   packing_options: string[];
+  /** Bag details per packing option, in the options' order (API: the bag size read from the packing text when none is stored; a tare is never guessed). */
+  packing_weights?: PackingWeight[];
   /** Current selling rate per KILOGRAM in USD / INR (decimal string); null if unset. Changed on the Daily rates tab or in the grade form. */
   ref_rate_usd: string | null;
   ref_rate_inr: string | null;
@@ -277,14 +285,22 @@ export interface PriceHints {
  * One row of the quote list (latest revision of each quote), from GET /quotes and BuyerDetail.quotes. Has no
  * cost or margin (NFR-04). Fields about the money (`grand_total`, `currency`) come from the latest revision.
  */
+/** How often the buyer opened a quote revision's signed link (link previews and the CRM's own opens left out; jm-masala-crm-api link-views.service.ts). */
+export interface LinkViews { first_at: string; last_at: string; count: number }
+
 export interface QuoteListRow {
   id: string;
+  /** "Viewed": when the buyer first opened the signed link of the current revision (ISO) and the open count; null when never opened (API since 23 Dec 2026). */
+  viewed_at?: string | null;
+  views?: LinkViews | null;
   /** Base quote number, assigned at first issue (BR-01); null for a draft that was never issued. */
   quote_no: string | null;
   /** quote_no plus a '-R<n>' suffix for revisions 1 and up (BR-01); null for a never-issued draft. */
   number: string | null;
   type: QuoteType;
   status: QuoteStatus;
+  /** The status as shown (absent from older API answers: derive it with `quoteDisplayStatus`). */
+  display_status?: QuoteDisplayStatus;
   /** 'YYYY-MM-DD' (IST) date to chase the buyer; null when none (closed quotes have no follow-up, BR-07). */
   next_followup: string | null;
   /** 'YYYY-MM-DD' (IST) date the quote stops being valid; null until issued. */
@@ -344,6 +360,15 @@ export interface QuoteLine {
    * `unit` is 'MT', 'KG' or 'QTL'; `gst_rate` is a decimal string.
    */
   product: { id: string; name: string; grade: string | null; specification: string | null; hs_code: string | null; hsn_code: string | null; unit: string; gst_rate: string };
+  /** Bags and weights stored with the line (API maths; absent on lines saved before 23 Dec 2026). */
+  bags?: number | null;
+  bag_kg?: string | null;
+  tare_kg?: string | null;
+  net_weight_kg?: string | null;
+  gross_weight_kg?: string | null;
+  /** The line rate per KG and per MT in the quote currency (selling price, never cost). */
+  kg_rate?: string | null;
+  mt_rate?: string | null;
 }
 
 /**
@@ -364,6 +389,9 @@ export type ContainerType = (typeof CONTAINER_TYPES)[number];
 export interface Revision {
   id: string;
   quote_id: string;
+  /** "Viewed": when the buyer first opened the signed link of this revision (ISO) and the open count; null when never opened (API since 23 Dec 2026). */
+  viewed_at?: string | null;
+  views?: LinkViews | null;
   /** Recorded from an existing document with its printed number; rendered, printed and sent like any revision (absent = false). */
   external?: boolean;
   /** Revision number: 0 for the original. */
@@ -380,8 +408,10 @@ export interface Revision {
   /** Containers printed on the quotation; absent or null when none were given. */
   container_count?: number | null;
   container_type?: ContainerType | null;
-  /** How many days the quote stays valid from the issue date (whole number). */
+  /** How many days the quote stays valid from the issue date (whole number); quotes issued before 23 Dec 2026. */
   validity_days: number;
+  /** An issued quotation's validity in hours from its issue (Settings, 24; 23 Dec 2026); replaces `validity_days` when present. */
+  validity_hours?: number | null;
   /** Freight and insurance are charged only on export CFR / CIF quotes (BR-10); '0.00' otherwise. */
   freight: string;
   insurance: string;
@@ -409,6 +439,8 @@ export interface Revision {
   lines: QuoteLine[];
   /** Staff-only margin for this revision; null when no line has a cost or it could not be calculated. */
   margin: Margin | null;
+  /** Total bags, net and gross kilograms (absent on revisions saved before 23 Dec 2026). */
+  weights?: WeightTotals | null;
 }
 
 /** One entry of a quote's activity log (call, WhatsApp, email, meeting, note or status change). */
@@ -460,10 +492,13 @@ export interface DocCorrection { id: string; revision?: number; number: string |
 
 export interface QuoteDetail {
   id: string;
+  /** "Viewed": when the buyer first opened the signed link of the current revision (ISO) and the open count; null when never opened (API since 23 Dec 2026). */
+  viewed_at?: string | null;
+  views?: LinkViews | null;
   /** The inquiry this quote answers; null when it did not start from one. */
   inquiry_id?: string | null;
   /** The quote's order that is not cancelled (GET /quotes/:id only); null when there is none. */
-  order?: { id: string; order_no: string; status: string } | null;
+  order?: { id: string; order_no: string; status: string; pi_no?: string | null } | null;
   /** Set while the open draft waits for approval; null otherwise (absent from older API answers). */
   approval?: QuoteApproval | null;
   quote_no: string | null;
@@ -472,6 +507,8 @@ export interface QuoteDetail {
   external?: boolean;
   type: QuoteType;
   status: QuoteStatus;
+  /** The status as shown (Converted to PI only on GET /quotes/:id; absent from older answers). */
+  display_status?: QuoteDisplayStatus;
   /** Reason the quote was lost (one of LostReason, or free text for 'other'); null otherwise. */
   lost_reason: string | null;
   /** The latest issued revision number; null while the quote has never been issued. */
@@ -487,7 +524,7 @@ export interface QuoteDetail {
   created_by_name: string | null;
   /** Revision number of the draft that is open for editing, or null when every revision is issued. */
   open_draft_revision: number | null;
-  /** Corrections of issued revisions made in place (same number), newest first (absent from older API answers). */
+  /** Corrections made in place between 22 and 23 Dec 2026 (no longer made: revisions only), newest first: read-only history (absent when none). */
   corrections?: DocCorrection[];
   /** All revisions with their lines. */
   revisions: Revision[];
@@ -582,7 +619,7 @@ export interface RecordPiInput extends DraftInput {
  */
 export interface CalcResult {
   /** Per input line, in order: amount, GST split and the staff-only margin (null when no cost). */
-  lines: { amount: string; gst_rate: string; cgst: string; sgst: string; igst: string; margin: string | null }[];
+  lines: ({ amount: string; gst_rate: string; cgst: string; sgst: string; igst: string; margin: string | null } & Partial<LineWeights>)[];
   subtotal: string;
   discount: string;
   freight: string;
@@ -600,6 +637,8 @@ export interface CalcResult {
   /** 'none' = export (no GST); 'intra' = same state (CGST + SGST); 'inter' = other state (IGST). */
   tax_mode: 'none' | 'intra' | 'inter';
   margin: Margin;
+  /** Bags, net and gross kilograms of the whole form (absent from an older API). */
+  weights?: WeightTotals;
   type: QuoteType;
   currency: Currency;
   /** Non-blocking messages, e.g. a missing buyer or company state code (issuing is stricter). */
@@ -654,6 +693,8 @@ export interface Settings {
     name: string; address: string; phone: string; email: string; iec: string; gstin: string; state: string; state_code: string; logo_path?: string;
     /** Printed on the letterhead and licence strip of the quotation document (all optional until the settings screen edits them). */
     letterhead_name?: string; website?: string; fssai?: string; cres?: string; rcmc?: string; signatory_name?: string; signatory_title?: string;
+    /** The Unjha office / warehouse address, printed beside the registered `address` on the quotation and the PI (23 Dec 2026). */
+    office_address?: string;
   };
   /** Bank details printed on export quotes. */
   bank: { beneficiary?: string; bank_name: string; branch: string; account_no: string; ifsc: string; swift: string; ad_code: string };
@@ -666,6 +707,14 @@ export interface Settings {
   validity_days: number;
   /** Default number of days until the first follow-up after a quote is issued. */
   followup_days: number;
+  /** The owner's document standard (23 Dec 2026): quotation valid for these hours from issue (24), PI for these days from its issue date
+   *  (5), the PI's advance in % of its total (30), and the MOQ and standard packing printed on both. The API fills in the standard when
+   *  they were never saved. */
+  quote_validity_hours?: number;
+  pi_validity_days?: number;
+  payment_advance_pct?: number;
+  moq_text?: string;
+  standard_packing?: string;
   /** Temporary (about 1 hour) signed link to the logo, or null when there is none. */
   logo_url: string | null;
 }
@@ -997,12 +1046,24 @@ export type InquiryInput = Partial<Omit<Inquiry, 'id' | 'inquiry_code' | 'buyer_
 export interface TermsTemplate {
   id: string; name: string; type: QuoteType; incoterm: string | null; payment_text: string; delivery_text: string;
   clauses: { label: string; text: string; locked: boolean }[]; is_default: boolean; active: boolean; updated_at: string;
+  /** A Proforma Invoice template: a new PI takes the default PI template's terms (absent = quotation template). */
+  for_pi?: boolean;
 }
 
 /** One row of the orders list (GET /orders). */
+/** The Proforma Invoice's lifecycle status (GET /orders rows, 23 Dec 2026), set automatically by the API. */
+export type PiStatus = 'draft' | 'issued' | 'sent' | 'awaiting_advance' | 'partially_paid' | 'advance_received' | 'processing' | 'ready_for_dispatch' | 'dispatched' | 'completed' | 'cancelled';
+
 export interface OrderRow {
   id: string; order_no: string; quote_number: string; quote_id: string; buyer_id: string; buyer_name: string | null; type: QuoteType; status: string;
   pi_no: string | null; pi_state: 'draft' | 'issued'; currency: string; grand_total: string; created_at: string; updated_at: string;
+  /** The date on the PI (ISO), null for a draft (absent from older answers). */
+  pi_issued_at?: string | null;
+  /** The PI's own lifecycle status, worked out by the API (owner, 23 Dec 2026; absent from older answers: the deal status is shown then). */
+  pi_status?: PiStatus;
+  /** The current PI revision (0, 1, 2 ...) and the revision being prepared, or null (absent from older answers). */
+  pi_revision?: number;
+  pi_revision_draft?: number | null;
   /** A PI recorded from an existing document with its own printed number (absent = false). */
   external?: boolean;
   /** Paid and balance of the issued PI, worked out by the API (absent from older answers). */
@@ -1093,20 +1154,42 @@ export interface AuditRow { id: string; at: string; event: string; user_id: stri
 export interface AuditPage { data: AuditRow[]; next_before: string | null }
 /** GET /backups/status */
 export interface BackupStatus { enabled: boolean; last_run_at: string | null; last_error: string | null; documents: number | null }
+/** One revision of a Proforma Invoice as GET /orders/:id gives it (the current one, or the revision being prepared). */
+export interface PiRevisionT {
+  /** 0 for the first PI, then 1, 2 ... (absent from older answers = 0). */
+  revision?: number;
+  /** Recorded from an existing document; rendered, printed and sent like any PI (absent = false). */
+  external?: boolean;
+  state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; incoterm: string | null;
+  port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
+  freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
+  /** The quantity tolerance printed on this revision (absent from older answers: the order's). */
+  tolerance_pct?: number;
+  lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
+}
+/** One issued revision in the PI's history. */
+export interface PiRevisionRow { revision: number; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; grand_total: string; current: boolean }
+
 /** An order with its Proforma Invoice (GET /orders/:id): no cost, no margin. */
 export interface OrderDetailT {
   id: string; order_no: string; quote_id: string; quote_number: string; buyer_id: string; buyer_name: string | null; buyer_email: string | null; buyer_country: string | null; buyer_phone?: string | null;
   type: QuoteType; status: string; tolerance_pct: number; pi_no: string | null; created_by_name: string; created_at: string; updated_at: string;
   /** A PI recorded from an existing document with its own printed number (POST /orders/record-existing); absent = false. */
   external?: boolean;
-  pi: {
-    /** Recorded from an existing document; rendered, printed and sent like any PI (absent = false). */
-    external?: boolean;
-    state: 'draft' | 'issued'; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; incoterm: string | null;
-    port_loading: string | null; port_discharge: string | null; payment_terms: string | null; delivery_time: string | null; validity_days: number; container_count: number | null; container_type: ContainerType | null;
-    freight: string; insurance: string; discount: string; subtotal: string; gst_total: string; round_off: string; grand_total: string; amount_words: string | null; notes: string | null; terms: string[]; terms_template_id?: string | null; tax_mode: string;
-    lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string }[];
-    /** Corrections of the issued PI made in place (same number), newest first (absent for warehouse and older answers). */
+  /** The PI's own status, worked out by the API (absent from older answers), and the step set by hand (Processing / Ready for dispatch). */
+  pi_status?: PiStatus;
+  pi_stage?: 'processing' | 'ready_for_dispatch' | null;
+  pi: PiRevisionT & {
+    /** The advance the payment terms ask for (API maths; absent for warehouse and older answers). */
+    advance_pct?: number;
+    advance_due?: string;
+    /** When the current PI went to the buyer (e-mailed or marked sent); null when not yet. */
+    sent?: { at: string; by_name: string; via: 'email' | 'manual' } | null;
+    /** Every issued revision, oldest first (the last is the current one); absent for warehouse and older answers. */
+    revisions?: PiRevisionRow[];
+    /** The next revision while it is being prepared (its number once issued in `number_on_issue`), or null. */
+    revision_draft?: (PiRevisionT & { number_on_issue: string }) | null;
+    /** Corrections made in place between 22 and 23 Dec 2026 (no longer made), newest first: read-only history (absent for warehouse and older answers). */
     corrections?: DocCorrection[];
   };
   activities: { id: string; kind: string; body: string; happened_at: string; user_name: string | null }[];
@@ -1119,4 +1202,30 @@ export interface OrderDetailT {
   dispatch_checks?: DispatchChecks | null;
   /** Administrators only: the agent's commission on this order (null when none; absent for sales users). */
   commission?: import('./partners').Commission | null;
+}
+
+// ---- bags, weights and revision comparison (owner, 23 Dec 2026) ----------------------------------------------------------------------
+/** Bag details of one packing option of a product: kilograms as decimal strings, null when not known. */
+export interface PackingWeight { packing: string; bag_kg: string | null; tare_kg: string | null }
+/** A line's bags and weights from the API: whole bags (rounded up), net and gross kg, and the rate per KG and per MT. */
+export interface LineWeights { bags: number | null; bag_kg: string | null; tare_kg: string | null; net_weight_kg: string | null; gross_weight_kg: string | null; kg_rate: string | null; mt_rate: string | null }
+/** Totals of a quote or PI: bags and gross only when every line has them. */
+export interface WeightTotals { bags: number | null; net_weight_kg: string | null; gross_weight_kg: string | null }
+
+/** GET /quotes/:id/compare and GET /orders/:id/pi/compare: two revisions side by side (API maths). */
+export interface CompareLineFigures { quantity: string; rate: string; amount: string; packing: string | null; bags: number | null }
+export interface CompareLine {
+  product_id: string; product_name: string; grade: string | null; unit: string;
+  status: 'same' | 'changed' | 'added' | 'removed';
+  before: CompareLineFigures | null; after: CompareLineFigures | null;
+  change: { quantity: string; rate: string; amount: string } | null;
+  pct: { rate: string | null; amount: string | null } | null;
+}
+export type CompareTotals = Record<'subtotal' | 'discount' | 'freight' | 'insurance' | 'gst_total' | 'grand_total', string>;
+export interface RevisionRef { revision: number; number: string | null; state: 'draft' | 'issued'; issued_at: string | null; currency: string }
+export interface Comparison {
+  from: RevisionRef; to: RevisionRef; currency_changed: boolean; lines: CompareLine[];
+  totals: { before: CompareTotals; after: CompareTotals; change: CompareTotals | null; pct: { subtotal: string | null; grand_total: string | null } | null };
+  /** Administrators only. */
+  margin?: { before: string | null; after: string | null };
 }

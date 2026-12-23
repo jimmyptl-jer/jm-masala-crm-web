@@ -38,6 +38,7 @@ import { Input, NumberInput, Select } from '@/components/ui';
 import { isOtherPacking, OTHER, type LineState } from './model';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { PriceHintChips } from './PriceHintChips';
+import { LineWeights } from './LineWeights';
 
 // all words for the quote form come from strings/quoteForm.ts
 const s = t.quoteForm;
@@ -154,6 +155,8 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
           <p className="flex min-h-tap items-center text-lg font-bold tabular-nums text-ink" aria-live="polite">{calcLine ? money(calcLine.amount, currency) : '—'}</p>
         </div>
       </div>
+
+      <LineWeights calcLine={calcLine} currency={currency} />
 
       {product && (
         <div className="mt-3 rounded-lg bg-surface-muted p-3">

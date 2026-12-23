@@ -25,6 +25,7 @@ import { addDays, date, moneyShort, todayIST, waLink } from '@/lib/format';
 import { useBuyers } from '@/lib/hooks';
 import type { Buyer, Currency, Dashboard, QuoteList, QuoteStatus } from '@/lib/types';
 import { t } from '@/strings';
+import { RemindersCard } from '@/components/extras/RemindersCard';
 
 const f = t.followups;
 
@@ -120,6 +121,7 @@ export default function Followups() {
   return (
     <div className="space-y-4">
       <PageHeader title={f.title} subtitle={f.subtitle} />
+      <RemindersCard hideWhenEmpty />
       {quotes.data && quotes.data.total > quotes.data.data.length && <p role="status" className="rounded-lg border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{t.common.listTruncated(quotes.data.data.length, quotes.data.total)}</p>}
       {isPending ? <Spinner /> : error ? <ErrorNote error={error} onRetry={() => { if (dashOn) void dashboard.refetch(); void quotes.refetch(); void buyers.refetch(); }} /> : (
         <>

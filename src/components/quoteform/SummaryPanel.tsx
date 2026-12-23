@@ -13,6 +13,7 @@ import { Button } from '@/components/ui';
 import { money } from '@/lib/format';
 import type { CalcResult, Currency, QuoteType } from '@/lib/types';
 import { taxRows } from './taxRows';
+import { WeightTotals } from './LineWeights';
 import { t } from '@/strings';
 
 const s = t.quoteForm;
@@ -82,6 +83,7 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
           {domestic && !isZero(calc.round_off) && row(s.roundOff, money(calc.round_off, cur, { symbol: false }))}
         </dl>
       )}
+      <WeightTotals calc={calc} />
 
       {showMargin && tone && calc?.margin.pct && (
         <p className={clsx('mt-3 rounded-lg px-3 py-2 text-sm font-bold', tone === 'ok' && 'bg-success-bg text-success-ink', tone === 'warn' && 'bg-warning-bg text-warning-ink', tone === 'low' && 'bg-danger-bg text-danger-ink')}>

@@ -23,6 +23,7 @@ const QuoteForm = lazy(() => import('@/pages/QuoteForm'));
 const QuoteTemplate = lazy(() => import('@/pages/QuoteTemplate'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const Payments = lazy(() => import('@/pages/Payments'));
+const ProformaInvoices = lazy(() => import('@/pages/ProformaInvoices'));
 const Commissions = lazy(() => import('@/pages/Commissions'));
 const Dispatch = lazy(() => import('@/pages/Dispatch'));
 const Stock = lazy(() => import('@/pages/Stock'));
@@ -66,7 +67,7 @@ const Root = () => <Outlet />;
  *   AUTH_BYPASS mode the sign-in check is skipped).
  * - Layout: sidebar (desktop) / tab bar (phone) around the screen.
  * - Private screens: / (Today), /pipeline, /buyers, /buyers/:id, /inquiries (+ new, :id, :id/edit), /samples (+ new, :id, :id/edit), /quotes (+ new, template, :id,
- *   :id/edit), /follow-ups, /products (+ new, :name, :name/edit), /daily-rates, /partners (+ :id), /orders, /payments, /dispatch, /stock,
+ *   :id/edit), /follow-ups, /products (+ new, :name, :name/edit), /daily-rates, /partners (+ :id), /pis (Proforma Invoices), /orders, /payments, /dispatch, /stock,
  *   /reports, /search, /commissions and /settings. /quotes/record and /orders/record (record a quotation or PI made outside the CRM) are admin only. Each group is wrapped in RequireRole / RequireAdmin by role (lib/roles.ts, 22 Dec 2026):
  *   sales work for admin and sales; buyers, payments and reports also for accounts; stock also for warehouse; commissions for admin and
  *   accounts; settings admin only. A role that cannot open a screen lands on its own start screen (Today, Payments or Dispatch).
@@ -113,12 +114,14 @@ export const router = createBrowserRouter([
               // the Mailbox was removed (14 Dec 2026): the CRM no longer copies the business mailbox
               { path: '/inbox', element: <Navigate to="/" replace /> },
               { path: '/quotations', element: <Navigate to="/quotes" replace /> },
-              // buyers, payments and reports: admin, sales, accounts (selling amounts)
+              // buyers, Proforma Invoices, payments and reports: admin, sales, accounts (selling amounts)
               { element: <RequireRole roles={G.office} />, children: [
                 { path: '/buyers', element: <Buyers /> },
                 { path: '/buyers/:id', element: <BuyerDetail /> },
                 { path: '/payments', element: <Payments /> },
                 { path: '/reports', element: <Reports /> },
+                // Proforma Invoices, its own module after Quotations (owner, 23 Dec 2026)
+                { path: '/pis', element: <ProformaInvoices /> },
               ] },
               // every role (warehouse gets no amounts from the API)
               { path: '/search', element: <Search /> },

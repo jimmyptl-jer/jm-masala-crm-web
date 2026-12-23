@@ -5,7 +5,8 @@
  *    (GET /settings/letterhead, PUT / DELETE /settings/letterhead/:variant). "Letterhead in use" shows both with Upload / Replace / Remove,
  *    then the print area, the documents that use it and the change log. Without an upload, or in sample-data mode, documents use the
  *    built-in letterhead. Google Drive is not used (owner, 22 Dec 2026).
- * 2. Printing on pre-printed paper: the margins of the blank area of the business's own letterhead paper (letterhead/PrePrintedMargins).
+ * 2. The company stamp and authorised signature, printed on the Proforma Invoice only (letterhead/StampSignature, 23 Dec 2026).
+ * 3. Printing on pre-printed paper: the margins of the blank area of the business's own letterhead paper (letterhead/PrePrintedMargins).
  * Screens never show the letterhead itself except these thumbnails (owner's UI rules: the printed document is separate).
  */
 import { ErrorState, LoadingState } from '@/components/ui';
@@ -14,6 +15,7 @@ import { t } from '@/strings';
 import { LetterheadChanges, PrintArea, UsedBy } from './letterhead/LetterheadFacts';
 import { LetterheadPictures } from './letterhead/LetterheadInUse';
 import { PrePrintedMargins } from './letterhead/PrePrintedMargins';
+import { StampSignature } from './letterhead/StampSignature';
 import { letterheadLive, useLetterhead } from './letterhead/useLetterhead';
 
 const s = t.letterhead;
@@ -43,6 +45,7 @@ export function LetterheadPanel({ settings }: { settings: Settings }) {
         <UsedBy />
       </div>
       {live && <LetterheadChanges />}
+      <StampSignature />
       <section aria-labelledby="lh-paper" className="border-t border-line-soft pt-5">
         <h3 id="lh-paper" className="mb-2 text-base font-bold text-ink">{s.paperTitle}</h3>
         <PrePrintedMargins settings={settings} />

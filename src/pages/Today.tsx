@@ -32,6 +32,7 @@ import { hasRoute, PROBE_ID } from '@/lib/config';
 import { useBuyers, useProducts } from '@/lib/hooks';
 import type { Buyer, Dashboard, QuoteList } from '@/lib/types';
 import { t } from '@/strings';
+import { RemindersCard } from '@/components/extras/RemindersCard';
 
 const c = t.today;
 /** The filter chips; "follow-up today" rows only show under All. */
@@ -111,6 +112,7 @@ export default function Today() {
   return (
     <div className="space-y-5">
       <TodayDesk greeting={c.greeting(dayPart(), name)} chase={chase} dash={dash.data} onSearch={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))} />
+      <RemindersCard />
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <h2 className="min-w-0 text-[17px] font-bold text-ink">{c.followTitle}<span className="block text-sm font-normal text-ink-muted sm:ml-2 sm:inline">{loading ? ' ' : c.summary(left, waiting)}</span></h2>
         <div className="flex flex-wrap items-center gap-2">

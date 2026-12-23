@@ -31,6 +31,30 @@ export const letterhead = {
   saved: 'Letterhead margins saved',
 
   // Settings > Letterhead: the letterhead pictures uploaded into the CRM (GET /settings/letterhead, PUT / DELETE /settings/letterhead/:variant)
+  // Settings › Letterhead › Stamp & signature (printed on the Proforma Invoice only)
+  seal: {
+    title: 'Stamp and signature',
+    intro: 'Printed on every Proforma Invoice beside "Authorised Signatory", with the signatory name and title from Settings › Company. The quotation never shows them. A PNG with a clear background prints best.',
+    stamp: 'Company stamp',
+    signature: 'Authorised signature',
+    uploadedChip: 'Uploaded',
+    none: 'Not uploaded',
+    noneNote: 'Nothing uploaded: the Proforma Invoice prints none.',
+    details: (kind: string, size: string) => `${kind} · ${size}`,
+    uploadedBy: (when: string, who: string) => `Uploaded ${when} by ${who}`,
+    previewAlt: (which: string) => `${which} preview`,
+    previewFailed: 'The preview could not be loaded.',
+    upload: 'Upload',
+    replace: 'Replace',
+    uploading: 'Uploading…',
+    remove: 'Remove',
+    wrongType: 'Choose a JPEG or PNG picture.',
+    tooBig: 'The picture is larger than 2 MB. Save it smaller.',
+    uploaded: (which: string) => `${which} uploaded. Proforma Invoices print it now.`,
+    removed: (which: string) => `${which} removed`,
+    removeTitle: (which: string) => `Remove the ${which.toLowerCase()}?`,
+    removeText: 'Proforma Invoices then print none. You can upload a picture again at any time.',
+  },
   source: {
     intro: 'One letterhead for every document the CRM prints. Upload the picture here once; the CRM keeps it and fills in the details from Settings, so nobody pastes it into a document.',
     inUseTitle: 'Letterhead in use',

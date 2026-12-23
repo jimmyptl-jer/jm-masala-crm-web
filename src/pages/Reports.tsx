@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MonthBars, Section, Tile, monthLabel } from '@/components/reports/parts';
+import { AnalyticsSection } from '@/components/analytics/AnalyticsSection';
 import type { ConversionReport, LeadCostReport, PaymentSpeedReport, Period, Pipeline, SalesGroup, SalesReport } from '@/components/reports/types';
 import { EmptyState, ErrorNote, Input, PageHeader, Segmented, Spinner } from '@/components/ui';
 import { api, qs } from '@/lib/api';
@@ -230,6 +231,9 @@ export default function Reports() {
           )}</Load>
         </Section>
       </div>
+
+      {/* quotation and PI breakdowns for a period, and the CSV exports (owner, 23 Dec 2026) */}
+      <AnalyticsSection />
     </div>
   );
 }

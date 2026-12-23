@@ -34,6 +34,11 @@ export interface SettingsPatch {
   domestic_terms?: string[];
   validity_days?: number;
   followup_days?: number;
+  quote_validity_hours?: number;
+  pi_validity_days?: number;
+  payment_advance_pct?: number;
+  moq_text?: string;
+  standard_packing?: string;
 }
 
 /**
@@ -54,6 +59,11 @@ export async function saveSettings(qc: ReturnType<typeof useQueryClient>, patch:
   const cur = await qc.fetchQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/settings'), staleTime: 0 });
   const c = cur.company;
   const b = cur.bank;
+  // one document-standard field from the patch, else as the server has it; nothing when neither has it
+  const pick = <K extends 'quote_validity_hours' | 'pi_validity_days' | 'payment_advance_pct' | 'moq_text' | 'standard_packing'>(k: K) => {
+    const v = patch[k] ?? cur[k];
+    return v === undefined ? {} : { [k]: v };
+  };
   // The full PUT body. `...patch.company` / `...patch.bank` override just the edited keys. logo_path is
   // deliberately not included: the API keeps the existing one.
   const body = {
@@ -62,7 +72,7 @@ export async function saveSettings(qc: ReturnType<typeof useQueryClient>, patch:
       iec: c.iec ?? '', gstin: c.gstin ?? '', state: c.state ?? '', state_code: c.state_code ?? '',
       // the letterhead fields: left out, the API would empty them on every save (it replaces the whole object)
       letterhead_name: c.letterhead_name ?? '', website: c.website ?? '', fssai: c.fssai ?? '', cres: c.cres ?? '', rcmc: c.rcmc ?? '',
-      signatory_name: c.signatory_name ?? '', signatory_title: c.signatory_title ?? '',
+      signatory_name: c.signatory_name ?? '', signatory_title: c.signatory_title ?? '', office_address: c.office_address ?? '',
       ...patch.company,
     },
     bank: {
@@ -74,6 +84,8 @@ export async function saveSettings(qc: ReturnType<typeof useQueryClient>, patch:
     domestic_terms: patch.domestic_terms ?? cur.domestic_terms,
     validity_days: Number(patch.validity_days ?? cur.validity_days),
     followup_days: Number(patch.followup_days ?? cur.followup_days),
+    // the document standard: left out (an API without it) the API keeps its standard values
+    ...pick('quote_validity_hours'), ...pick('pi_validity_days'), ...pick('payment_advance_pct'), ...pick('moq_text'), ...pick('standard_packing'),
   };
   const saved = await api.put<Settings>('/settings', body);
   // Put the saved copy into the cache immediately, then mark it stale so it is re-read.

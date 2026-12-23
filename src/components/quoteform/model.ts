@@ -10,10 +10,9 @@
  */
 // Form model for the quote screen. Money and quantities stay as decimal STRINGS; no arithmetic here.
 import type { Buyer, ContainerType, Currency, DraftInput, DraftLineInput, Incoterm, Product, QuoteDetail, QuoteType, Revision } from '@/lib/types';
+import { isPickCurrency } from '@/lib/currency';
 import { t } from '@/strings';
 
-// currencies selectable on an export quote (domestic quotes are always INR); same as the API's list
-export const EXPORT_CURRENCIES: Currency[] = ['USD', 'EUR', 'GBP', 'AED'];
 // delivery terms offered on export quotes (the API accepts exactly these four)
 export const INCOTERMS: Incoterm[] = ['FOB', 'CIF', 'CFR', 'EXW'];
 // sentinel option value meaning "Other (type your own)" in the payment-terms and packing dropdowns
@@ -153,13 +152,13 @@ export function shippingComplete(f: FormState): boolean {
  * The form values a buyer pre-fills when chosen (FR-15 quick-add and the buyer picker both use it).
  * @param b - the buyer.
  * @returns `{ type, currency, incoterm, port_discharge }`: domestic buyers give INR and no Incoterm/port;
- *   export buyers give their default currency (USD if none or INR), default Incoterm and default port.
+ *   export buyers give their default currency when it is INR or USD (else USD), default Incoterm and default port.
  */
 export function buyerDefaults(b: Buyer): Pick<FormState, 'type' | 'currency' | 'incoterm' | 'port_discharge'> {
   const domestic = b.type === 'domestic';
   return {
     type: b.type,
-    currency: domestic ? 'INR' : b.default_currency && b.default_currency !== 'INR' ? b.default_currency : 'USD',
+    currency: domestic ? 'INR' : isPickCurrency(b.default_currency) ? b.default_currency : 'USD',
     incoterm: domestic ? '' : b.default_incoterm ?? '',
     port_discharge: domestic ? '' : b.default_port ?? '',
   };

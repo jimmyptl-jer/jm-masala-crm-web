@@ -35,11 +35,13 @@ import { StatusSheet } from '@/components/quote/StatusSheet';
 import { RouterButton, useInvalidateQuote, usePdfFetcher } from '@/components/quote/shared';
 import { t } from '@/strings';
 import { ExternalChip } from '@/components/record/ExternalOriginal';
-import { RecordExistingForm } from '@/components/record/RecordExistingForm';
 import { CorrectionsList } from '@/components/record/CorrectionsList';
 import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
-import { corrections as cs } from '@/strings/corrections';
+import { revisions as rv } from '@/strings/revisions';
 import { printPreview as pp } from '@/strings/printPreview';
+import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
+import { ViewedLine } from '@/components/extras/ViewedMarker';
+import { RevisionCompare } from '@/components/quote/RevisionCompare';
 
 /**
  * Which bottom sheet / dialog is open on the detail screen. Only ONE can be open at a time because they all
@@ -149,8 +151,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [followup, setFollowup] = useState('');
   const [downloading, setDownloading] = useState(false);
-  // the issued revision being corrected in place (admin; the form replaces the page while open), and the print preview
-  const [correcting, setCorrecting] = useState<number | null>(null);
+  // the print preview
   const [printing, setPrinting] = useState(false);
   // closes whichever sheet is open
   const close = () => {
@@ -284,17 +285,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
 
   // Share and Download need an issued revision (the API renders its PDF on request)
   const pdfOk = issuedSelected;
-  // an administrator corrects an issued revision in place (same number, reason required); "Revise" makes the next revision instead
-  const canCorrect = isAdmin && issuedSelected && hasRoute('PUT', `/quotes/${PROBE_ID}/revisions/0/correct`);
   const nextRev = (lastRev?.revision ?? 0) + 1;
-
-  const correctingRev = correcting === null ? undefined : quote.revisions.find((r) => r.revision === correcting && r.state === 'issued');
-  if (correctingRev) {
-    return <RecordExistingForm kind="quote" correct={{
-      kind: 'quote', quote, revision: correctingRev, onCancel: () => setCorrecting(null),
-      onDone: (q) => { setCorrecting(null); if (q.warnings?.length) toast(q.warnings.join(' ')); },
-    }} />;
-  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -306,7 +297,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
       <Card className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h1 className="min-w-0 break-words text-2xl font-bold leading-8 tracking-tight text-ink">{label}</h1>
-          <span className="flex flex-wrap items-center gap-1.5">{quote.external && <ExternalChip />}<StatusBadge status={quote.status} /></span>
+          <span className="flex flex-wrap items-center gap-1.5">{quote.external && <ExternalChip />}<StatusBadge status={quote.status} display={quote.display_status} /></span>
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-base md:grid-cols-4">
           <div>
@@ -417,9 +408,8 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
               {can.discard && <Button variant="secondary" onClick={() => setSheet('discard')}><Trash2 className="h-4 w-4" aria-hidden />{d.discardDraft}</Button>}
             </>
           ) : canRevise ? (
-            <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}>{cs.revise(nextRev)}</Button>
+            <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}>{rv.revise(nextRev)}</Button>
           ) : null}
-          {canCorrect && selected && <Button variant="secondary" onClick={() => setCorrecting(selected.revision)}><Pencil className="h-4 w-4" aria-hidden />{cs.correct}</Button>}
           {can.status && <Button variant="secondary" onClick={() => setSheet('status')}>{d.changeStatus}</Button>}
           <Button variant="secondary" onClick={() => setSheet('share')} disabled={!pdfOk}><Share2 className="h-4 w-4" aria-hidden />{d.share}</Button>
           {/* print / PDF: the shared print preview (colour or B&W letterhead, copies, or the pre-printed letterhead paper) */}
@@ -438,11 +428,16 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
             <RevisionTabs revisions={quote.revisions} selected={selected.revision} onSelect={setPicked} />
           )}
           <RevisionView key={`view-${selected.id}`} quote={quote} revision={selected} />
+          <ViewedLine views={selected.views} issued={selected.state === 'issued'} />
           {!neverIssued && <PdfPanel key={`pdf-${selected.id}`} quoteId={quote.id} revision={selected} />}
         </section>
       )}
 
       <CorrectionsList list={quote.corrections} />
+
+      <RevisionCompare base={`/quotes/${quote.id}`} revisions={quote.revisions} />
+
+      <AttachmentsCard base="quotes" id={quote.id} />
 
       <ActivityTimeline activities={quote.activities} onLog={can.log ? () => setSheet('log') : undefined} />
 

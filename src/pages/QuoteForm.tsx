@@ -31,7 +31,7 @@ import { SummaryPanel, type CheckItem } from '@/components/quoteform/SummaryPane
 import { useInvalidateQuote } from '@/components/quote/shared';
 import type { SendChoice } from '@/components/quote/SendPicker';
 import {
-  EXPORT_CURRENCIES, INCOTERMS, OTHER, SHIPPING_KEYS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm,
+  INCOTERMS, OTHER, SHIPPING_KEYS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm,
   formFromRevision, isOtherPayment, mapServerFields, newLine, shippingComplete, validateForm, type FormState, type LineState,
 } from '@/components/quoteform/model';
 import { ApiError, api } from '@/lib/api';
@@ -39,6 +39,7 @@ import { hasRoute, isLive, PROBE_ID } from '@/lib/config';
 import { money, qty } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts, useSendChannels, useSettings, useTermsTemplates, useUnsavedChanges } from '@/lib/hooks';
 import { CONTAINER_TYPES } from '@/lib/types';
+import { currencyChoices, isOlderCurrency } from '@/lib/currency';
 import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, InquiryDetail, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
 import { isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
@@ -239,6 +240,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   // Once a quote has a number (was issued) the API refuses to change its buyer or type (409 buyer_locked,
   // type_locked)
   const locked = !!quoteId && !!detail?.quote_no; // buyer and type cannot change after first issue
+  // an older draft saved in EUR / GBP / AED may stay in it (offered as a third option); anything new is INR or USD
+  const keepCurrency = detail?.revisions.find((r) => r.state === 'draft')?.currency ?? null;
 
   // ---- pickers --------------------------------------------------------------------------------
   // Buyer list for the picker and lookups: active buyers from the API, plus buyers added through quick-add
@@ -827,13 +830,17 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                   {fitting.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </Select>
                 {domestic ? (
-                  <Select label={s.currency} value="INR" disabled onChange={() => undefined} wrapperClassName="md:col-span-2"><option value="INR">INR</option></Select>
+                  <div className="md:col-span-2">
+                    <Segmented<Currency> label={s.currency} value="INR" disabled onChange={() => undefined} options={currencyChoices()} />
+                  </div>
                 ) : (
                   <>
                     <div className="grid gap-3 sm:grid-cols-2 md:col-span-2 md:gap-x-4">
-                      <Select label={s.currency} value={form.currency} error={errors.currency} onChange={(e) => upd({ currency: e.target.value as Currency })}>
-                        {EXPORT_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                      </Select>
+                      <div>
+                        <Segmented<Currency> label={s.currency} value={form.currency} onChange={(v) => upd({ currency: v })} options={currencyChoices(keepCurrency)} />
+                        {errors.currency ? <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.currency}</p>
+                          : isOlderCurrency(form.currency) && <p className="mt-1 text-xs text-ink-muted">{t.common.olderCurrencyHint(form.currency)}</p>}
+                      </div>
                       <div>
                         <Segmented<Incoterm | ''> label={s.incoterm} value={form.incoterm} onChange={(v) => upd({ incoterm: v })} options={INCOTERMS.map((x) => ({ value: x, label: x }))} />
                         {errors.incoterm && <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.incoterm}</p>}

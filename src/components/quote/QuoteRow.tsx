@@ -10,6 +10,7 @@ import { date, moneyShort, todayIST } from '@/lib/format';
 import type { QuoteListRow } from '@/lib/types';
 import { StatusBadge } from '@/components/ui';
 import { t } from '@/strings';
+import { ViewedEye } from '@/components/extras/ViewedMarker';
 
 /**
  * One quote as a tappable card in the Quotes list.
@@ -46,11 +47,12 @@ export function QuoteRow({ q }: { q: QuoteListRow }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-base font-bold text-ink">{label}</span>
+            <ViewedEye views={q.views} />
             {revisionDraft && <span className="rounded-full bg-warning-bg px-2 py-0.5 text-xs font-bold text-warning-ink">{t.quotes.revisionDraft}</span>}
           </div>
           <div className="break-words text-base text-ink">{q.buyer_name}</div>
         </div>
-        <StatusBadge status={q.status} />
+        <StatusBadge status={q.status} display={q.display_status} />
       </div>
       <div className="mt-1 break-words text-sm text-ink-muted">{q.products || t.quotes.noProducts}</div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

@@ -46,7 +46,8 @@ export function PdfPanel({ quoteId, revision }: { quoteId: string; revision: Rev
         wide ? (
           <iframe src={link.data.url} title={d.pdfFrameTitle(revision.number ?? '')} className="h-[75vh] w-full rounded-lg border border-cream-200 bg-white" />
         ) : (
-          <ExternalButton variant="primary" className="w-full" href={link.data.url} target="_blank" rel="noopener noreferrer">
+          // rel without noreferrer: the API sees the CRM as the Referer and does not count this open as the buyer's ("Viewed")
+          <ExternalButton variant="primary" className="w-full" href={link.data.url} target="_blank" rel="noopener">
             <ExternalLink className="h-4 w-4" aria-hidden />{d.pdfOpen}
           </ExternalButton>
         )

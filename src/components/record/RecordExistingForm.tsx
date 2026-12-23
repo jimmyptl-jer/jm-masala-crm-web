@@ -16,31 +16,29 @@
  * /quotes?buyer_id, /orders?buyer_id (pickers). Errors: 400 `total_mismatch` on the total, 409 `number_taken` on the number field,
  * other field errors under their inputs, anything else as a note. Success: caches invalidated, toast, then the new quote or deal page.
  *
- * CORRECT mode (`correct` given; owner, 22 Dec 2026): the same form corrects an ISSUED quotation revision or PI in place, keeping its
- * number. It is prefilled from the document; the buyer, type, currency and number cannot change; a required "Reason for the correction";
- * for a recorded document (made outside the CRM) the printed total (and date) stay, for a CRM-made one they are hidden. A confirm dialog
- * comes before PUT /quotes/:id/revisions/:rev/correct or PUT /orders/:id/pi/correct; the caller closes the form on success.
+ *
+ * There is no "correct in place" mode any more (owner, 23 Dec 2026: revisions only): an issued quotation or PI is changed by revising it.
  */
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Card, Chip, Input, NumberInput, PageHeader, Segmented, Select, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
+import { Button, Card, Chip, Input, NumberInput, PageHeader, Segmented, Select, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { SearchSelect, type Option } from '@/components/SearchSelect';
 import { LineCard } from '@/components/quoteform/LineCard';
 import { useInvalidateQuote } from '@/components/quote/shared';
 import {
-  EXPORT_CURRENCIES, INCOTERMS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm, formFromRevision, mapServerFields, newLine, newUid, normNum, validateForm,
+  INCOTERMS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm, mapServerFields, newLine, normNum, validateForm,
   type FormState, type LineState,
 } from '@/components/quoteform/model';
-import { corrections as cs } from '@/strings/corrections';
 import { ApiError, api } from '@/lib/api';
 import { hasRoute } from '@/lib/config';
+import { currencyChoices } from '@/lib/currency';
 import { money, todayIST } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts, useSettings } from '@/lib/hooks';
 import { isApprovedProduct } from '@/lib/products';
 import { CONTAINER_TYPES } from '@/lib/types';
-import type { CalcResult, ContainerType, Currency, DraftInput, Incoterm, Inquiry, OrderDetailT, OrderRow, Product, QuoteDetail, QuoteList, QuoteType, RecordedQuoteStatus, Revision } from '@/lib/types';
+import type { CalcResult, Currency, DraftInput, Inquiry, OrderDetailT, OrderRow, Product, QuoteDetail, QuoteList, QuoteType, RecordedQuoteStatus } from '@/lib/types';
 import { t } from '@/strings';
 
 const s = t.recordExisting;
@@ -72,29 +70,7 @@ function Section({ title, children, columns }: { title: string; children: ReactN
   );
 }
 
-/** What correct mode works on: an issued quote revision or an order's issued PI; `onDone` runs after the save, `onCancel` on Back. */
-export type CorrectTarget =
-  | { kind: 'quote'; quote: QuoteDetail; revision: Revision; onDone: (q: QuoteDetail) => void; onCancel: () => void }
-  | { kind: 'pi'; order: OrderDetailT; onDone: (o: OrderDetailT) => void; onCancel: () => void };
-
-/** '0.00' shows as an empty box, as the quote form does. */
-const blankZero = (v: string | null | undefined) => (!v || Number(v) === 0 ? '' : v);
-/** The India calendar date of an ISO time (date formatting only). */
-const istDate = (iso: string | null) => (iso ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(iso)) : todayIST());
-
-/** The form filled from an order's issued PI (for correct mode). */
-function formFromPi(o: OrderDetailT): FormState {
-  const p = o.pi;
-  return {
-    buyer_id: o.buyer_id, type: o.type, currency: p.currency as Currency, incoterm: (p.incoterm ?? '') as Incoterm | '', port_loading: p.port_loading ?? '', port_discharge: p.port_discharge ?? '',
-    payment_terms: p.payment_terms ?? '', paymentOther: false, delivery_time: p.delivery_time ?? '', container_count: p.container_count ? String(p.container_count) : '',
-    container_type: (p.container_type ?? '') as ContainerType | '', validity: String(p.validity_days), freight: blankZero(p.freight), insurance: blankZero(p.insurance), discount: blankZero(p.discount),
-    notes: p.notes ?? '', terms: undefined, terms_template_id: '',
-    lines: p.lines.length ? p.lines.map((l) => ({ uid: newUid(), product_id: l.product_id, packing: l.packing ?? '', packingOther: false, quantity: l.quantity, rate: l.rate, cost_rate: '' })) : [newLine()],
-  };
-}
-
-export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correct?: CorrectTarget }) {
+export function RecordExistingForm({ kind }: { kind: RecordKind }) {
   const pi = kind === 'pi';
   const route = pi ? '/orders/record-existing' : '/quotes/record-existing';
   const navigate = useNavigate();
@@ -105,34 +81,22 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
   const productsQ = useProducts();
   const settingsQ = useSettings();
 
-  // correct mode: the document being corrected (its number, date, total, terms) and whether it was recorded from outside the CRM
-  const fixed = correct?.kind === 'quote'
-    ? { number: correct.revision.number ?? '', issued_at: correct.revision.issued_at, total: correct.revision.grand_total, terms: correct.revision.terms, external: !!correct.revision.external }
-    : correct?.kind === 'pi'
-      ? { number: correct.order.pi.number ?? '', issued_at: correct.order.pi.issued_at, total: correct.order.pi.grand_total, terms: correct.order.pi.terms, external: !!(correct.order.pi.external ?? correct.order.external) }
-      : null;
-  // the printed number, date and total are asked for when recording, and when correcting a recorded document
-  const recorded = !fixed || fixed.external;
-  const correctRoute = correct?.kind === 'quote' ? `/quotes/${correct.quote.id}/revisions/${correct.revision.revision}/correct` : correct?.kind === 'pi' ? `/orders/${correct.order.id}/pi/correct` : '';
-
-  const [form, setForm] = useState<FormState>(() => (correct?.kind === 'quote' ? { ...formFromRevision(correct.quote, correct.revision), terms: undefined, terms_template_id: '' } : correct?.kind === 'pi' ? formFromPi(correct.order) : emptyForm()));
-  const [number, setNumber] = useState(fixed?.number ?? '');
-  const [issuedOn, setIssuedOn] = useState(fixed ? istDate(fixed.issued_at) : todayIST());
-  const [printed, setPrinted] = useState(fixed?.external ? fixed.total : '');
-  const [termsText, setTermsText] = useState((fixed?.terms ?? []).join('\n'));
-  const [reason, setReason] = useState('');
-  const [confirming, setConfirming] = useState(false);
+  const [form, setForm] = useState<FormState>(() => emptyForm());
+  const [number, setNumber] = useState('');
+  const [issuedOn, setIssuedOn] = useState(todayIST());
+  const [printed, setPrinted] = useState('');
+  const [termsText, setTermsText] = useState('');
   const [status, setStatus] = useState<RecordedQuoteStatus>('sent');
   const [inquiryId, setInquiryId] = useState('');
   const [quoteId, setQuoteId] = useState('');
   const [noQuote, setNoQuote] = useState(false);
-  const [tolerance, setTolerance] = useState(correct?.kind === 'pi' ? String(correct.order.tolerance_pct) : '2');
+  const [tolerance, setTolerance] = useState('2');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [errorTick, setErrorTick] = useState(0);
-  const validityDefaulted = useRef(!!correct);
+  const validityDefaulted = useRef(false);
 
   // the validity days default from Settings, once
   useEffect(() => {
@@ -227,39 +191,22 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
     e.preventDefault();
     if (busy) return;
     const local: Record<string, string> = validateForm(form);
-    if (!fixed && !number.trim()) local.number = s.numberRequired;
-    if (recorded && !issuedOn) local.issued_on = s.issuedOnRequired;
-    if (recorded && typed === null) local.document_total = s.printedTotalRequired;
-    if (!fixed && pi && !noQuote && !quoteId) local.quote_id = s.quotationRequired;
-    if (fixed && (reason.trim().length < 3 || reason.trim().length > 300)) local.reason = cs.reasonRequired;
+    if (!number.trim()) local.number = s.numberRequired;
+    if (!issuedOn) local.issued_on = s.issuedOnRequired;
+    if (typed === null) local.document_total = s.printedTotalRequired;
+    if (pi && !noQuote && !quoteId) local.quote_id = s.quotationRequired;
     if (termLines.length > 30) local.terms = s.termsTooMany;
     else if (termLines.some((x) => x.length > 1000)) local.terms = s.termsTooLong;
     if (Object.keys(local).length) { setErrors(local); setFormError(null); setErrorTick((n) => n + 1); toast(s.fixHighlighted, 'error'); return; }
-    // correcting: say what happens first (same number, old version kept)
-    if (fixed) setConfirming(true);
-    else void save();
+    void save();
   };
   const save = async () => {
     const { body, sentIdx } = buildSaveBody(form);
-    const common = { ...withTransport(body), ...(recorded ? { issued_on: issuedOn, document_total: typed! } : {}) };
+    const common = { ...withTransport(body), issued_on: issuedOn, document_total: typed! };
     const tol = /^\d+$/.test(tolerance.trim()) ? parseInt(tolerance.trim(), 10) : undefined; // whole percent, not money
     setBusy(true);
     try {
-      if (correct) {
-        const payload = { ...common, reason: reason.trim(), ...(pi && tol !== undefined ? { tolerance_pct: tol } : {}) };
-        if (correct.kind === 'quote') {
-          const quote = await api.put<QuoteDetail>(correctRoute, payload);
-          qc.setQueryData(['quote', quote.id], quote);
-          invalidateQuote(quote.id);
-          correct.onDone(quote);
-        } else {
-          const order = await api.put<OrderDetailT>(correctRoute, payload);
-          void qc.invalidateQueries({ queryKey: ['orders'] });
-          void qc.invalidateQueries({ queryKey: ['payments'] });
-          correct.onDone(order);
-        }
-        toast(cs.saved(fixed!.number));
-      } else if (pi) {
+      if (pi) {
         const order = await api.post<OrderDetailT>(route, { ...common, pi_number: number.trim(), ...(tol !== undefined ? { tolerance_pct: tol } : {}), ...(noQuote ? { no_quote: true } : { quote_id: quoteId }) });
         void qc.invalidateQueries({ queryKey: ['orders'] });
         void qc.invalidateQueries({ queryKey: ['payments'] });
@@ -277,7 +224,7 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
       if (err instanceof ApiError && err.fields) {
         const { errors: mapped, other } = mapServerFields(err.fields, sentIdx);
         // the record-only inputs have their own boxes; the API names the number `number` (quote) or `pi_number` (PI)
-        for (const k of ['number', 'pi_number', 'issued_on', 'document_total', 'terms', 'status', 'quote_id', 'no_quote', 'inquiry_id', 'tolerance_pct', 'reason']) {
+        for (const k of ['number', 'pi_number', 'issued_on', 'document_total', 'terms', 'status', 'quote_id', 'no_quote', 'inquiry_id', 'tolerance_pct']) {
           const msg = err.fields[k];
           if (!msg) continue;
           mapped[k === 'pi_number' ? 'number' : k === 'no_quote' ? 'quote_id' : k] = msg;
@@ -294,34 +241,29 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
       }
     } finally {
       setBusy(false);
-      setConfirming(false);
     }
   };
 
-  if (!hasRoute(correct ? 'PUT' : 'POST', correct ? correctRoute : route)) return <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-secondary">{s.notAvailable}</p>;
+  if (!hasRoute('POST', route)) return <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-secondary">{s.notAvailable}</p>;
   if (buyersQ.isPending || productsQ.isPending) return <Spinner />;
   const cur = domestic ? 'INR' : form.currency;
 
   return (
     <form ref={formRef} onSubmit={submit} className="mx-auto max-w-4xl space-y-4 pb-8" noValidate>
-      {correct
-        ? <button type="button" onClick={correct.onCancel} className="tap inline-flex items-center text-[13px] font-semibold text-paprika hover:underline">← {cs.back}</button>
-        : <Link to={pi ? '/orders' : '/quotes'} className="text-[13px] font-semibold text-paprika hover:underline">← {pi ? s.backDeals : s.backQuotes}</Link>}
-      <PageHeader title={fixed ? (pi ? cs.piTitle(fixed.number) : cs.quoteTitle(fixed.number)) : pi ? s.piTitle : s.quoteTitle} subtitle={fixed ? cs.subtitle : pi ? s.piSubtitle : s.quoteSubtitle} />
+      {<Link to={pi ? '/orders' : '/quotes'} className="text-[13px] font-semibold text-paprika hover:underline">← {pi ? s.backDeals : s.backQuotes}</Link>}
+      <PageHeader title={pi ? s.piTitle : s.quoteTitle} subtitle={pi ? s.piSubtitle : s.quoteSubtitle} />
 
       <Section title={s.buyerSection} columns>
         <div className="md:col-span-2">
-          {fixed
-            ? <Input label={cs.buyerFixed} value={buyer?.company_name ?? (correct?.kind === 'pi' ? correct.order.buyer_name ?? '' : correct?.kind === 'quote' ? correct.quote.buyer.company_name : '')} readOnly disabled />
-            : <SearchSelect label={f.buyer} value={form.buyer_id} options={buyerOptions} onChange={pickBuyer} placeholder={f.buyerPlaceholder} searchPlaceholder={f.buyerSearch} emptyText={f.noBuyers} error={errors.buyer_id} />}
+          {<SearchSelect label={f.buyer} value={form.buyer_id} options={buyerOptions} onChange={pickBuyer} placeholder={f.buyerPlaceholder} searchPlaceholder={f.buyerSearch} emptyText={f.noBuyers} error={errors.buyer_id} />}
         </div>
-        {!fixed && !pi && form.buyer_id && (
+        {!pi && form.buyer_id && (
           <Select label={s.inquiry} optional value={inquiryId} error={errors.inquiry_id} onChange={(e) => { setInquiryId(e.target.value); clear(['inquiry_id']); }}>
             <option value="">{s.inquiryNone}</option>
             {(inquiriesQ.data ?? []).filter((i) => !i.archived).map((i) => <option key={i.id} value={i.id}>{[i.inquiry_code, i.inquiry_date, i.products.map((p) => p.product_name).join(', ')].filter(Boolean).join(' · ')}</option>)}
           </Select>
         )}
-        {!fixed && pi && form.buyer_id && (
+        {pi && form.buyer_id && (
           <div className="space-y-2 md:col-span-2">
             <Select label={s.quotation} value={noQuote ? '' : quoteId} disabled={noQuote} error={errors.quote_id} hint={quoteOptions.length ? s.quotationHint : s.quotationNone}
               onChange={(e) => { setQuoteId(e.target.value); clear(['quote_id']); }}>
@@ -337,12 +279,10 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
       </Section>
 
       <Section title={s.documentSection} columns>
-        {fixed
-          ? <Input label={cs.numberFixed} value={number} readOnly disabled />
-          : <Input label={pi ? s.piNumber : s.quoteNumber} value={number} maxLength={60} placeholder={pi ? s.numberPlaceholderPi : s.numberPlaceholderQuote} hint={s.numberHint} error={errors.number}
+        {<Input label={pi ? s.piNumber : s.quoteNumber} value={number} maxLength={60} placeholder={pi ? s.numberPlaceholderPi : s.numberPlaceholderQuote} hint={s.numberHint} error={errors.number}
             onChange={(e) => { setNumber(e.target.value); clear(['number']); }} />}
-        {recorded && <Input label={s.issuedOn} type="date" value={issuedOn} max={todayIST()} error={errors.issued_on} onChange={(e) => { setIssuedOn(e.target.value); clear(['issued_on']); }} />}
-        {!fixed && !pi && (
+        {<Input label={s.issuedOn} type="date" value={issuedOn} max={todayIST()} error={errors.issued_on} onChange={(e) => { setIssuedOn(e.target.value); clear(['issued_on']); }} />}
+        {!pi && (
           <div className="md:col-span-2">
             <Segmented label={s.status} value={status} onChange={setStatus} options={(['sent', 'negotiating', 'won'] as const).map((v) => ({ value: v, label: s.statusOptions[v]! }))} />
           </div>
@@ -351,14 +291,15 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
       </Section>
 
       <Section title={s.termsSection} columns>
-        {!fixed && <div className="md:col-span-2">
+        {<div className="md:col-span-2">
           <Segmented label={f.typeLabel} value={form.type} onChange={changeType} options={[{ value: 'export', label: t.common.type.export }, { value: 'domestic', label: t.common.type.domestic }]} />
         </div>}
         {!domestic && <>
-          {/* correcting: the currency cannot change (that is a new document) */}
-          <Select label={f.currency} value={form.currency} disabled={!!fixed} error={errors.currency} onChange={(e) => upd({ currency: e.target.value as FormState['currency'] })}>
-            {EXPORT_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </Select>
+          {/* INR or USD (owner, 23 Dec 2026) */}
+          <div>
+            <Segmented<Currency> label={f.currency} value={form.currency} onChange={(v) => upd({ currency: v })} options={currencyChoices(null)} />
+            {errors.currency && <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.currency}</p>}
+          </div>
           <Select label={f.incoterm} value={form.incoterm} error={errors.incoterm} onChange={(e) => upd({ incoterm: e.target.value as FormState['incoterm'] })}>
             <option value="">{f.incotermChoose}</option>
             {INCOTERMS.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -402,7 +343,7 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
       </Section>
 
       <Section title={s.totalSection}>
-        {recorded && <Input label={s.printedTotal(cur)} inputMode="decimal" value={printed} hint={s.printedTotalHint} error={errors.document_total} onChange={(e) => { setPrinted(e.target.value); clear(['document_total']); }} />}
+        {<Input label={s.printedTotal(cur)} inputMode="decimal" value={printed} hint={s.printedTotalHint} error={errors.document_total} onChange={(e) => { setPrinted(e.target.value); clear(['document_total']); }} />}
         {!calcBody ? <p className="text-sm text-ink-muted">{s.waitingTotal}</p> : (
           <div className="space-y-2 rounded-lg border border-line bg-surface-muted p-3">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -417,39 +358,24 @@ export function RecordExistingForm({ kind, correct }: { kind: RecordKind; correc
             </dl>
             <div className="grid grid-cols-2 gap-3 border-t border-line pt-2">
               <div><div className="text-xs font-bold text-ink-muted">{s.crmTotal}</div><div className="text-lg font-bold tabular-nums text-ink">{calcPending && !calc ? f.calculating : money(calc?.grand_total, cur)}</div></div>
-              {recorded && <div><div className="text-xs font-bold text-ink-muted">{s.documentTotal}</div><div className="text-lg font-bold tabular-nums text-ink">{typed !== null ? money(typed, cur) : '—'}</div></div>}
+              {<div><div className="text-xs font-bold text-ink-muted">{s.documentTotal}</div><div className="text-lg font-bold tabular-nums text-ink">{typed !== null ? money(typed, cur) : '—'}</div></div>}
             </div>
             <div aria-live="polite">
               {calcQ.isError && <p className="text-sm text-danger-ink">{f.calcFailed} {errorMessage(calcQ.error)}</p>}
               {calcPending && <span className="text-xs text-ink-muted">{f.calculating}</span>}
-              {recorded && match === true && <Chip tone="success">{s.matches}</Chip>}
-              {recorded && match === false && <><Chip tone="danger">{s.doesNotMatch}</Chip><p className="mt-1 text-xs text-ink-muted">{s.totalHelp}</p></>}
+              {match === true && <Chip tone="success">{s.matches}</Chip>}
+              {match === false && <><Chip tone="danger">{s.doesNotMatch}</Chip><p className="mt-1 text-xs text-ink-muted">{s.totalHelp}</p></>}
             </div>
             {calc && calc.warnings.length > 0 && <ul className="list-disc pl-5 text-xs text-warning-ink">{calc.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           </div>
         )}
       </Section>
 
-      {fixed && (
-        <Section title={cs.reason}>
-          <Textarea label={cs.reason} rows={2} maxLength={300} value={reason} hint={cs.reasonHint} error={errors.reason} onChange={(e) => { setReason(e.target.value); clear(['reason']); }} />
-        </Section>
-      )}
-
       {formError && <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm font-bold text-danger-ink">{formError}</p>}
       <div className="flex justify-end">
-        <Button type="submit" loading={busy}>{fixed ? cs.save : pi ? s.savePi : s.saveQuote}</Button>
+        <Button type="submit" loading={busy}>{pi ? s.savePi : s.saveQuote}</Button>
       </div>
 
-      {fixed && (
-        <Sheet open={confirming} onClose={() => setConfirming(false)} title={cs.confirmTitle}
-          footer={<div className="flex gap-2">
-            <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => setConfirming(false)}>{cs.cancel}</Button>
-            <Button className="flex-[2]" loading={busy} onClick={() => void save()}>{cs.confirmYes}</Button>
-          </div>}>
-          <p className="text-base text-ink-secondary">{cs.confirmText(fixed.number)}</p>
-        </Sheet>
-      )}
     </form>
   );
 }

@@ -48,7 +48,7 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
     name: c.name ?? '', address: c.address ?? '', phone: c.phone ?? '', email: c.email ?? '',
     iec: c.iec ?? '', gstin: c.gstin ?? '', state: c.state ?? '', state_code: c.state_code ?? '',
     letterhead_name: c.letterhead_name ?? '', website: c.website ?? '', fssai: c.fssai ?? '', cres: c.cres ?? '', rcmc: c.rcmc ?? '',
-    signatory_name: c.signatory_name ?? '', signatory_title: c.signatory_title ?? '',
+    signatory_name: c.signatory_name ?? '', signatory_title: c.signatory_title ?? '', office_address: c.office_address ?? '',
   });
   // Update one field.
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -135,7 +135,8 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
       </div>
 
       <Input label={s.companyName} value={f.name} onChange={(e) => set('name', e.target.value)} error={err('name')} autoComplete="off" />
-      <Textarea label={s.address} value={f.address} onChange={(e) => set('address', e.target.value)} error={err('address')} rows={3} />
+      <Textarea label={s.address} value={f.address} onChange={(e) => set('address', e.target.value)} error={err('address')} rows={3} hint={s.addressHint} />
+      <Textarea label={s.officeAddress} value={f.office_address} onChange={(e) => set('office_address', e.target.value)} error={err('office_address')} rows={3} hint={s.officeAddressHint} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Input label={s.phone} type="tel" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} error={err('phone')} autoComplete="off" />
         <Input label={s.email} type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} error={err('email')} autoComplete="off" />
