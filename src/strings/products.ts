@@ -118,7 +118,8 @@ export const products = {
   // product form layout
   stepsLabel: "Product form sections",
   secBasic: "Basic information", stepBasicHint: "Product details",
-  secGrade: "Grade & specifications", secGradeHint: "Grade, purity, moisture, cleaning, tax and the rate per kg for each grade.", stepGradeHint: "Grade, purity and rate",
+  secGrade: "Grade & specifications", secGradeHint: "Grade, tax and the rate per kg for each grade; open its specification to list the parameters, origin and crop year.", stepGradeHint: "Grade, specification and rate",
+  specValueRequired: "Enter the value, or clear the parameter.", specParameterRequired: "Enter the parameter name, or clear the value.",
   stepPackingHint: "Available packing sizes",
   stepImagesHint: "Packaging photo",
   basicHint: "One product can have several grades. Add them in the next section.",
@@ -143,7 +144,7 @@ export const products = {
   gradesHeading: 'Grades & specifications', gradesSub: 'All grades under this product. Each grade is quoted on its own.',
   packagingHeading: 'Packaging options', packagingSub: 'Pack sizes offered when quoting this product.',
   pricingHeading: 'Rates per kg',
-  colUnit: 'Unit', colRate: 'Rate per kg', colGst: 'GST %', colCleaning: 'Cleaning / processing', colPurity: 'Purity', colMoisture: 'Moisture', colStatus: 'Status',
+  colUnit: 'Unit', colRate: 'Rate per kg', colGst: 'GST %', colCleaning: 'Cleaning / processing', colPurity: 'Purity', colMoisture: 'Moisture', colKeySpec: 'Key specification', colOrigin: 'Origin · crop', cropShort: (v: string) => `Crop ${v}`, colStatus: 'Status',
   // rates per kg, deleting a grade, and the Daily rates tab
   perKg: 'per kg',
   deleteGrade: (n: number) => `Delete grade ${n}`,

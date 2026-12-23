@@ -15,6 +15,7 @@ import { Button } from '@/components/ui';
 import { dateTime, kgs, money, qty, todayIST } from '@/lib/format';
 import type { Buyer, CalcResult, Currency, Product, Settings } from '@/lib/types';
 import { standardTerms } from '@/lib/quoteTerms';
+import { keySpecText } from '@/components/products/spec';
 import type { FormState } from './model';
 import { t } from '@/strings';
 import { weights as w } from '@/strings/weights';
@@ -82,8 +83,8 @@ export function buildDocData({ settings, buyer, form, products, calc, lineAmount
     amountHead: `Amount (${currency})`,
     lines: lines.map((l) => {
       const p = products.get(l.product_id);
-      // like the issued document: the grade's specification prints only once it is Verified (owner, 23 Dec 2026)
-      const spec = p?.spec_status !== 'verified' ? null : p.specification ?? ([p.cleaning, p.purity && `${p.purity} purity`, p.moisture && `Moisture ${p.moisture}`].filter(Boolean).join(', ') || null);
+      // like the issued document: the first 4 "show on quote line" specification rows of a Verified grade (Product Master, 23 Dec 2026)
+      const spec = p?.spec_status !== 'verified' ? null : keySpecText(p.specs) || null;
       return {
         name: `${p?.name ?? '—'}${p?.grade ? ` – ${p.grade}` : ''}`, spec,
         hsn: (form.type === 'domestic' ? p?.hsn_code : p?.hs_code) ?? null, packing: l.packing || null, bags: bagsText(lineBags?.(l.uid)),
@@ -96,7 +97,7 @@ export function buildDocData({ settings, buyer, form, products, calc, lineAmount
     amountWords: calc?.amount_words || null,
     terms,
     bank: bank ? ([['Beneficiary', bank.beneficiary || settings?.company.name || ''], ['Bank', bank.bank_name], ['Branch', bank.branch], ['Account No.', bank.account_no], ['IFSC', bank.ifsc], ['SWIFT', bank.swift]] as [string, string][]).filter(([, v]) => !!v) : [],
-    notes: form.notes || null,
+    notes: null, // the quote's notes are internal (owner, 23 Dec 2026): never on the document
     weights: weightRows(calc),
   };
 }

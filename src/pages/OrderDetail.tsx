@@ -44,7 +44,6 @@ import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
 import { PiNotesCard } from '@/components/extras/PiNotesCard';
 import { RevisionCompare } from '@/components/quote/RevisionCompare';
 import { weights as wt } from '@/strings/weights';
-import { BuyerSpecEditor, cleanOverride } from '@/components/products/spec';
 import { OrderProfitability } from '@/components/profitability/OrderProfitability';
 
 const s = t.orders;
@@ -319,7 +318,7 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
   const domestic = order.type === 'domestic';
   const [f, setF] = useState({
     payment_terms: p.payment_terms ?? '', delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(p.tolerance_pct ?? order.tolerance_pct),
-    lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit, spec_override: l.spec_override ?? null, product_spec: l.product_spec })),
+    lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit })),
   });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -329,7 +328,7 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
       payment_terms: f.payment_terms.trim() || null, delivery_time: f.delivery_time.trim() || null, validity_days: p.validity_days,
       container_count: p.container_count, container_type: p.container_type, freight: f.freight || '0', insurance: domestic ? '0' : f.insurance || '0', discount: f.discount || '0', notes: f.notes.trim() || null,
       terms: p.terms, terms_template_id: p.terms_template_id ?? null, ...(f.tolerance.trim() ? { tolerance_pct: Number(f.tolerance) } : {}),
-      lines: f.lines.map((l) => ({ product_id: l.product_id, packing: l.packing.trim() || null, quantity: l.quantity, rate: l.rate, cost_rate: null, spec_override: cleanOverride(l.spec_override) })),
+      lines: f.lines.map((l) => ({ product_id: l.product_id, packing: l.packing.trim() || null, quantity: l.quantity, rate: l.rate, cost_rate: null })),
     }),
     onSuccess: onSaved,
     onError: (e) => { setError(errorMessage(e)); setFields((e as { fields?: Record<string, string> }).fields ?? {}); },
@@ -346,8 +345,6 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
               <Input label={s.rate} inputMode="decimal" value={l.rate} error={fields[`lines.${i}.rate`]} onChange={(e) => setLine(i, { rate: e.target.value })} />
               <Input label={s.packing} wrapperClassName="col-span-2 sm:col-span-1" value={l.packing} onChange={(e) => setLine(i, { packing: e.target.value })} />
             </div>
-            {/* the buyer's own specification for this line (owner, 23 Dec 2026): prints instead of the product value, even while Pending */}
-            <BuyerSpecEditor value={l.spec_override} product={l.product_spec} onChange={(next) => setLine(i, { spec_override: next })} />
           </div>
         ))}
         <Textarea label={s.payment} rows={2} value={f.payment_terms} error={fields.payment_terms} onChange={(e) => setF({ ...f, payment_terms: e.target.value })} />

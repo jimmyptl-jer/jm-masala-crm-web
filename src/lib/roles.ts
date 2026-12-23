@@ -89,7 +89,7 @@ type Row = readonly [method: string, path: string, roles: readonly Role[]];
 const ROUTES: readonly Row[] = [
   ['GET', '/me', G.everyone], ['POST', '/auth/logout', G.everyone], ['POST', '/auth/password', G.everyone],
   ['GET', '/team', G.all], ['GET', '/send-channels', G.all], ['GET', '/settings', G.all],
-  ['GET', '/fx-rate', G.office],
+  ['GET', '/fx-rate', G.office], ['POST', '/fx-rate/convert', G.office],
   ['PUT', '/fx-rate', G.admin], ['PUT', '/settings', G.admin], ['PUT', '/settings/letterhead-print', G.admin],
   ['*', '/settings/letterhead', G.admin], ['*', '/settings/letterhead/*', G.admin],
   ['*', '/settings/company-images', G.admin], ['*', '/settings/company-images/*', G.admin],

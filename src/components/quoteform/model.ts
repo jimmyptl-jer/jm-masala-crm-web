@@ -9,8 +9,7 @@
  * Endpoints whose bodies are built here: POST /quotes/calculate, POST /quotes, PUT /quotes/:id/draft.
  */
 // Form model for the quote screen. Money and quantities stay as decimal STRINGS; no arithmetic here.
-import type { Buyer, ContainerType, Currency, DraftInput, DraftLineInput, Incoterm, Product, QuoteDetail, QuoteType, Revision, SpecOverride } from '@/lib/types';
-import { cleanOverride } from '@/components/products/spec';
+import type { Buyer, ContainerType, Currency, DraftInput, DraftLineInput, Incoterm, Product, QuoteDetail, QuoteType, Revision } from '@/lib/types';
 import { isPickCurrency } from '@/lib/currency';
 import { t } from '@/strings';
 
@@ -37,9 +36,16 @@ export interface LineState {
   quantity: string;
   rate: string;
   cost_rate: string;
-  /** The buyer's own specification for this line (owner, 23 Dec 2026); prints instead of the product value. Absent / null = none. */
-  spec_override?: SpecOverride | null;
 }
+
+/** The delivery basis a new domestic quote starts with (the API's default too, 23 Dec 2026). */
+export const DEFAULT_DELIVERY_BASIS = 'Ex-warehouse, APMC Unjha, Gujarat';
+
+/**
+ * Does this line have a product but no rate (empty or 0)? Such a line blocks issue (the API answers `lines.N.rate`: "Line n has no rate.").
+ * Only a check of what was typed, no money maths.
+ */
+export const lineHasNoRate = (l: LineState): boolean => !!l.product_id && !/[1-9]/.test(l.rate);
 
 /**
  * Whole quote form state. All amounts and numbers are strings, exactly as typed (never `number`).
@@ -62,6 +68,8 @@ export interface FormState {
   payment_terms: string;
   paymentOther: boolean;
   delivery_time: string;
+  /** Domestic quotes: the delivery basis printed in the Offer basis box ('' = none). Not sent for export quotes. */
+  delivery_basis: string;
   /** Containers: a whole number as text ('' = none) and a type ('' = none); sent together. */
   container_count: string;
   container_type: ContainerType | '';
@@ -91,7 +99,7 @@ export const newLine = (): LineState => ({ uid: newUid(), product_id: '', packin
  */
 export const emptyForm = (): FormState => ({
   buyer_id: '', type: 'export', currency: 'USD', incoterm: '', port_loading: '', port_discharge: '',
-  payment_terms: '', paymentOther: false, delivery_time: '', container_count: '', container_type: '', validity: '', freight: '', insurance: '', discount: '',
+  payment_terms: '', paymentOther: false, delivery_time: '', delivery_basis: DEFAULT_DELIVERY_BASIS, container_count: '', container_type: '', validity: '', freight: '', insurance: '', discount: '',
   notes: '', terms: undefined, terms_template_id: '', lines: [newLine()],
 });
 
@@ -186,6 +194,8 @@ export function formFromRevision(d: QuoteDetail, rev: Revision): FormState {
     payment_terms: rev.payment_terms ?? '',
     paymentOther: false,
     delivery_time: rev.delivery_time ?? '',
+    // a domestic draft saved before the field existed (absent) starts with the default; null = cleared on purpose
+    delivery_basis: rev.delivery_basis === undefined ? (d.type === 'domestic' ? DEFAULT_DELIVERY_BASIS : '') : rev.delivery_basis ?? '',
     container_count: rev.container_count ? String(rev.container_count) : '',
     container_type: rev.container_type ?? '',
     validity: String(rev.validity_days),
@@ -198,7 +208,7 @@ export function formFromRevision(d: QuoteDetail, rev: Revision): FormState {
     lines: rev.lines.length
       ? rev.lines.map((l) => ({
         uid: newUid(), product_id: l.product_id, packing: l.packing ?? '', packingOther: false,
-        quantity: l.quantity, rate: l.rate, cost_rate: l.cost_rate ?? '', spec_override: l.spec_override ?? null,
+        quantity: l.quantity, rate: l.rate, cost_rate: l.cost_rate ?? '',
       }))
       : [newLine()],
   };
@@ -214,8 +224,6 @@ const lineInput = (l: LineState): DraftLineInput => ({
   quantity: normNum(l.quantity),
   rate: normNum(l.rate),
   cost_rate: normNum(l.cost_rate) || null,
-  // the form always sends the line's buyer specification (null = none), so clearing it in the form clears it on the draft
-  spec_override: cleanOverride(l.spec_override),
 });
 
 /**
@@ -241,6 +249,7 @@ function baseBody(f: FormState, lines: DraftLineInput[]): DraftInput {
     port_discharge: domestic ? null : f.port_discharge.trim() || null,
     payment_terms: f.payment_terms.trim() || null,
     delivery_time: f.delivery_time.trim() || null,
+    delivery_basis: domestic ? f.delivery_basis.trim() || null : null,
     // a whole count of containers, not money; both or neither is checked by the API
     container_count: /^\d+$/.test(f.container_count.trim()) ? parseInt(f.container_count.trim(), 10) : null,
     container_type: f.container_type || null,
@@ -277,8 +286,7 @@ export function buildCalcInput(f: FormState): CalcInput | null {
   if (!f.buyer_id) return null;
   const used = f.lines.filter(complete);
   if (!used.length) return null;
-  // the buyer specification changes no figure: left out, so typing it does not ask for the totals again
-  return { body: baseBody(f, used.map((l) => ({ ...lineInput(l), spec_override: undefined }))), uids: used.map((l) => l.uid) };
+  return { body: baseBody(f, used.map(lineInput)), uids: used.map((l) => l.uid) };
 }
 
 /**
@@ -328,7 +336,7 @@ export function validateForm(f: FormState): Record<string, string> {
 }
 
 // error keys that have an input on the page; a server error with any other key goes to the page-level note
-const FIELD_KEYS = new Set(['buyer_id', 'type', 'currency', 'incoterm', 'port_loading', 'port_discharge', 'payment_terms', 'delivery_time', 'container_count', 'container_type', 'validity_days', 'freight', 'insurance', 'discount', 'notes', 'lines']);
+const FIELD_KEYS = new Set(['buyer_id', 'type', 'currency', 'incoterm', 'port_loading', 'port_discharge', 'payment_terms', 'delivery_time', 'delivery_basis', 'container_count', 'container_type', 'validity_days', 'freight', 'insurance', 'discount', 'notes', 'lines']);
 // fields inside the Terms card; when one has an error the card is forced open so the error is visible
 export const SHIPPING_KEYS = ['type', 'currency', 'incoterm', 'port_loading', 'port_discharge'];
 

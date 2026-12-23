@@ -25,7 +25,7 @@ import { useProducts } from '@/lib/hooks';
 import { canSeeMoney } from '@/lib/roles';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { ProductHistory } from '@/components/products/ProductHistory';
-import { SPEC_PARAMS, SpecStatusChip, specStatusText } from '@/components/products/spec';
+import { keySpecText, SpecList, sortedSpecs, SpecStatusChip, specStatusText } from '@/components/products/spec';
 import { t } from '@/strings';
 import { spec as ss } from '@/strings/spec';
 
@@ -70,7 +70,8 @@ export default function ProductDetail() {
 
   const live = g.rows.filter((p) => !p.archived);
   const single = g.rows.length === 1 ? g.rows[0] : undefined;
-  const highlights = uniq([...live.map((p) => p.cleaning), ...live.map((p) => (p.purity ? `${s.fPurity} ${p.purity}` : null))]).slice(0, 6);
+  // the key specification rows (ticked "show on quote line") of the live grades, from the Product Master's specification list
+  const highlights = uniq(live.flatMap((p) => sortedSpecs(p.specs).filter((r) => r.on_quote_line).map((r) => `${r.parameter} ${r.value}`))).slice(0, 6);
   const editTo = `/products/${encodeURIComponent(g.name)}/edit`;
 
   const gradesTable = (
@@ -78,8 +79,8 @@ export default function ProductDetail() {
       <table className="rt w-full text-left text-[13.5px] md:min-w-[820px]">
         <thead>
           <tr className="border-b-[1.5px] border-line-strong text-xs text-ink-muted">
-            <th className="px-2 py-2 font-semibold">{s.colGrade}</th><th className="px-2 py-2 font-semibold">{s.colPurity}</th>
-            <th className="px-2 py-2 font-semibold">{s.colMoisture}</th><th className="px-2 py-2 font-semibold">{s.colCleaning}</th><th className="px-2 py-2 font-semibold">{s.colUnit}</th>
+            <th className="px-2 py-2 font-semibold">{s.colGrade}</th><th className="px-2 py-2 font-semibold">{s.colKeySpec}</th>
+            <th className="px-2 py-2 font-semibold">{s.colOrigin}</th><th className="px-2 py-2 font-semibold">{s.colUnit}</th>
             {seeMoney && <><th className="px-2 py-2 text-right font-semibold">{s.colRate}</th><th className="px-2 py-2 font-semibold">{s.colGst}</th></>}<th className="px-2 py-2 font-semibold">{s.colStatus}</th>
           </tr>
         </thead>
@@ -92,9 +93,8 @@ export default function ProductDetail() {
                   {p.specification && <div className="line-clamp-2 max-w-xs text-xs font-normal text-ink-muted">{p.specification}</div>}
                 </div>
               </td>
-              <td className="px-2 py-2.5 text-ink-secondary">{p.purity ?? '—'}</td>
-              <td className="px-2 py-2.5 text-ink-secondary">{p.moisture ?? '—'}</td>
-              <td className="px-2 py-2.5 text-ink-secondary">{p.cleaning ?? '—'}</td>
+              <td className="max-w-xs px-2 py-2.5 text-ink-secondary">{keySpecText(p.specs) || '—'}</td>
+              <td className="px-2 py-2.5 text-ink-secondary">{[p.origin, p.crop_year && s.cropShort(p.crop_year)].filter(Boolean).join(' · ') || '—'}</td>
               <td className="px-2 py-2.5 text-ink-secondary">{t.common.unit[p.unit]}</td>
               {seeMoney && <>
                 <td className="whitespace-nowrap px-2 py-2.5 text-right tabular-nums text-ink-secondary">
@@ -123,8 +123,10 @@ export default function ProductDetail() {
           <div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-sm font-bold text-ink">{p.grade ?? g.name}</h3><SpecStatusChip status={p.spec_status} /></div>
           <p className="mt-0.5 text-xs text-ink-muted">{specStatusText(p)}</p>
           {p.specification && <p className="mt-2 whitespace-pre-line text-sm text-ink-secondary">{p.specification}</p>}
-          <dl className="mt-2 grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
-            {SPEC_PARAMS.map((k) => <div key={k} className="contents"><dt className="text-ink-muted">{ss.params[k]}</dt><dd className="break-words text-ink">{p[k] || ss.noValue}</dd></div>)}
+          <SpecList specs={p.specs} className="mt-2" />
+          <dl className="mt-2 grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 border-t border-line-soft pt-2 text-sm">
+            <dt className="text-ink-muted">{ss.origin}</dt><dd className="break-words text-ink">{p.origin || ss.noValue}</dd>
+            <dt className="text-ink-muted">{ss.cropYear}</dt><dd className="break-words text-ink">{p.crop_year || ss.noValue}</dd>
             <dt className="text-ink-muted">{ss.sourceStandard}</dt><dd className="break-words text-ink">{p.source_standard || ss.noValue}</dd>
           </dl>
         </section>

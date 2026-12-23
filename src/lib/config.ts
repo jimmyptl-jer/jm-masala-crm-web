@@ -65,6 +65,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['DELETE', /^\/settings\/company-images\/(stamp|signature)$/],
   ['GET', /^\/settings\/company-images\/(stamp|signature)\/image$/],
   ['*', /^\/fx-rate$/],
+  ['POST', /^\/fx-rate\/convert$/],
   ['GET', /^\/send-channels$/],
   // quotes: live totals, drafts, issue (with the PDF), the page and e-mail preview, the PDF and sending. Ids of the sample data are not 24 hex characters, so they stay on the sample data.
   ['POST', /^\/quotes\/calculate$/],

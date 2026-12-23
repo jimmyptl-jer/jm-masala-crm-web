@@ -17,7 +17,7 @@
  * Local state: name, packing, grades (rows), errors, busy, fatal, confirming, and the image state.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowUpToLine, ImagePlus, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpToLine, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, ErrorNote, Input, NumberInput, Select, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -29,7 +29,7 @@ import { APPROVED_PRODUCT_NAMES, isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
 import { weights as sw } from '@/strings/weights';
 import { spec as ss } from '@/strings/spec';
-import { MORE_SPEC_PARAMS, SpecStatusChip, specStatusText } from './spec';
+import { SpecStatusChip, sortedSpecs, specStatusText } from './spec';
 
 const s = t.products;
 const UNITS: Product['unit'][] = ['MT', 'KG', 'QTL'];
@@ -43,23 +43,17 @@ interface GradeRow {
   /** Product id once saved; undefined for a row that does not exist on the server yet. */
   id?: string;
   grade: string;
-  cleaning: string;
-  purity: string;
-  moisture: string;
   specification: string;
   gst_rate: string;
   unit: Product['unit'];
   ref_rate_usd: string;
   ref_rate_inr: string;
   archived: boolean;
-  /** The quality specification library (owner, 23 Dec 2026): the other parameters and the internal source standard, as text. */
-  foreign_matter: string;
-  broken_seeds: string;
-  colour: string;
-  volatile_oil: string;
-  mesh_size: string;
-  asta_shu: string;
-  microbiology: string;
+  /** The grade's specification list (owner, 23 Dec 2026: specifications come only from the Product Master), in print order. */
+  specs: SpecRow[];
+  /** Origin and crop year of the grade, and the internal source standard, as text ('' = none). */
+  origin: string;
+  crop_year: string;
   source_standard: string;
   /** The "Specification verified" box; it clears itself when a specification field changes, so a change is confirmed again. */
   verified: boolean;
@@ -69,10 +63,15 @@ interface GradeRow {
   saved?: Pick<Product, 'spec_status' | 'spec_verified_on' | 'spec_verified_by_name'>;
 }
 
+/** One row of the specification table as the form holds it. */
+interface SpecRow { key: string; parameter: string; value: string; on_quote_line: boolean }
+/** Most specification rows per grade (the API's limit). */
+const MAX_SPECS = 30;
+/** How many ticked rows print under the product name on the quotation. */
+const QUOTE_LINE_SPECS = 4;
+
 /** The row fields whose change sends a Verified specification back to Pending (the API's SPEC_FIELDS). */
-const SPEC_KEYS = ['grade', 'specification', 'cleaning', 'purity', 'moisture', ...MORE_SPEC_PARAMS, 'source_standard'] as const;
-type MoreKey = (typeof MORE_SPEC_PARAMS)[number] | 'source_standard';
-const blankMore = (): Record<MoreKey, string> => ({ foreign_matter: '', broken_seeds: '', colour: '', volatile_oil: '', mesh_size: '', asta_shu: '', microbiology: '', source_standard: '' });
+const SPEC_KEYS = ['grade', 'specification', 'specs', 'origin', 'crop_year', 'source_standard'] as const;
 
 /** Kg per bag and empty bag kg of one packing option, as text ('' = not known). */
 interface BagW { bag_kg: string; tare_kg: string }
@@ -81,15 +80,20 @@ const trimKg = (v: string) => (v.includes('.') ? v.replace(/\.?0+$/, '') : v);
 
 let counter = 0;
 const newKey = () => `g${++counter}`;
+/** The rows that are sent: those with a parameter or a value (a completely blank row is left out). */
+const filledSpecs = (r: GradeRow) => r.specs.filter((x) => x.parameter.trim() || x.value.trim());
+/** What counts when comparing two specification lists (the row keys do not). */
+const specsKey = (rows: SpecRow[]) => rows.map((x) => [x.parameter.trim(), x.value.trim(), x.on_quote_line]);
 const blankGrade = (): GradeRow => ({
-  key: newKey(), grade: '', cleaning: '', purity: '', moisture: '', specification: '',
-  gst_rate: '0', unit: 'MT', ref_rate_usd: '', ref_rate_inr: '', archived: false, ...blankMore(), verified: false, reverify: false,
+  key: newKey(), grade: '', specification: '', specs: [], origin: '', crop_year: '', source_standard: '',
+  gst_rate: '0', unit: 'MT', ref_rate_usd: '', ref_rate_inr: '', archived: false, verified: false, reverify: false,
 });
 const fromProduct = (p: Product): GradeRow => ({
-  key: newKey(), id: p.id, grade: p.grade ?? '', cleaning: p.cleaning ?? '', purity: p.purity ?? '', moisture: p.moisture ?? '',
+  key: newKey(), id: p.id, grade: p.grade ?? '',
   specification: p.specification ?? '', gst_rate: p.gst_rate ?? '', unit: p.unit,
   ref_rate_usd: p.ref_rate_usd ?? '', ref_rate_inr: p.ref_rate_inr ?? '', archived: p.archived,
-  ...(Object.fromEntries((Object.keys(blankMore()) as MoreKey[]).map((k) => [k, p[k] ?? ''])) as Record<MoreKey, string>),
+  specs: sortedSpecs(p.specs).map((x) => ({ key: newKey(), parameter: x.parameter, value: x.value, on_quote_line: x.on_quote_line })),
+  origin: p.origin ?? '', crop_year: p.crop_year ?? '', source_standard: p.source_standard ?? '',
   verified: p.spec_status === 'verified', reverify: false, saved: { spec_status: p.spec_status, spec_verified_on: p.spec_verified_on, spec_verified_by_name: p.spec_verified_by_name },
 });
 
@@ -213,7 +217,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
   // a change to a specification field clears "Specification verified" (owner, 23 Dec 2026): the new values are confirmed by ticking it again
   const setGrade = (key: string, patch: Partial<GradeRow>) => setGrades((rows) => rows.map((r) => {
     if (r.key !== key) return r;
-    const specEdit = SPEC_KEYS.some((k) => k in patch && patch[k] !== r[k]);
+    const specEdit = SPEC_KEYS.some((k) => k in patch && (k === 'specs' ? JSON.stringify(specsKey(patch.specs ?? [])) !== JSON.stringify(specsKey(r.specs)) : patch[k] !== r[k]));
     return specEdit && r.verified && patch.verified === undefined ? { ...r, ...patch, verified: false, reverify: r.saved?.spec_status === 'verified' } : { ...r, ...patch, ...(patch.verified ? { reverify: false } : {}) };
   }));
   const removeUnsaved = (key: string) => setGrades((rows) => rows.filter((r) => r.key !== key));
@@ -226,9 +230,6 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     name: name.trim(),
     grade: r.grade.trim() || null,
     specification: r.specification.trim() || null,
-    cleaning: r.cleaning.trim() || null,
-    purity: r.purity.trim() || null,
-    moisture: r.moisture.trim() || null,
     hs_code: hs.trim() || null,
     hsn_code: hsn.trim() || null,
     product_code: code.trim().toUpperCase() || null,
@@ -239,7 +240,11 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     packing_weights: packing.map((p, i) => ({ packing: p.trim(), bag_kg: bagW[i]?.bag_kg || null, tare_kg: bagW[i]?.tare_kg || null })).filter((w) => w.packing),
     ref_rate_usd: r.ref_rate_usd || null,
     ref_rate_inr: r.ref_rate_inr || null,
-    ...Object.fromEntries((Object.keys(blankMore()) as MoreKey[]).map((k) => [k, r[k].trim() || null])),
+    // the specification list in display order (the API numbers `sort` 1..n); rows left completely blank are not sent
+    specs: filledSpecs(r).map((x) => ({ parameter: x.parameter.trim(), value: x.value.trim(), on_quote_line: x.on_quote_line })),
+    origin: r.origin.trim() || null,
+    crop_year: r.crop_year.trim() || null,
+    source_standard: r.source_standard.trim() || null,
     spec_status: r.verified ? 'verified' : 'pending',
   });
 
@@ -260,6 +265,12 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     const seen = new Set<string>();
     for (const r of grades) {
       if (!r.gst_rate.trim() && status === 'active') v[`${r.key}.gst_rate`] = s.gstRequiredActive;
+      // a specification row needs both its parameter and its value (a completely blank row is simply not sent)
+      r.specs.forEach((x, i) => {
+        const hasP = !!x.parameter.trim(); const hasV = !!x.value.trim();
+        if (hasP && !hasV) v[`${r.key}.specs.${i}.value`] = s.specValueRequired;
+        if (hasV && !hasP) v[`${r.key}.specs.${i}.parameter`] = s.specParameterRequired;
+      });
       if (!r.archived) {
         const k = r.grade.trim().toLowerCase();
         if (seen.has(k)) v[`${r.key}.grade`] = s.gradeDuplicate;
@@ -292,7 +303,10 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
         // the request leaves blank packing rows out, so `packing_weights.<n>` counts only the filled rows: map n back to the form row
         const filled = packing.map((p, i) => (p.trim() ? i : -1)).filter((i) => i >= 0);
         const formKey = (k: string) => k.replace(/^packing_weights\.(\d+)/, (all, n: string) => (filled[Number(n)] !== undefined ? `packing_weights.${filled[Number(n)]}` : all));
-        setErrors(Object.fromEntries(Object.entries(e.fields).map(([k, m]) => [k === 'name' || k.startsWith('packing_options') ? k : k.startsWith('packing_weights') ? formKey(k) : `${row}.${k}`, m])));
+        // blank specification rows are not sent either, so `specs.<n>` counts only the filled ones: map n back to the form row
+        const filledSpecRows = current.specs.map((x, i) => (x.parameter.trim() || x.value.trim() ? i : -1)).filter((i) => i >= 0);
+        const specKey = (k: string) => k.replace(/^specs\.(\d+)/, (all, n: string) => (filledSpecRows[Number(n)] !== undefined ? `specs.${filledSpecRows[Number(n)]}` : all));
+        setErrors(Object.fromEntries(Object.entries(e.fields).map(([k, m]) => [k === 'name' || k.startsWith('packing_options') ? k : k.startsWith('packing_weights') ? formKey(k) : `${row}.${specKey(k)}`, m])));
         toast(t.common.fixFields, 'error'); revealFirstError(form);
       } else { setFatal(e); toast(errorMessage(e) || t.common.saveFailed, 'error'); }
       await qc.invalidateQueries({ queryKey: ['products'] });
@@ -411,11 +425,10 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
           >
             {errors.grades && <p role="alert" className="text-sm text-red-700">{errors.grades}</p>}
             <div className="overflow-x-auto">
-              <table className="rt w-full min-w-[1040px] border-separate border-spacing-y-1 text-left text-sm">
+              <table className="rt w-full min-w-[820px] border-separate border-spacing-y-1 text-left text-sm">
                 <thead>
                   <tr className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                    <th className="w-8 px-1 py-1">#</th><th className="px-1 py-1">{s.grade}</th><th className="px-1 py-1">{s.cleaning}</th>
-                    <th className="px-1 py-1">{s.purity}</th><th className="px-1 py-1">{s.moisture}</th><th className="px-1 py-1">{s.unit}</th>
+                    <th className="w-8 px-1 py-1">#</th><th className="px-1 py-1">{s.grade}</th><th className="px-1 py-1">{s.unit}</th>
                     <th className="w-20 px-1 py-1">{s.gstRate}</th>
                     <th className="w-28 px-1 py-1">{s.refUsdLabel}</th><th className="w-28 px-1 py-1">{s.refInrLabel}</th>
                     <th className="px-1 py-1">{s.gradeStatus}</th><th className="px-1 py-1 text-right">{s.colActions}</th>
@@ -488,23 +501,103 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
 }
 
 /**
- * The grade's quality specification (owner, 23 Dec 2026): the other parameters, the internal source standard and "Specification verified"
- * with its status line. Purity, cleaning and moisture stay in the grades table above. Open when the grade has a value here or needs ticking again.
+ * The grade's specification (owner, 23 Dec 2026: specifications come only from the Product Master): an editable table of parameters (parameter,
+ * value, "Show on quote line", move up / down, remove, add), origin, crop year, the internal source standard and "Specification verified"
+ * with its status line. Nothing is filled in for the user: the quick-add buttons only add a parameter name with an empty value. Open when the
+ * grade has a value here or needs ticking again.
  */
 function QualitySection({ r, err, onChange }: { r: GradeRow; err: (field: string) => string | undefined; onChange: (p: Partial<GradeRow>) => void }) {
-  const filled = MORE_SPEC_PARAMS.some((k) => r[k].trim()) || !!r.source_standard.trim();
+  const filled = r.specs.length > 0 || !!r.origin.trim() || !!r.crop_year.trim() || !!r.source_standard.trim();
+  const hasSpecError = r.specs.some((_, i) => err(`specs.${i}.parameter`) || err(`specs.${i}.value`)) || !!err('specs');
   const status = r.verified ? (r.saved?.spec_status === 'verified' && !r.reverify ? specStatusText(r.saved) : ss.verified) : r.saved ? specStatusText({ ...r.saved, spec_status: 'pending' }) : ss.pendingPrints;
+  const setRows = (specs: SpecRow[]) => onChange({ specs });
+  const setRow = (i: number, patch: Partial<SpecRow>) => setRows(r.specs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const move = (i: number, by: -1 | 1) => {
+    const j = i + by;
+    if (j < 0 || j >= r.specs.length) return;
+    const next = [...r.specs];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    setRows(next);
+  };
+  const add = (parameter = '') => {
+    if (r.specs.length >= MAX_SPECS) return;
+    // a new row is ticked for the quote line while fewer than 4 rows are ticked
+    setRows([...r.specs, { key: newKey(), parameter, value: '', on_quote_line: r.specs.filter((x) => x.on_quote_line).length < QUOTE_LINE_SPECS }]);
+  };
+  const ticked = r.specs.filter((x) => x.on_quote_line).length;
+  const used = new Set(r.specs.map((x) => x.parameter.trim().toLowerCase()));
+  const label = r.grade.trim() || s.untitledGrade;
   return (
-    <details className="group mt-2 rounded-lg border border-line bg-surface p-3" open={filled || r.reverify || undefined}>
+    <details className="group mt-2 rounded-lg border border-line bg-surface p-3" open={filled || r.reverify || hasSpecError || undefined}>
       <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm font-bold text-ink">
-        {ss.sectionTitle(r.grade.trim() || s.untitledGrade)}<SpecStatusChip status={r.verified ? 'verified' : 'pending'} />
+        {ss.sectionTitle(label)}<SpecStatusChip status={r.verified ? 'verified' : 'pending'} />
       </summary>
       <p className="mt-1 text-xs text-ink-muted">{ss.sectionHint}</p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {MORE_SPEC_PARAMS.map((k) => (
-          <Input key={k} label={ss.params[k]} optional value={r[k]} maxLength={k === 'microbiology' ? 1000 : 200} autoComplete="off" error={err(k)} onChange={(e) => onChange({ [k]: e.target.value })} />
-        ))}
-        <Input label={ss.sourceStandard} optional wrapperClassName="sm:col-span-2 lg:col-span-4" value={r.source_standard} maxLength={300} autoComplete="off" hint={ss.sourceStandardHint} error={err('source_standard')}
+
+      <fieldset className="mt-3">
+        <legend className="text-sm font-semibold text-ink">{ss.specsTitle}</legend>
+        {r.specs.length === 0 ? (
+          <p className="mt-1 text-xs text-ink-muted">{ss.noRows}</p>
+        ) : (
+          <div className="mt-1 overflow-x-auto">
+            <table className="w-full min-w-[560px] border-separate border-spacing-y-1 text-left text-sm">
+              <thead>
+                <tr className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  <th className="w-8 px-1 py-1">#</th><th className="px-1 py-1">{ss.colParameter}</th><th className="px-1 py-1">{ss.colValue}</th>
+                  <th className="w-24 px-1 py-1 text-center">{ss.colOnQuote}</th><th className="w-28 px-1 py-1 text-right"><span className="sr-only">{s.colActions}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.specs.map((x, i) => {
+                  const pe = err(`specs.${i}.parameter`); const ve = err(`specs.${i}.value`);
+                  return (
+                    <tr key={x.key}>
+                      <td className="px-1 align-top text-ink-muted"><span className="inline-block pt-2.5">{i + 1}</span></td>
+                      <td className="px-1 align-top">
+                        <input aria-label={ss.parameterFor(i + 1)} value={x.parameter} maxLength={60} placeholder={ss.parameterPlaceholder} autoComplete="off" aria-invalid={!!pe}
+                          onChange={(e) => setRow(i, { parameter: e.target.value })} className={`${cell} ${pe ? 'border-red-600' : ''}`} />
+                        {pe && <p role="alert" className="text-xs text-red-700">{pe}</p>}
+                      </td>
+                      <td className="px-1 align-top">
+                        <input aria-label={ss.valueFor(i + 1)} value={x.value} maxLength={200} placeholder={ss.valuePlaceholder} autoComplete="off" aria-invalid={!!ve}
+                          onChange={(e) => setRow(i, { value: e.target.value })} className={`${cell} ${ve ? 'border-red-600' : ''}`} />
+                        {ve && <p role="alert" className="text-xs text-red-700">{ve}</p>}
+                      </td>
+                      <td className="px-1 text-center align-top">
+                        <input type="checkbox" aria-label={ss.onQuoteFor(i + 1)} checked={x.on_quote_line} onChange={(e) => setRow(i, { on_quote_line: e.target.checked })} className="mt-3 h-4 w-4 accent-paprika" />
+                      </td>
+                      <td className="whitespace-nowrap px-1 text-right align-top">
+                        <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={ss.moveUp(i + 1)} title={ss.moveUp(i + 1)} className="tap inline-grid place-items-center rounded-lg text-ink-secondary hover:bg-surface-muted disabled:opacity-35"><ArrowUp className="h-4 w-4" aria-hidden /></button>
+                        <button type="button" onClick={() => move(i, 1)} disabled={i === r.specs.length - 1} aria-label={ss.moveDown(i + 1)} title={ss.moveDown(i + 1)} className="tap inline-grid place-items-center rounded-lg text-ink-secondary hover:bg-surface-muted disabled:opacity-35"><ArrowDown className="h-4 w-4" aria-hidden /></button>
+                        <button type="button" onClick={() => setRows(r.specs.filter((_, j) => j !== i))} aria-label={ss.removeRow(i + 1)} title={ss.removeRow(i + 1)} className="tap inline-grid place-items-center rounded-lg text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" aria-hidden /></button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {err('specs') && <p role="alert" className="text-xs text-red-700">{err('specs')}</p>}
+        {ticked > QUOTE_LINE_SPECS && <p role="status" className="mt-1 text-xs font-semibold text-warning-ink">{ss.overFour}</p>}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button variant="secondary" disabled={r.specs.length >= MAX_SPECS} onClick={() => add()}><Plus className="h-4 w-4" aria-hidden />{ss.addRow}</Button>
+          {r.specs.length >= MAX_SPECS && <span className="text-xs text-ink-muted">{ss.maxRows}</span>}
+        </div>
+        {r.specs.length < MAX_SPECS && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+            <span>{ss.quickAdd}</span>
+            {ss.quickNames.filter((q) => !used.has(q.toLowerCase())).map((q) => (
+              <button key={q} type="button" onClick={() => add(q)} className="rounded-full border border-line bg-white px-2.5 py-1 font-semibold text-ink-secondary hover:border-paprika hover:text-paprika">+ {q}</button>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <Input label={ss.origin} optional value={r.origin} maxLength={100} autoComplete="off" placeholder={ss.originPlaceholder} error={err('origin')} onChange={(e) => onChange({ origin: e.target.value })} />
+        <Input label={ss.cropYear} optional value={r.crop_year} maxLength={20} autoComplete="off" placeholder={ss.cropYearPlaceholder} error={err('crop_year')} onChange={(e) => onChange({ crop_year: e.target.value })} />
+        <Input label={ss.sourceStandard} optional wrapperClassName="sm:col-span-2" value={r.source_standard} maxLength={300} autoComplete="off" hint={ss.sourceStandardHint} error={err('source_standard')}
           onChange={(e) => onChange({ source_standard: e.target.value })} />
       </div>
       <label className="mt-3 flex items-start gap-2 text-sm font-semibold text-ink">
@@ -522,7 +615,7 @@ function QualitySection({ r, err, onChange }: { r: GradeRow; err: (field: string
 function GradeTableRow({ r, n, err, onChange, onRemove, onDelete, busy }: {
   r: GradeRow; n: number; err: (field: string) => string | undefined; onChange: (p: Partial<GradeRow>) => void; onRemove?: () => void; onDelete?: () => void; busy?: boolean;
 }) {
-  const text = (field: 'grade' | 'cleaning' | 'purity' | 'moisture', label: string) => (
+  const text = (field: 'grade', label: string) => (
     <input aria-label={`${label} ${n}`} value={r[field]} onChange={(e) => onChange({ [field]: e.target.value })} autoComplete="off" aria-invalid={!!err(field)}
       className={`${cell} ${err(field) ? 'border-red-600' : ''}`} />
   );
@@ -531,9 +624,6 @@ function GradeTableRow({ r, n, err, onChange, onRemove, onDelete, busy }: {
       <tr className={r.archived ? 'opacity-60' : ''}>
         <td className="px-1 text-ink-muted">{n}</td>
         <td className="px-1">{text('grade', s.grade)}{err('grade') && <p role="alert" className="text-xs text-red-700">{err('grade')}</p>}</td>
-        <td className="px-1">{text('cleaning', s.cleaning)}</td>
-        <td className="px-1">{text('purity', s.purity)}</td>
-        <td className="px-1">{text('moisture', s.moisture)}</td>
         <td className="px-1">
           <select aria-label={`${s.unit} ${n}`} value={r.unit} onChange={(e) => onChange({ unit: e.target.value as Product['unit'] })} className={cell}>
             {UNITS.map((u) => <option key={u} value={u}>{t.common.unit[u]}</option>)}
@@ -565,7 +655,7 @@ function GradeTableRow({ r, n, err, onChange, onRemove, onDelete, busy }: {
       </tr>
       <tr className={r.archived ? 'opacity-60' : ''}>
         <td />
-        <td colSpan={10} className="px-1 pb-2">
+        <td colSpan={7} className="px-1 pb-2">
           <Textarea rows={2} label={`${s.specification} · ${r.grade.trim() || s.untitledGrade}`} optional placeholder={s.specificationPlaceholder} value={r.specification}
             onChange={(e) => onChange({ specification: e.target.value })} error={err('specification')} />
           <QualitySection r={r} err={err} onChange={onChange} />

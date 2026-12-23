@@ -27,11 +27,12 @@ import { IssueSheet } from '@/components/quoteform/IssueSheet';
 import { TotalsBar } from '@/components/quoteform/TotalsBar';
 import { ApiQuotePreview } from '@/components/quoteform/ApiQuotePreview';
 import { QuotePreview } from '@/components/quoteform/QuotePreview';
+import { CurrencySwitchNote, useCurrencySwitch } from '@/components/quoteform/useCurrencySwitch';
 import { SummaryPanel, type CheckItem } from '@/components/quoteform/SummaryPanel';
 import { useInvalidateQuote } from '@/components/quote/shared';
 import type { SendChoice } from '@/components/quote/SendPicker';
 import {
-  INCOTERMS, OTHER, SHIPPING_KEYS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm,
+  DEFAULT_DELIVERY_BASIS, INCOTERMS, OTHER, SHIPPING_KEYS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm, lineHasNoRate,
   formFromRevision, isOtherPayment, mapServerFields, newLine, shippingComplete, validateForm, type FormState, type LineState,
 } from '@/components/quoteform/model';
 import { ApiError, api } from '@/lib/api';
@@ -310,6 +311,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     setDirty(true);
     clearErrors(clear);
   };
+  // switching INR <-> USD converts the rates, freight, insurance and discount at the saved dollar rate (the API converts; owner, 23 Dec 2026)
+  const currencySwitch = useCurrencySwitch(form, setForm, () => { setDirty(true); clearErrors(['currency']); });
   /**
    * Applies a change to one product line.
    * @param uid - the line's stable client id (LineState.uid), not its array position.
@@ -333,11 +336,14 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * Terms card can stay collapsed, marks the form dirty and clears the buyer/shipping errors.
    */
   const applyBuyer = (b: Buyer) => {
-    const next: FormState = { ...form, ...buyerDefaults(b), buyer_id: b.id, terms: form.type === b.type ? form.terms : undefined };
+    const d = buyerDefaults(b);
+    // the buyer's usual currency: the rates already typed are converted to it (useCurrencySwitch), not just relabelled
+    const next: FormState = { ...form, ...d, currency: form.currency, buyer_id: b.id, terms: form.type === b.type ? form.terms : undefined };
     setForm(next);
     setTermsOpen(!shippingComplete(next));
     setDirty(true);
     clearErrors(['buyer_id', ...SHIPPING_KEYS]);
+    if (d.currency !== form.currency) void currencySwitch.switchTo(d.currency, next);
   };
 
   /**
@@ -406,11 +412,16 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     const d = buyer ? buyerDefaults(buyer) : null;
     const next: FormState = {
       ...form, type, terms: undefined, terms_template_id: '',
-      currency: domestic ? 'INR' : d && d.type === 'export' ? d.currency : form.currency === 'INR' ? 'USD' : form.currency,
+      // a quote switched to domestic starts with the standard delivery basis when it has none (23 Dec 2026)
+      delivery_basis: domestic && !form.delivery_basis.trim() ? DEFAULT_DELIVERY_BASIS : form.delivery_basis,
+      currency: form.currency,
       incoterm: domestic ? '' : form.incoterm || (d && d.type === 'export' ? d.incoterm : ''),
       port_discharge: domestic ? form.port_discharge : form.port_discharge || (d && d.type === 'export' ? d.port_discharge : ''),
     };
+    // the currency of the new type (domestic is INR; export the buyer's usual, else USD): the typed rates are converted to it
+    const wanted: Currency = domestic ? 'INR' : d && d.type === 'export' ? d.currency : form.currency === 'INR' ? 'USD' : form.currency;
     setForm(next);
+    if (wanted !== form.currency) void currencySwitch.switchTo(wanted, next);
     setDirty(true);
     setTermsOpen(!shippingComplete(next));
     clearErrors(SHIPPING_KEYS);
@@ -651,6 +662,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const onIssue = () => {
     if (busyRef.current) return;
     const local = validateForm(form);
+    // a line with no rate (empty or 0) blocks issue: say which one on the line itself
+    form.lines.forEach((l, i) => { if (lineHasNoRate(l) && !local[`lines.${i}.rate`]) local[`lines.${i}.rate`] = s.issueNoRate([i + 1]); });
     if (Object.keys(local).length) { showErrors(local); toast(s.fixHighlighted, 'error'); return; }
     setIssueOpen(true);
   };
@@ -758,14 +771,16 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const saveText = { saved: s.savedState, saving: s.savingState, unsaved: s.unsavedState, failed: s.autosaveFailed, new: s.notSavedYet }[saveState];
   // checklist of what is missing before the quote can be finalised, and the "14 MT . 2 items" line under the total
   const doneLines = form.lines.filter((l) => !!l.product_id && !!l.quantity && !!l.rate);
-  // every line with a product needs a rate before the quote can be issued (blank rates are highlighted on the line)
-  const ratesOk = form.lines.some((l) => l.product_id) && form.lines.every((l) => !l.product_id || !!l.rate);
+  // every line with a product needs a rate (not empty, not 0) before the quote can be issued; such lines are highlighted on the card and the
+  // API refuses the issue too ("Line n has no rate.")
+  const noRateLines = form.lines.map((l, i) => (lineHasNoRate(l) ? i + 1 : 0)).filter((n) => n > 0);
+  const ratesOk = form.lines.some((l) => l.product_id) && noRateLines.length === 0;
   const portOk = needDischarge ? !!form.port_discharge.trim() : !!form.port_loading.trim();
   const checklist: CheckItem[] = [
     { label: s.checkBuyer, ok: !!form.buyer_id },
     ...(domestic ? [] : [{ label: needDischarge ? s.checkPortDischarge : s.checkPortLoading, ok: portOk }]),
     { label: s.checkProduct, ok: doneLines.length > 0 },
-    { label: s.checkRates, ok: ratesOk },
+    { label: noRateLines.length ? s.issueNoRate(noRateLines) : s.checkRates, ok: ratesOk },
     { label: s.checkTerms, ok: !!form.payment_terms.trim() },
   ];
   const lineUnits = [...new Set(doneLines.map((l) => productMap.get(l.product_id)?.unit))];
@@ -851,7 +866,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                   <>
                     <div className="grid gap-3 sm:grid-cols-2 md:col-span-2 md:gap-x-4">
                       <div>
-                        <Segmented<Currency> label={s.currency} value={form.currency} onChange={(v) => upd({ currency: v })} options={currencyChoices(keepCurrency)} />
+                        <Segmented<Currency> label={s.currency} value={form.currency} disabled={currencySwitch.busy} onChange={(v) => void currencySwitch.switchTo(v)} options={currencyChoices(keepCurrency)} />
+                        <CurrencySwitchNote note={currencySwitch.note} onSwitchOnly={currencySwitch.switchOnly} />
                         {errors.currency ? <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.currency}</p>
                           : isOlderCurrency(form.currency) && <p className="mt-1 text-xs text-ink-muted">{t.common.olderCurrencyHint(form.currency)}</p>}
                       </div>
@@ -892,6 +908,11 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
             )}
             <Input label={s.deliveryTime} optional hint={s.deliveryHint} value={form.delivery_time} maxLength={300} error={errors.delivery_time}
               onChange={(e) => upd({ delivery_time: e.target.value })} />
+            {/* domestic quotes: where the goods are delivered, printed in the quotation's Offer basis box (23 Dec 2026) */}
+            {domestic && (
+              <Input label={s.deliveryBasis} optional hint={s.deliveryBasisHint} value={form.delivery_basis} maxLength={120} error={errors.delivery_basis}
+                onChange={(e) => upd({ delivery_basis: e.target.value })} />
+            )}
             <div className="grid grid-cols-[1fr_2fr] gap-3">
               <NumberInput label={s.containerCount} optional decimals={0} value={form.container_count} error={errors.container_count}
                 onChange={(v) => upd({ container_count: v }, ['container_count'])} />

@@ -68,6 +68,7 @@ export const quoteDetail = {
   portDischarge: 'Port of discharge',
   paymentTerms: 'Payment terms',
   deliveryTime: 'Delivery time',
+  deliveryBasis: 'Delivery basis',
   currency: 'Currency',
   validity: 'Validity',
   validityDays: (n: number) => (n === 1 ? '1 day' : `${n} days`),

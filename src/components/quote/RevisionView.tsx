@@ -100,6 +100,7 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
           <Term label={d.portDischarge} value={revision.port_discharge} />
           <Term label={d.paymentTerms} value={revision.payment_terms} />
           <Term label={d.deliveryTime} value={revision.delivery_time} />
+          {revision.delivery_basis && <Term label={d.deliveryBasis} value={revision.delivery_basis} />}
         </dl>
       </Card>
 

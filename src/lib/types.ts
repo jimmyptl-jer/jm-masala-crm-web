@@ -211,8 +211,9 @@ export interface BuyerDetail extends Buyer {
 /** The quality parameters of a grade (23 Dec 2026), in print order. */
 export type SpecParam = 'purity' | 'cleaning' | 'moisture' | 'foreign_matter' | 'broken_seeds' | 'colour' | 'volatile_oil' | 'mesh_size' | 'asta_shu' | 'microbiology';
 export type SpecStatus = 'verified' | 'pending';
-/** A buyer-specific specification on one quote or PI line: any parameter plus a note; prints even while the grade is Pending. */
-export type SpecOverride = Partial<Record<SpecParam | 'note', string>>;
+/** One row of a grade's specification list (Product Master, 23 Dec 2026): `sort` is its position (1..n, set by the API from the order sent);
+ *  `on_quote_line` rows (the first 4) print under the product name on the quotation; every row prints in the specification card. */
+export interface ProductSpec { parameter: string; value: string; sort: number; on_quote_line: boolean }
 /** One saved create / edit / archive of a product (GET /products/:id/history, newest first). */
 export interface ProductHistoryEntry { id: string; at: string; by_name: string; action: 'created' | 'updated' | 'archived'; changes: { field: string; before: unknown; after: unknown }[] }
 
@@ -241,6 +242,11 @@ export interface Product {
   asta_shu?: string | null;
   microbiology?: string | null;
   source_standard?: string | null;
+  /** The grade's specification list (parameter, value, sort, show on quote line); [] when none. Specifications come only from here. */
+  specs?: ProductSpec[];
+  /** Origin and crop year of the grade (free text, null = none), printed on the specification card. */
+  origin?: string | null;
+  crop_year?: string | null;
   /** Only a Verified grade's specification and parameters print on a quotation or PI. Missing = pending. */
   spec_status?: SpecStatus;
   /** 'YYYY-MM-DD' and who last confirmed Verified (kept when it goes back to Pending). */
@@ -383,9 +389,7 @@ export interface QuoteLine {
    * The product details as they were when the quote was issued, or as they are now for a draft (BR-03).
    * `unit` is 'MT', 'KG' or 'QTL'; `gst_rate` is a decimal string.
    */
-  product: { id: string; name: string; grade: string | null; specification: string | null; hs_code: string | null; hsn_code: string | null; unit: string; gst_rate: string } & Partial<Record<SpecParam, string | null>> & { spec_status?: SpecStatus };
-  /** The buyer's own specification for this line (23 Dec 2026); null / absent = none. */
-  spec_override?: SpecOverride | null;
+  product: { id: string; name: string; grade: string | null; specification: string | null; hs_code: string | null; hsn_code: string | null; unit: string; gst_rate: string } & Partial<Record<SpecParam, string | null>> & { spec_status?: SpecStatus; specs?: ProductSpec[]; origin?: string | null; crop_year?: string | null };
   /** Bags and weights stored with the line (API maths; absent on lines saved before 23 Dec 2026). */
   bags?: number | null;
   bag_kg?: string | null;
@@ -433,6 +437,8 @@ export interface Revision {
   port_discharge: string | null;
   payment_terms: string | null;
   delivery_time: string | null;
+  /** Domestic quotes: where the goods are delivered ("Ex-warehouse, APMC Unjha, Gujarat", "Delivered Chennai"); null for export (23 Dec 2026). */
+  delivery_basis?: string | null;
   /** Containers printed on the quotation; absent or null when none were given. */
   container_count?: number | null;
   container_type?: ContainerType | null;
@@ -590,7 +596,7 @@ export interface FxRate { rate: string | null; rate_date: string | null; updated
  * One line of the quote: `quantity` and `rate` are decimal strings; `cost_rate` is the optional internal
  * cost per unit.
  */
-export interface DraftLineInput { product_id: string; packing?: string | null; quantity: string; rate: string; cost_rate?: string | null; spec_override?: SpecOverride | null }
+export interface DraftLineInput { product_id: string; packing?: string | null; quantity: string; rate: string; cost_rate?: string | null }
 /**
  * The whole quote form as sent to POST /quotes, PUT /quotes/:id/draft (and POST /quotes/calculate, where
  * `buyer_id` may be left out). Omitted values are filled from the buyer and the settings defaults. Money
@@ -607,6 +613,8 @@ export interface DraftInput {
   port_discharge?: string | null;
   payment_terms?: string | null;
   delivery_time?: string | null;
+  /** Domestic quotes: the delivery basis (≤ 120 characters; null clears it). Left out: a new domestic quote gets "Ex-warehouse, APMC Unjha, Gujarat", a draft save keeps its value. */
+  delivery_basis?: string | null;
   validity_days?: number;
   /** Containers printed on the quotation ("1 x 20' FCL"): both or neither. */
   container_count?: number | null;
@@ -1227,9 +1235,7 @@ export interface PiRevisionT {
   /** The quantity tolerance printed on this revision (absent from older answers: the order's). */
   tolerance_pct?: number;
   /** Bags and weights stored with each line (API maths; null on lines saved before 23 Dec 2026). Warehouse gets these too, never the rates. */
-  lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string; bags?: number | null; bag_kg?: string | null; net_weight_kg?: string | null; gross_weight_kg?: string | null;
-    /** The buyer's own specification and the grade's parameters as saved on the line (23 Dec 2026). */
-    spec_override?: SpecOverride | null; product_spec?: Partial<Record<SpecParam, string | null>> & { spec_status?: SpecStatus } }[];
+  lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string; bags?: number | null; bag_kg?: string | null; net_weight_kg?: string | null; gross_weight_kg?: string | null }[];
   /** Total bags, net and gross kilograms (bags and gross only when every line has them; absent on older answers). */
   weights?: WeightTotals | null;
 }

@@ -8,13 +8,15 @@ import { useState } from 'react';
 import { Button, ErrorNote, Spinner } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import type { ProductHistoryEntry, SpecParam } from '@/lib/types';
+import type { ProductHistoryEntry } from '@/lib/types';
 import { spec as s } from '@/strings/spec';
-import { SpecStatusChip } from './spec';
+import { SpecStatusChip, specsText } from './spec';
 
-/** A stored value as words: text as it is, lists joined, bag weights as "25 kg PP bags: 25 kg", yes / no, "empty". */
-function valueText(v: unknown): string {
+/** A stored value as words: text as it is, lists joined, bag weights as "25 kg PP bags: 25 kg", the specification list as
+ *  "Purity: 99% min (on quote line) · Moisture: 9% max", yes / no, "empty". */
+function valueText(v: unknown, field?: string): string {
   if (v === null || v === undefined || v === '') return s.historyEmptyValue;
+  if (field === 'specs') return Array.isArray(v) && v.length ? specsText(v) : s.historyEmptyValue;
   if (typeof v === 'boolean') return v ? s.yes : s.no;
   if (Array.isArray(v)) {
     if (v.length === 0) return s.historyEmptyValue;
@@ -24,7 +26,7 @@ function valueText(v: unknown): string {
   return String(v);
 }
 
-const fieldName = (f: string) => (s.params as Record<string, string>)[f as SpecParam] ?? s.fieldNames[f] ?? f.replace(/_/g, ' ');
+const fieldName = (f: string) => s.fieldNames[f] ?? f.replace(/_/g, ' ');
 
 /** @param props.productId - the grade's id. */
 export function ProductHistory({ productId }: { productId: string }) {
@@ -45,7 +47,7 @@ export function ProductHistory({ productId }: { productId: string }) {
                 <li key={c.field} className="break-words text-ink-secondary">
                   <span className="font-semibold text-ink">{fieldName(c.field)}:</span>{' '}
                   {c.field === 'spec_status' ? <><SpecStatusChip status={c.before === 'verified' ? 'verified' : 'pending'} /> → <SpecStatusChip status={c.after === 'verified' ? 'verified' : 'pending'} /></>
-                    : <><span className="text-ink-muted line-through decoration-line-strong">{valueText(c.before)}</span> → <span>{valueText(c.after)}</span></>}
+                    : <><span className="text-ink-muted line-through decoration-line-strong">{valueText(c.before, c.field)}</span> → <span>{valueText(c.after, c.field)}</span></>}
                 </li>
               ))}
             </ul>

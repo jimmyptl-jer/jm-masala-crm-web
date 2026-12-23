@@ -27,8 +27,9 @@
  * @param props.errors - messages to show under this line's inputs.
  * @param props.canRemove - whether the trash button is shown.
  * @param props.onChange / onProduct / onDuplicate / onRemove - see above.
- * Buyer specification (owner, 23 Dec 2026): the "Buyer specification" expander (components/products/spec.tsx) edits `line.spec_override`; the
- * grade's Verified / Pending chip shows whether its own values will print.
+ * Specifications come only from the Product Master (owner, 23 Dec 2026): the card shows the grade's specification list read only, with its
+ * Verified / Pending chip (only a Verified grade's values print). A line with no rate (empty or 0) is highlighted in harvest gold and
+ * blocks issue (the API refuses it too).
  * Local state: none (all state lives in QuoteForm); the Specifications section is a native <details>.
  */
 import clsx from 'clsx';
@@ -37,18 +38,17 @@ import { money, qty } from '@/lib/format';
 import type { CalcResult, Currency, Product, QuoteType } from '@/lib/types';
 import { t } from '@/strings';
 import { Input, NumberInput, Select } from '@/components/ui';
-import { isOtherPacking, OTHER, type LineState } from './model';
+import { isOtherPacking, lineHasNoRate, OTHER, type LineState } from './model';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { PriceHintChips } from './PriceHintChips';
 import { LineWeights } from './LineWeights';
-import { BuyerSpecEditor, SpecStatusChip } from '@/components/products/spec';
-import { spec as ss } from '@/strings/spec';
+import { SpecStatusChip, sortedSpecs } from '@/components/products/spec';
 
 // all words for the quote form come from strings/quoteForm.ts
 const s = t.quoteForm;
 
 // error text per input of a line (undefined = no error); built from `errors['lines.<i>.<field>']`
-export interface LineErrors { product_id?: string; packing?: string; quantity?: string; rate?: string; cost_rate?: string; spec_override?: Record<string, string | undefined> }
+export interface LineErrors { product_id?: string; packing?: string; quantity?: string; rate?: string; cost_rate?: string }
 
 /** One small specification chip ("Purity: 99% min"). */
 const Chip = ({ children }: { children: string }) => <span className="inline-flex h-6 items-center rounded-full border border-line bg-surface-muted px-2.5 text-xs font-bold text-ink-secondary">{children}</span>;
@@ -78,16 +78,19 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
   const other = isOtherPacking(line, product);
   // tariff code shown in the header: HSN on domestic quotes, HS on export quotes (whichever the product has)
   const code = product ? (type === 'domestic' ? (product.hsn_code ? s.hsn(product.hsn_code) : '') : (product.hs_code ? s.hs(product.hs_code) : product.hsn_code ? s.hsn(product.hsn_code) : '')) : '';
-  // a chosen product with no rate yet: the rate box is highlighted yellow until it is filled (the quote cannot be issued)
-  const rateBlank = !!line.product_id && !line.rate;
+  // a chosen product with no rate yet (empty or 0): the card and the rate box are highlighted until it is filled (the quote cannot be issued)
+  const rateBlank = lineHasNoRate(line);
 
   // product names in catalogue order, and the grade records of the chosen product
   const names = [...new Set(catalogue.map((p) => p.name))];
   const grades = product ? catalogue.filter((p) => p.name === product.name) : [];
-  const specs = product ? [product.purity && `${s.specPurity}: ${product.purity}`, product.moisture && `${s.specMoisture}: ${product.moisture}`, product.cleaning].filter((x): x is string => !!x) : [];
+  // the grade's specification list (Product Master); the rows ticked "show on quote line" first, as the quotation prints them
+  const specRows = sortedSpecs(product?.specs);
+  const specs = [...specRows.filter((r) => r.on_quote_line), ...specRows.filter((r) => !r.on_quote_line)].map((r) => `${r.parameter}: ${r.value}`);
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-4 shadow-card" role="group" aria-label={s.productN(n)}>
+    <div className={clsx('rounded-xl border p-4 shadow-card', rateBlank ? 'border-harvest bg-harvest-50' : 'border-line bg-surface')} role="group" aria-label={s.productN(n)}>
+      {rateBlank && <p role="status" className="mb-3 rounded-md bg-harvest-100 px-3 py-2 text-sm font-semibold text-harvest-700">{s.lineNoRate(n)}</p>}
       <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
         <div className="min-w-0">
           <h3 className="break-words text-base font-bold text-ink">{nn} {'·'} {product?.name ?? s.productN(n)}</h3>
@@ -165,15 +168,14 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
       {product && (
         <div className="mt-3 rounded-lg bg-surface-muted p-3">
           <p className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">{s.selectedSpecs}<SpecStatusChip status={product.spec_status} /></p>
-          {product.spec_status !== 'verified' && <p className="mb-1.5 text-xs text-ink-muted">{ss.productPending}</p>}
+          {product.spec_status !== 'verified' && <p className="mb-1.5 text-xs text-ink-muted">{s.specPendingNote}</p>}
           {specs.length > 0 ? <div className="flex flex-wrap gap-1.5">{specs.map((x) => <Chip key={x}>{x}</Chip>)}</div> : <p className="text-sm text-ink-muted">{s.noGradeSpecs}</p>}
           <details className="group mt-2">
             <summary className="cursor-pointer text-sm font-bold text-paprika hover:underline">{s.specsToggle}</summary>
+            {(product.origin || product.crop_year) && <p className="mt-1.5 text-sm text-ink-secondary">{[product.origin && s.specOrigin(product.origin), product.crop_year && s.specCrop(product.crop_year)].filter(Boolean).join(' · ')}</p>}
             <p className="mt-1.5 whitespace-pre-line text-sm text-ink-secondary">{product.specification || s.noSpecText}</p>
             <p className="mt-1 text-xs text-ink-muted">{s.specsSnapshotNote}</p>
           </details>
-          {/* the buyer's own specification for this line (owner, 23 Dec 2026): prints instead of the product value, even while Pending */}
-          <BuyerSpecEditor value={line.spec_override} product={product} onChange={(next) => onChange({ spec_override: next })} errors={errors.spec_override} />
         </div>
       )}
 

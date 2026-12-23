@@ -5,9 +5,13 @@
  * changed are highlighted) and saves them all together with PUT /daily-rates; everyone else sees them read-only. The rates are the same two
  * fields the product form edits (ref_rate_usd, ref_rate_inr), so this tab and the Products page always agree. "Add grade" opens the product's
  * own edit page and "Add product" the new-product page.
- * API: GET /products (useProducts, key ['products', opts]), PUT /daily-rates, GET /products/:id/rate-history (useRateHistory).
+ * Both prices (owner, 23 Dec 2026): a grade's USD and INR prices are each used as saved; an empty one is shown as the price worked out from
+ * the other at today's dollar rate (POST /fx-rate/convert: the API converts, this screen never does money maths), which is also what quotes
+ * use. "Fill empty prices" copies those worked-out prices into the empty boxes, to check and save.
+ * API: GET /products (useProducts, key ['products', opts]), PUT /daily-rates, GET /products/:id/rate-history (useRateHistory),
+ * POST /fx-rate/convert (key ['fx-convert', 'daily-rates', …]).
  */
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { History, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -16,13 +20,14 @@ import { useAuth } from '@/auth/AuthProvider';
 import { PriceListSheet } from '@/components/products/PriceListSheet';
 import { group } from '@/components/products/shared';
 import { Button, EmptyState, ErrorNote, Sheet, Spinner, useToast } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { hasRoute, LIVE_MODE } from '@/lib/config';
 import { date, money } from '@/lib/format';
 import { useDebounced, useProducts, useRateHistory } from '@/lib/hooks';
 import { isApprovedProduct } from '@/lib/products';
 import type { Product } from '@/lib/types';
 import { t } from '@/strings';
+import { dualPrice as dp } from '@/strings/dualPrice';
 
 const s = t.products;
 const numberOk = (v: string) => /^\d*(\.\d{0,2})?$/.test(v);
@@ -36,6 +41,48 @@ const phoneInput = 'min-h-[46px] w-full min-w-0 rounded-[10px] border border-lin
 interface Draft { usd: string; inr: string }
 const draftOf = (p: Product): Draft => ({ usd: p.ref_rate_usd ?? '', inr: p.ref_rate_inr ?? '' });
 const gradeLabel = (p: Product) => p.grade ?? p.name;
+/** A typed price that counts: a number above 0 ("", "0", "0.00" and "5." while typing do not). */
+const priced = (v: string) => /^\d+(\.\d{1,2})?$/.test(v.trim()) && /[1-9]/.test(v);
+
+/** The answer of POST /fx-rate/convert. */
+interface Converted { values: (string | null)[]; rate: string; rate_date: string | null; is_today: boolean }
+/** The worked-out prices of the grades with one price only: id -> the missing price, plus the dollar rate used. */
+interface AutoPrices { usd: Map<string, string>; inr: Map<string, string>; rate: string; rate_date: string | null; is_today: boolean }
+
+/**
+ * Asks the API for the missing price of every grade that has only one: rupees to dollars for the grades with an INR price and no USD price,
+ * dollars to rupees the other way. null while there is nothing to convert; `noRate` when no dollar rate is saved.
+ */
+function useAutoPrices(list: { id: string; usd: string; inr: string }[]) {
+  const toUsd = list.filter((x) => priced(x.inr) && !x.usd.trim());
+  const toInr = list.filter((x) => priced(x.usd) && !x.inr.trim());
+  const key = useDebounced(JSON.stringify([toUsd.map((x) => [x.id, x.inr]), toInr.map((x) => [x.id, x.usd])]), 400);
+  return useQuery({
+    queryKey: ['fx-convert', 'daily-rates', key],
+    enabled: hasRoute('POST', '/fx-rate/convert') && (toUsd.length > 0 || toInr.length > 0),
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async (): Promise<AutoPrices | 'noRate'> => {
+      const [a, b] = JSON.parse(key) as [[string, string][], [string, string][]];
+      try {
+        const empty: Converted = { values: [], rate: '', rate_date: null, is_today: false };
+        const [u, i] = await Promise.all([
+          a.length ? api.post<Converted>('/fx-rate/convert', { from: 'INR', to: 'USD', values: a.map((x) => x[1]) }) : Promise.resolve(empty),
+          b.length ? api.post<Converted>('/fx-rate/convert', { from: 'USD', to: 'INR', values: b.map((x) => x[1]) }) : Promise.resolve(empty),
+        ]);
+        const head = a.length ? u : i;
+        return {
+          usd: new Map(a.map((x, n) => [x[0], u.values[n] ?? ''] as const).filter((x) => priced(x[1]))),
+          inr: new Map(b.map((x, n) => [x[0], i.values[n] ?? ''] as const).filter((x) => priced(x[1]))),
+          rate: head.rate, rate_date: head.rate_date, is_today: head.is_today,
+        };
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) return 'noRate';
+        throw e;
+      }
+    },
+  });
+}
 
 /** Sheet with the day-by-day rates of one grade. */
 function HistorySheet({ grade, onClose }: { grade: Product | null; onClose: () => void }) {
@@ -81,6 +128,30 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
 
   const value = (p: Product): Draft => edits[p.id] ?? draftOf(p);
   const set = (p: Product, patch: Partial<Draft>) => setEdits((cur) => ({ ...cur, [p.id]: { ...(cur[p.id] ?? draftOf(p)), ...patch } }));
+  // the worked-out price of each empty box (from the other price at today's dollar rate)
+  const autoQ = useAutoPrices(rows.map((p) => ({ id: p.id, ...value(p) })));
+  const auto = autoQ.data && autoQ.data !== 'noRate' ? autoQ.data : null;
+  const autoOf = (p: Product, k: keyof Draft): string | undefined => (auto && !value(p)[k].trim() ? auto[k].get(p.id) : undefined);
+  const fillable = rows.filter((p) => autoOf(p, 'usd') || autoOf(p, 'inr'));
+  const fillAll = () => {
+    setEdits((cur) => {
+      const next = { ...cur };
+      for (const p of fillable) {
+        const v = next[p.id] ?? draftOf(p);
+        next[p.id] = { usd: v.usd.trim() || autoOf(p, 'usd') || '', inr: v.inr.trim() || autoOf(p, 'inr') || '' };
+      }
+      return next;
+    });
+    toast(dp.filled(fillable.length));
+  };
+  /** Read-only view of one price: the saved one, else the worked-out one marked "≈" in grey. */
+  const readRate = (p: Product, k: keyof Draft) => {
+    const saved = k === 'usd' ? p.ref_rate_usd : p.ref_rate_inr;
+    const cur = k === 'usd' ? 'USD' : 'INR';
+    if (saved) return money(saved, cur);
+    const a = autoOf(p, k);
+    return a ? <span className="font-normal text-ink-muted" title={dp.autoTitle}>{dp.readAuto(money(a, cur))}</span> : money(saved, cur);
+  };
 
   async function save() {
     if (busy) return;
@@ -99,12 +170,15 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
   return (
     <section className={clsx('min-w-0', !embedded && 'card')} aria-labelledby="daily-rates-heading">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
-        <div><h2 id="daily-rates-heading" className="text-base font-bold tracking-tight text-ink md:text-[17px]">{s.dailyTitle}</h2><p className="max-w-2xl text-sm text-ink-muted">{s.dailySub}</p>{!isAdmin && <p className="mt-1 text-xs text-ink-muted">{s.dailyAdminOnly}</p>}</div>
+        <div><h2 id="daily-rates-heading" className="text-base font-bold tracking-tight text-ink md:text-[17px]">{s.dailyTitle}</h2><p className="max-w-2xl text-sm text-ink-muted">{s.dailySub}</p>{!isAdmin && <p className="mt-1 text-xs text-ink-muted">{s.dailyAdminOnly}</p>}
+          {auto && auto.rate && <p className={clsx('mt-1 max-w-2xl text-xs', auto.is_today ? 'text-ink-muted' : 'font-semibold text-warning-ink')}>{dp.note(auto.rate, auto.rate_date ? date(auto.rate_date) : '', auto.is_today)}</p>}
+          {autoQ.data === 'noRate' && <p className="mt-1 max-w-2xl text-xs font-semibold text-warning-ink">{dp.noRate}</p>}</div>
         <div className="flex flex-wrap gap-2">
           {hasRoute('GET', '/price-list') && LIVE_MODE && <Button variant="secondary" onClick={() => setListOpen(true)}>{s.priceListButton}</Button>}
         {isAdmin && (
           <>
             <Link to="/products/new" className="tap inline-flex items-center gap-2 rounded-lg border border-paprika bg-surface px-3 text-sm font-semibold text-paprika hover:bg-paprika-50"><Plus className="h-4 w-4" aria-hidden />{s.dailyAddProduct}</Link>
+            {fillable.length > 0 && <Button variant="secondary" disabled={busy} onClick={fillAll}>{dp.fill(fillable.length)}</Button>}
             <Button variant="ghost" disabled={changed.length === 0 || busy} onClick={() => setEdits({})}>{s.dailyDiscard}</Button>
             <Button loading={busy} disabled={changed.length === 0} onClick={() => void save()}>{s.dailySave(changed.length)}</Button>
           </>
@@ -148,9 +222,9 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
                         <label key={k} className="block min-w-0">
                           <span className="mb-1 block text-[12px] font-bold text-ink-muted">{k === 'usd' ? s.dailyUsd : s.dailyInr}</span>
                           {isAdmin
-                            ? <input inputMode="decimal" placeholder="0.00" value={v[k]} className={clsx(phoneInput, !v[k] && blank)}
+                            ? <input inputMode="decimal" placeholder={autoOf(p, k) ? dp.autoPlaceholder(autoOf(p, k)!) : '0.00'} title={autoOf(p, k) ? dp.autoTitle : undefined} value={v[k]} className={clsx(phoneInput, !v[k] && !autoOf(p, k) && blank)}
                                 onChange={(e) => { const x = e.target.value.replace(',', '.'); if (numberOk(x)) set(p, { [k]: x }); }} />
-                            : <span className="block break-words text-right text-base font-bold tabular-nums text-ink">{money(k === 'usd' ? p.ref_rate_usd : p.ref_rate_inr, k === 'usd' ? 'USD' : 'INR')}</span>}
+                            : <span className="block break-words text-right text-base font-bold tabular-nums text-ink">{readRate(p, k)}</span>}
                         </label>
                       ))}
                     </div>
@@ -191,9 +265,9 @@ export function DailyRates({ embedded }: { embedded?: boolean } = {}) {
                       {(['usd', 'inr'] as const).map((k) => (
                         <td key={k} className={clsx(CELL, 'text-right')}>
                           {isAdmin
-                            ? <input inputMode="decimal" placeholder="0.00" value={v[k]} aria-label={s.dailyRateAria(k === 'usd' ? s.dailyUsd : s.dailyInr, `${g.name} ${gradeLabel(p)}`)} className={clsx(input, !v[k] && blank)}
+                            ? <input inputMode="decimal" placeholder={autoOf(p, k) ? dp.autoPlaceholder(autoOf(p, k)!) : '0.00'} title={autoOf(p, k) ? dp.autoTitle : undefined} value={v[k]} aria-label={s.dailyRateAria(k === 'usd' ? s.dailyUsd : s.dailyInr, `${g.name} ${gradeLabel(p)}`)} className={clsx(input, !v[k] && !autoOf(p, k) && blank)}
                                 onChange={(e) => { const x = e.target.value.replace(',', '.'); if (numberOk(x)) set(p, { [k]: x }); }} />
-                            : <span className="tabular-nums">{money(k === 'usd' ? p.ref_rate_usd : p.ref_rate_inr, k === 'usd' ? 'USD' : 'INR')}</span>}
+                            : <span className="tabular-nums">{readRate(p, k)}</span>}
                         </td>
                       ))}
                       <td className={clsx(CELL, 'whitespace-nowrap text-ink-secondary')}>{p.rate_date ? date(p.rate_date) : s.dailyNever}</td>
