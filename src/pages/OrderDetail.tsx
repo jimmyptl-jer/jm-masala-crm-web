@@ -44,6 +44,7 @@ import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
 import { PiNotesCard } from '@/components/extras/PiNotesCard';
 import { RevisionCompare } from '@/components/quote/RevisionCompare';
 import { weights as wt } from '@/strings/weights';
+import { BuyerSpecEditor, cleanOverride } from '@/components/products/spec';
 import { OrderProfitability } from '@/components/profitability/OrderProfitability';
 
 const s = t.orders;
@@ -83,11 +84,10 @@ export default function OrderDetail() {
   const draft = pi.state === 'draft';
   // recorded from an existing document (its own printed number): marked with a chip, otherwise printed, sent and paid like any PI
   const external = !!(pi.external ?? o.external);
-  // an issued PI is never changed (owner, 23 Dec 2026): an administrator revises it (a new R<n>); never once a tax invoice was made from it
-  // a tax invoice (domestic) or an export invoice (export, 23 Dec 2026): the PI can no longer be revised, nor the order cancelled
+  // an issued PI is edited in place by an administrator (owner, 23 Dec 2026: same number, the earlier version kept in the edit history);
+  // never once a tax invoice (domestic) or an export invoice (export) was made from it, and then the order cannot be cancelled either
   const invoiced = o.invoice_no ?? o.invoice?.number ?? o.export_invoice_no ?? null;
   const revDraft = pi.revision_draft ?? null;
-  const nextRev = Math.max(...(pi.revisions ?? []).map((r) => r.revision), pi.revision ?? 0) + 1;
   const canRevise = isAdmin && !draft && !revDraft && !invoiced && o.status !== 'cancelled' && hasRoute('POST', `/orders/${PROBE_ID}/pi/revise`);
   const canMarkSent = sells && !draft && !pi.sent && o.status !== 'cancelled' && hasRoute('POST', `/orders/${PROBE_ID}/pi/mark-sent`);
   const canStage = canDispatch(role) && !draft && o.status !== 'cancelled' && hasRoute('PATCH', `/orders/${PROBE_ID}/pi/stage`);
@@ -193,20 +193,20 @@ export default function OrderDetail() {
               {!draft && seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/pdf`) && <Button variant="secondary" onClick={() => void api.download(`/orders/${id}/pi/pdf`, `${(pi.number ?? 'PI').replace(/[^A-Za-z0-9.-]+/g, '-')}.pdf`).catch((e) => toast(errorMessage(e), 'error'))}>{s.pdf}</Button>}
               {!draft && o.status !== 'cancelled' && sells && <Button variant="secondary" onClick={() => setConfirm('send')}>{s.sendPi}</Button>}
               {canMarkSent && <Button variant="secondary" onClick={() => setConfirm('markSent')}>{rv.markSent}</Button>}
-              {canRevise && <Button variant="secondary" onClick={() => setConfirm('revise')}>{rv.revisePi(nextRev)}</Button>}
+              {canRevise && <Button variant="secondary" onClick={() => setConfirm('revise')}>{rv.editPi}</Button>}
             </div>
             {isAdmin && !draft && invoiced && <p className="mt-2 text-xs text-ink-muted">{rv.piLockedInvoiced(invoiced)}</p>}
           </Card>
 
-          {/* the next revision while it is prepared: edited in the PI form, issued by an administrator as <PI number>-R<n> */}
+          {/* the open edit: changed in the PI form, saved ("Save changes") by an administrator with the same PI number */}
           {revDraft && seeMoney && <Card className="border-warning p-4 md:px-[22px] md:py-5">
-            <h2 className="text-base font-bold text-ink md:text-[17px]">{rv.draftTitle(revDraft.revision ?? nextRev)}</h2>
-            <p className="mt-1 text-sm text-ink-muted">{rv.draftNote(pi.number ?? '')} {rv.draftNumber(revDraft.number_on_issue)}</p>
+            <h2 className="text-base font-bold text-ink md:text-[17px]">{rv.draftTitle(pi.number ?? '')}</h2>
+            <p className="mt-1 text-sm text-ink-muted">{rv.draftNote(pi.number ?? '')}</p>
             <p className="mt-2 text-sm font-bold tabular-nums text-ink">{moneyShort(revDraft.grand_total, revDraft.currency)}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {sells && <Button variant="secondary" onClick={() => setEditRev(true)}>{rv.editDraft}</Button>}
-              {isAdmin && <Button onClick={() => setConfirm('issueRev')}>{rv.issueDraft(revDraft.revision ?? nextRev)}</Button>}
-              {isAdmin && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('discardRev')}>{rv.discardDraft}</Button>}
+              {isAdmin && <Button onClick={() => setConfirm('issueRev')}>{rv.saveChanges}</Button>}
+              {isAdmin && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('discardRev')}>{rv.cancelEdit}</Button>}
             </div>
           </Card>}
 
@@ -247,14 +247,15 @@ export default function OrderDetail() {
               </label>
             )}
           </Card>}
-          {/* every issued revision of the PI, each with its own print preview */}
+          {/* the edit history: the original and every saved edit (newest first) with what it changed, each with its own print preview */}
           {seeMoney && (pi.revisions?.length ?? 0) > 1 && <Card className="p-4 md:px-5 md:py-[18px]">
             <h2 className="mb-2 text-base font-bold text-ink">{rv.historyTitle}</h2>
-            <ol className="divide-y divide-line-soft">{[...(pi.revisions ?? [])].reverse().map((r) => (
+            <ol className="divide-y divide-line-soft">{(pi.revisions ?? []).map((r, i) => ({ r, i })).reverse().map(({ r, i }) => (
               <li key={r.revision} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13.5px]">
                 <div className="min-w-0">
-                  <div className="break-words font-bold text-ink">{r.number}{r.current ? ` · ${rv.current}` : ''}</div>
-                  <div className="mt-0.5 text-xs text-ink-muted">{rv.historyRow(r.issued_at ? date(r.issued_at) : '', r.issued_by_name ?? '')} · {moneyShort(r.grand_total, r.currency)}</div>
+                  <div className="break-words font-bold text-ink">{i === 0 ? rv.historyOriginal(r.issued_at ? dateTime(r.issued_at) : '', r.issued_by_name) : rv.historyEdit(i, r.issued_at ? dateTime(r.issued_at) : '', r.issued_by_name)}{r.current ? ` · ${rv.current}` : ''}</div>
+                  <div className="mt-0.5 text-xs text-ink-muted">{r.number} · {moneyShort(r.grand_total, r.currency)}</div>
+                  {i > 0 && (r.changes?.length ? <ul className="mt-1 list-disc pl-5 text-xs text-ink-secondary">{r.changes.map((c, k) => <li key={k}>{c}</li>)}</ul> : <p className="mt-1 text-xs text-ink-muted">{rv.noChanges}</p>)}
                 </div>
                 {piDoc && <Button variant="secondary" onClick={() => setPrintRev(r.revision)}><Printer className="h-4 w-4" aria-hidden />{rv.printRevision}</Button>}
               </li>
@@ -294,19 +295,19 @@ export default function OrderDetail() {
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}
       {editRev && revDraft && <EditPi order={o} rev={revDraft} onClose={() => setEditRev(false)} onSaved={() => { refresh(); toast(s.piSaved); setEditRev(false); }} />}
       {printing && piDoc && <LetterheadPrintSheet open onClose={() => setPrintRev(null)} title={printing.number ?? s.piTitle} docPath={`/orders/${id}/pi/revisions/${printing.revision}/document`} pdfPath={`/orders/${id}/pi/revisions/${printing.revision}/pdf`} fileName={printing.number ?? 'PI'} />}
-      <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : confirm === 'revise' ? rv.reviseTitle : confirm === 'issueRev' ? rv.issueDraftTitle(revDraft?.revision ?? nextRev) : confirm === 'discardRev' ? rv.discardTitle(revDraft?.revision ?? nextRev) : confirm === 'markSent' ? rv.markSentTitle : s.cancelTitle}
+      <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : confirm === 'revise' ? rv.editPiTitle : confirm === 'issueRev' ? rv.saveChangesTitle : confirm === 'discardRev' ? rv.cancelEditTitle : confirm === 'markSent' ? rv.markSentTitle : s.cancelTitle}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button>
           <Button className="flex-[2]" loading={act.isPending} onClick={() => {
             // the PI is issued even when its PDF could not be made: say so, the PDF is made again on Open PDF
             if (confirm === 'issue') act.mutate({ call: () => api.post(`/orders/${id}/pi/issue`, {}), msg: () => s.issued });
-            else if (confirm === 'revise') act.mutate({ call: () => api.post(`/orders/${id}/pi/revise`, {}), msg: () => rv.revising(nextRev) });
-            else if (confirm === 'issueRev') act.mutate({ call: () => api.post<OrderDetailT & { warnings?: string[] }>(`/orders/${id}/pi/issue`, {}), msg: (r: OrderDetailT & { warnings?: string[] }) => [rv.issued(r.pi.number ?? ''), ...(r.warnings ?? [])].join(' ') });
-            else if (confirm === 'discardRev') act.mutate({ call: () => api.del(`/orders/${id}/pi/draft`), msg: () => rv.discarded });
+            else if (confirm === 'revise') act.mutate({ call: () => api.post(`/orders/${id}/pi/revise`, {}), msg: () => rv.editing });
+            else if (confirm === 'issueRev') act.mutate({ call: () => api.post<OrderDetailT & { warnings?: string[] }>(`/orders/${id}/pi/issue`, {}), msg: (r: OrderDetailT & { warnings?: string[] }) => [rv.saved(r.pi.number ?? ''), ...(r.warnings ?? [])].join(' ') });
+            else if (confirm === 'discardRev') act.mutate({ call: () => api.del(`/orders/${id}/pi/draft`), msg: () => rv.cancelled });
             else if (confirm === 'markSent') act.mutate({ call: () => api.post(`/orders/${id}/pi/mark-sent`, {}), msg: () => rv.markedSent });
             else if (confirm === 'send') act.mutate({ call: () => api.post<{ to: string }>(`/orders/${id}/pi/send`, {}), msg: (r: { to: string }) => s.sent(r.to) });
             else act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: 'cancelled' }), msg: () => s.statusChanged });
           }}>{s.yes}</Button></div>}>
-        <p className="text-base text-fg-secondary">{confirm === 'issue' ? s.issueText : confirm === 'send' ? s.sendText(o.buyer_email ?? '') : confirm === 'revise' ? rv.reviseText(pi.number ?? '', nextRev) : confirm === 'issueRev' ? rv.issueDraftText(revDraft?.number_on_issue ?? '') : confirm === 'discardRev' ? rv.discardText : confirm === 'markSent' ? rv.markSentText(pi.number ?? '') : s.cancelText}</p>
+        <p className="text-base text-fg-secondary">{confirm === 'issue' ? s.issueText : confirm === 'send' ? s.sendText(o.buyer_email ?? '') : confirm === 'revise' ? rv.editPiText(pi.number ?? '') : confirm === 'issueRev' ? rv.saveChangesText(pi.number ?? '') : confirm === 'discardRev' ? rv.cancelEditText(pi.number ?? '') : confirm === 'markSent' ? rv.markSentText(pi.number ?? '') : s.cancelText}</p>
       </Sheet>
     </div>
   );
@@ -318,7 +319,7 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
   const domestic = order.type === 'domestic';
   const [f, setF] = useState({
     payment_terms: p.payment_terms ?? '', delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(p.tolerance_pct ?? order.tolerance_pct),
-    lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit })),
+    lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit, spec_override: l.spec_override ?? null, product_spec: l.product_spec })),
   });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -328,7 +329,7 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
       payment_terms: f.payment_terms.trim() || null, delivery_time: f.delivery_time.trim() || null, validity_days: p.validity_days,
       container_count: p.container_count, container_type: p.container_type, freight: f.freight || '0', insurance: domestic ? '0' : f.insurance || '0', discount: f.discount || '0', notes: f.notes.trim() || null,
       terms: p.terms, terms_template_id: p.terms_template_id ?? null, ...(f.tolerance.trim() ? { tolerance_pct: Number(f.tolerance) } : {}),
-      lines: f.lines.map((l) => ({ product_id: l.product_id, packing: l.packing.trim() || null, quantity: l.quantity, rate: l.rate, cost_rate: null })),
+      lines: f.lines.map((l) => ({ product_id: l.product_id, packing: l.packing.trim() || null, quantity: l.quantity, rate: l.rate, cost_rate: null, spec_override: cleanOverride(l.spec_override) })),
     }),
     onSuccess: onSaved,
     onError: (e) => { setError(errorMessage(e)); setFields((e as { fields?: Record<string, string> }).fields ?? {}); },
@@ -345,6 +346,8 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
               <Input label={s.rate} inputMode="decimal" value={l.rate} error={fields[`lines.${i}.rate`]} onChange={(e) => setLine(i, { rate: e.target.value })} />
               <Input label={s.packing} wrapperClassName="col-span-2 sm:col-span-1" value={l.packing} onChange={(e) => setLine(i, { packing: e.target.value })} />
             </div>
+            {/* the buyer's own specification for this line (owner, 23 Dec 2026): prints instead of the product value, even while Pending */}
+            <BuyerSpecEditor value={l.spec_override} product={l.product_spec} onChange={(next) => setLine(i, { spec_override: next })} />
           </div>
         ))}
         <Textarea label={s.payment} rows={2} value={f.payment_terms} error={fields.payment_terms} onChange={(e) => setF({ ...f, payment_terms: e.target.value })} />

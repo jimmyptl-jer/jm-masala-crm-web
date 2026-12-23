@@ -8,6 +8,8 @@
  * documents (see docs/PRODUCT-MODEL-PROPOSAL.md).
  * Roles (lib/roles.ts): warehouse gets no rates or GST from the API, so the rate and GST columns, the rates count and the Pricing tab are
  * left out for it (canSeeMoney).
+ * Quality specification tab (owner, 23 Dec 2026): each grade's parameters, internal source standard and Verified / Pending status (only a
+ * Verified grade prints them on quotations and PIs). Edit history tab: GET /products/:id/history per grade (ProductHistory).
  * Local state: the selected tab.
  */
 import clsx from 'clsx';
@@ -21,13 +23,17 @@ import { EmptyState, ErrorNote, Spinner } from '@/components/ui';
 import { date, money, qty } from '@/lib/format';
 import { useProducts } from '@/lib/hooks';
 import { canSeeMoney } from '@/lib/roles';
+import { hasRoute, PROBE_ID } from '@/lib/config';
+import { ProductHistory } from '@/components/products/ProductHistory';
+import { SPEC_PARAMS, SpecStatusChip, specStatusText } from '@/components/products/spec';
 import { t } from '@/strings';
+import { spec as ss } from '@/strings/spec';
 
 const s = t.products;
-type Tab = 'overview' | 'grades' | 'packaging' | 'pricing';
+type Tab = 'overview' | 'grades' | 'quality' | 'packaging' | 'pricing' | 'history';
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'overview', label: s.tabOverview }, { key: 'grades', label: s.tabGrades },
-  { key: 'packaging', label: s.tabPackaging }, { key: 'pricing', label: s.tabPricing },
+  { key: 'overview', label: s.tabOverview }, { key: 'grades', label: s.tabGrades }, { key: 'quality', label: ss.tabQuality },
+  { key: 'packaging', label: s.tabPackaging }, { key: 'pricing', label: s.tabPricing }, { key: 'history', label: ss.tabHistory },
 ];
 
 /** A titled card of the page. */
@@ -45,7 +51,8 @@ export default function ProductDetail() {
   const name = param ? decodeURIComponent(param) : '';
   const { isAdmin, role } = useAuth();
   const seeMoney = canSeeMoney(role);
-  const tabs = seeMoney ? TABS : TABS.filter((x) => x.key !== 'pricing');
+  const canHistory = hasRoute('GET', `/products/${PROBE_ID}/history`);
+  const tabs = TABS.filter((x) => (seeMoney || x.key !== 'pricing') && (canHistory || x.key !== 'history'));
   const [tab, setTab] = useState<Tab>('overview');
   const query = useProducts({ archived: 'all' });
   const g = useMemo(() => group((query.data ?? []).filter((p) => p.name === name))[0], [query.data, name]);
@@ -96,12 +103,43 @@ export default function ProductDetail() {
                 <td className="px-2 py-2.5 tabular-nums text-ink-secondary">{p.gst_rate == null ? '—' : `${qty(p.gst_rate)}%`}</td>
               </>}
               <td className="px-2 py-2.5">
-                <span className={clsx('rounded-md px-2 py-0.5 text-[11.5px] font-bold', p.archived ? 'bg-surface-muted text-ink-secondary' : p.status === 'draft' ? 'bg-warning-bg text-warning-ink' : 'bg-success-bg text-success-ink')}>{p.archived ? s.archivedBadge : p.status === 'draft' ? s.draftBadge : s.statusActive}</span>
+                <div className="flex flex-col items-start gap-1">
+                  <span className={clsx('rounded-md px-2 py-0.5 text-[11.5px] font-bold', p.archived ? 'bg-surface-muted text-ink-secondary' : p.status === 'draft' ? 'bg-warning-bg text-warning-ink' : 'bg-success-bg text-success-ink')}>{p.archived ? s.archivedBadge : p.status === 'draft' ? s.draftBadge : s.statusActive}</span>
+                  <SpecStatusChip status={p.spec_status} />
+                </div>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+
+  // the quality specification of every grade (owner, 23 Dec 2026): status, parameters and the internal source standard
+  const quality = (
+    <div className="grid gap-3 lg:grid-cols-2">
+      {g.rows.map((p) => (
+        <section key={p.id} className={clsx('rounded-xl border border-line bg-surface-muted p-3', p.archived && 'opacity-60')}>
+          <div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-sm font-bold text-ink">{p.grade ?? g.name}</h3><SpecStatusChip status={p.spec_status} /></div>
+          <p className="mt-0.5 text-xs text-ink-muted">{specStatusText(p)}</p>
+          {p.specification && <p className="mt-2 whitespace-pre-line text-sm text-ink-secondary">{p.specification}</p>}
+          <dl className="mt-2 grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+            {SPEC_PARAMS.map((k) => <div key={k} className="contents"><dt className="text-ink-muted">{ss.params[k]}</dt><dd className="break-words text-ink">{p[k] || ss.noValue}</dd></div>)}
+            <dt className="text-ink-muted">{ss.sourceStandard}</dt><dd className="break-words text-ink">{p.source_standard || ss.noValue}</dd>
+          </dl>
+        </section>
+      ))}
+    </div>
+  );
+
+  const history = (
+    <div className="space-y-4">
+      {g.rows.map((p) => (
+        <section key={p.id}>
+          <h3 className="mb-2 break-words text-sm font-bold text-ink">{p.grade ?? g.name}</h3>
+          <ProductHistory productId={p.id} />
+        </section>
+      ))}
     </div>
   );
 
@@ -194,6 +232,8 @@ export default function ProductDetail() {
         </div>
       )}
       {tab === 'grades' && <Panel title={s.gradesHeading} sub={s.gradesSub}>{gradesTable}</Panel>}
+      {tab === 'quality' && <Panel title={ss.specTitle} sub={ss.qualitySub}>{quality}</Panel>}
+      {tab === 'history' && canHistory && <Panel title={ss.historyTitle} sub={ss.historySub}>{history}</Panel>}
       {tab === 'packaging' && <Panel title={s.packagingHeading} sub={s.packagingSub}>{packagingList}</Panel>}
       {tab === 'pricing' && seeMoney && <Panel title={s.pricingHeading}>{pricing}</Panel>}
     </div>

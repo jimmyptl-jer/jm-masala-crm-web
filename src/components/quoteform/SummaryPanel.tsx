@@ -43,11 +43,12 @@ export interface CheckItem { label: string; ok: boolean }
  * @param props.busy - 'save' | 'issue' | null; the active button shows a spinner and both are disabled.
  * @param props.saveState - 'saved' | 'unsaved' | 'saving' | 'failed' | 'new' for the indicator under the buttons.
  * @param props.onFinalise / onPreview / onSave - the buttons.
+ * @param props.editing - the form edits an issued quote: the main button reads "Save changes" (it issues the edit, same number).
  */
-export function SummaryPanel({ calc, currency, type, pending, calcError, hasInput, qtyLine, checklist, showMargin, busy, saveState, onFinalise, onPreview, onSave }: {
+export function SummaryPanel({ calc, currency, type, pending, calcError, hasInput, qtyLine, checklist, showMargin, busy, saveState, onFinalise, onPreview, onSave, editing = false }: {
   calc: CalcResult | undefined; currency: Currency; type: QuoteType; pending: boolean; calcError: string | null; hasInput: boolean;
   qtyLine: string; checklist: CheckItem[]; showMargin: boolean; busy: 'save' | 'issue' | null; saveState: 'saved' | 'unsaved' | 'saving' | 'failed' | 'new';
-  onFinalise: () => void; onPreview: () => void; onSave: () => void;
+  onFinalise: () => void; onPreview: () => void; onSave: () => void; editing?: boolean;
 }) {
   const cur = calc?.currency ?? currency;
   const domestic = type === 'domestic';
@@ -101,7 +102,7 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
       </ul>
 
       <div className="mt-4 space-y-2">
-        <Button className="w-full" onClick={onFinalise} loading={busy === 'issue'} disabled={busy !== null || missing > 0}>{s.finaliseSend}</Button>
+        <Button className="w-full" onClick={onFinalise} loading={busy === 'issue'} disabled={busy !== null || missing > 0}>{editing ? s.saveChanges : s.finaliseSend}</Button>
         {missing > 0 && <p className="text-center text-sm text-ink-secondary">{s.completeItems(missing)}{': '}<span className="font-bold text-warning-ink">{checklist.filter((c) => !c.ok).map((c) => c.label).join(', ')}</span></p>}
         <Button variant="secondary" className="w-full" onClick={onSave} loading={busy === 'save'} disabled={busy !== null}>{s.saveDraft}</Button>
         <button type="button" onClick={onPreview} disabled={busy !== null} className="tap block w-full text-center text-sm font-bold text-paprika hover:underline disabled:opacity-50">{s.previewPdf}</button>

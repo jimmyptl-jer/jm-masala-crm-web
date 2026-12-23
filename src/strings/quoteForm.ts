@@ -2,7 +2,17 @@
 export const quoteForm = {
   newTitle: 'New quote',
   editTitle: 'Edit quote',
-  revisingSubtitle: (number: string) => `Working on ${number}`,
+  revisingSubtitle: (number: string) => `Editing ${number}. It keeps its number; the version before this edit stays in the edit history.`,
+  // editing an issued quote (owner, 23 Dec 2026: edit in place, same number, history kept)
+  saveChanges: 'Save changes',
+  savingChanges: 'Saving changes…',
+  changesSaved: 'Changes saved',
+  cancelEdit: 'Cancel edit',
+  cancelEditTitle: 'Cancel this edit?',
+  cancelEditText: (number: string) => `The changes are thrown away. ${number} stays as it was.`,
+  cancelEditYes: 'Yes, cancel the edit',
+  keepEditing: 'Keep editing',
+  editCancelled: 'Edit cancelled',
   loadFailed: 'Could not load this quote. Check your connection and try again.',
 
   // sections
@@ -108,8 +118,8 @@ export const quoteForm = {
   chargesOnly: 'Freight and insurance apply only to CIF and CFR quotes.',
 
   // notes
-  notes: 'Special notes',
-  notesHint: 'Printed on the quote under “Special notes”.',
+  notes: 'Internal notes',
+  notesHint: 'For your team only: never printed on the quote or PI, never e-mailed.',
 
   // totals bar
   subtotal: 'Subtotal',

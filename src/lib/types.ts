@@ -208,6 +208,14 @@ export interface BuyerDetail extends Buyer {
   };
 }
 
+/** The quality parameters of a grade (23 Dec 2026), in print order. */
+export type SpecParam = 'purity' | 'cleaning' | 'moisture' | 'foreign_matter' | 'broken_seeds' | 'colour' | 'volatile_oil' | 'mesh_size' | 'asta_shu' | 'microbiology';
+export type SpecStatus = 'verified' | 'pending';
+/** A buyer-specific specification on one quote or PI line: any parameter plus a note; prints even while the grade is Pending. */
+export type SpecOverride = Partial<Record<SpecParam | 'note', string>>;
+/** One saved create / edit / archive of a product (GET /products/:id/history, newest first). */
+export interface ProductHistoryEntry { id: string; at: string; by_name: string; action: 'created' | 'updated' | 'archived'; changes: { field: string; before: unknown; after: unknown }[] }
+
 /**
  * A catalogue product, from GET /products (list, wrapped as { data: Product[] }) and returned by
  * POST/PATCH /products and POST/DELETE /products/:id/image. Products are archived, never deleted (BR-12);
@@ -224,6 +232,20 @@ export interface Product {
   cleaning: string | null;
   purity: string | null;
   moisture: string | null;
+  /** The quality specification library (23 Dec 2026): the other parameters (free text, null = none) and the internal source standard (never printed). */
+  foreign_matter?: string | null;
+  broken_seeds?: string | null;
+  colour?: string | null;
+  volatile_oil?: string | null;
+  mesh_size?: string | null;
+  asta_shu?: string | null;
+  microbiology?: string | null;
+  source_standard?: string | null;
+  /** Only a Verified grade's specification and parameters print on a quotation or PI. Missing = pending. */
+  spec_status?: SpecStatus;
+  /** 'YYYY-MM-DD' and who last confirmed Verified (kept when it goes back to Pending). */
+  spec_verified_on?: string | null;
+  spec_verified_by_name?: string | null;
   /** HS code, used on export quotes. */
   hs_code: string | null;
   /** HSN code, used on domestic (GST) quotes. */
@@ -361,7 +383,9 @@ export interface QuoteLine {
    * The product details as they were when the quote was issued, or as they are now for a draft (BR-03).
    * `unit` is 'MT', 'KG' or 'QTL'; `gst_rate` is a decimal string.
    */
-  product: { id: string; name: string; grade: string | null; specification: string | null; hs_code: string | null; hsn_code: string | null; unit: string; gst_rate: string };
+  product: { id: string; name: string; grade: string | null; specification: string | null; hs_code: string | null; hsn_code: string | null; unit: string; gst_rate: string } & Partial<Record<SpecParam, string | null>> & { spec_status?: SpecStatus };
+  /** The buyer's own specification for this line (23 Dec 2026); null / absent = none. */
+  spec_override?: SpecOverride | null;
   /** Bags and weights stored with the line (API maths; absent on lines saved before 23 Dec 2026). */
   bags?: number | null;
   bag_kg?: string | null;
@@ -398,7 +422,9 @@ export interface Revision {
   external?: boolean;
   /** Revision number: 0 for the original. */
   revision: number;
-  /** Number printed for this revision (quote_no, plus '-R<n>' from revision 1); null until first issue. */
+  /** What this edit changed against the previous issued version, in plain sentences (API, since 23 Dec 2026); absent on the original and older edits. */
+  changes?: string[];
+  /** Number printed for this revision: the quote number (an edit keeps it since 23 Dec 2026; revisions issued before then carry '-R<n>'); null until first issue. */
   number: string | null;
   state: 'draft' | 'issued';
   currency: Currency;
@@ -564,7 +590,7 @@ export interface FxRate { rate: string | null; rate_date: string | null; updated
  * One line of the quote: `quantity` and `rate` are decimal strings; `cost_rate` is the optional internal
  * cost per unit.
  */
-export interface DraftLineInput { product_id: string; packing?: string | null; quantity: string; rate: string; cost_rate?: string | null }
+export interface DraftLineInput { product_id: string; packing?: string | null; quantity: string; rate: string; cost_rate?: string | null; spec_override?: SpecOverride | null }
 /**
  * The whole quote form as sent to POST /quotes, PUT /quotes/:id/draft (and POST /quotes/calculate, where
  * `buyer_id` may be left out). Omitted values are filled from the buyer and the settings defaults. Money
@@ -599,7 +625,7 @@ export interface DraftInput {
 export type RecordedQuoteStatus = 'sent' | 'negotiating' | 'won';
 /** Body of POST /quotes/record-existing (admin): the quote form plus the printed number, date and total; `terms` are the printed clauses, `terms_template_id` null. */
 export interface RecordQuoteInput extends DraftInput {
-  /** The number exactly as printed, e.g. 'JM/QT/2026/12/002'. */
+  /** The number exactly as printed on the outside document, e.g. 'JM/QT/2026/12/002' (kept as an earlier number; the CRM gives its own). */
   number: string;
   /** YYYY-MM-DD, not in the future. */
   issued_on: string;
@@ -1117,7 +1143,7 @@ export interface Dispatch {
   truck_no: string | null; driver_name: string | null; driver_phone: string | null; transporter: string | null; eway_bill_no: string | null; lr_no: string | null;
   weight_kg: string | null; lot: string | null; note: string | null; dispatched_on: string | null; dispatched_at: string | null; dispatched_by_name: string | null;
   updated_by_name: string; updated_at: string;
-  /** Delivery challan number (JM/DC/NNN/YY-YY) and date: null until the challan is first printed. */
+  /** Delivery challan number (JMDC/YY-YY/NNNN) and date: null until the challan is first printed. */
   challan_no?: string | null; challan_date?: string | null;
   files: Record<DispatchFileKind, { name: string; content_type: string; size: number; url: string } | null>;
   /** Corrections after dispatch, oldest first: the changed fields with their values before (POST /orders/:id/dispatch/correct). */
@@ -1140,7 +1166,7 @@ export interface DispatchChecks {
 }
 /** The shipment details of an export invoice (all optional; dates YYYY-MM-DD). */
 export interface ExportShipment { vessel: string | null; voyage: string | null; containers: string | null; seals: string | null; bl_no: string | null; bl_date: string | null; shipping_bill_no: string | null; shipping_bill_date: string | null; marks: string | null }
-/** The export (commercial) invoice JM/EXP/NNN/YY-YY (23 Dec 2026). Warehouse gets only number, date, shipment and edits (no amounts). */
+/** The export (commercial) invoice JMEX/YY-YY/NNNN (23 Dec 2026). Warehouse gets only number, date, shipment and edits (no amounts). */
 export interface ExportInvoiceT {
   number: string; date: string; issued_at: string; issued_by_name: string; currency?: string; gst_basis?: 'lut' | 'igst'; lut_number?: string | null; lut_valid_until?: string | null;
   grand_total?: string; igst_total?: string; value_with_igst?: string; shipment: ExportShipment;
@@ -1201,12 +1227,14 @@ export interface PiRevisionT {
   /** The quantity tolerance printed on this revision (absent from older answers: the order's). */
   tolerance_pct?: number;
   /** Bags and weights stored with each line (API maths; null on lines saved before 23 Dec 2026). Warehouse gets these too, never the rates. */
-  lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string; bags?: number | null; bag_kg?: string | null; net_weight_kg?: string | null; gross_weight_kg?: string | null }[];
+  lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string; bags?: number | null; bag_kg?: string | null; net_weight_kg?: string | null; gross_weight_kg?: string | null;
+    /** The buyer's own specification and the grade's parameters as saved on the line (23 Dec 2026). */
+    spec_override?: SpecOverride | null; product_spec?: Partial<Record<SpecParam, string | null>> & { spec_status?: SpecStatus } }[];
   /** Total bags, net and gross kilograms (bags and gross only when every line has them; absent on older answers). */
   weights?: WeightTotals | null;
 }
 /** One issued revision in the PI's history. */
-export interface PiRevisionRow { revision: number; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; grand_total: string; current: boolean }
+export interface PiRevisionRow { revision: number; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; grand_total: string; current: boolean; /** what this edit changed (since 23 Dec 2026); null on the original and older edits */ changes?: string[] | null }
 
 /** An order with its Proforma Invoice (GET /orders/:id): no cost, no margin. */
 export interface OrderDetailT {

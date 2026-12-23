@@ -36,14 +36,14 @@ export const quoteDetail = {
 
   // actions
   actions: 'Actions',
-  revise: 'Revise',
-  revised: 'Revision draft created',
-  continueDraft: 'Continue draft revision',
-  discardDraft: 'Discard',
-  discardTitle: (rev: number) => `Discard draft revision R${rev}?`,
-  discardHint: (number: string) => `The changes in this draft are thrown away. ${number} stays as it was issued, and you can start a new revision later.`,
-  discardConfirm: 'Yes, discard draft',
-  discarded: 'Draft revision discarded',
+  revise: 'Edit',
+  revised: 'Edit started',
+  continueDraft: 'Continue editing',
+  discardDraft: 'Cancel edit',
+  discardTitle: 'Cancel this edit?',
+  discardHint: (number: string) => `The changes are thrown away. ${number} stays as it was, and you can edit it again later.`,
+  discardConfirm: 'Yes, cancel the edit',
+  discarded: 'Edit cancelled',
   changeStatus: 'Change status',
   duplicate: 'Duplicate',
   downloadPdf: 'Download PDF',
@@ -59,11 +59,10 @@ export const quoteDetail = {
   logShort: 'Log',
 
   // revisions
-  revisionsLabel: 'Revisions',
-  revisionTab: (n: number) => `R${n}`,
+  revisionsLabel: 'Edit history',
   draftTag: 'Draft',
   issuedOn: (d: string, by: string | null) => (by ? `Issued ${d} by ${by}` : `Issued ${d}`),
-  revisionDraftNote: 'This revision is a draft. It is not numbered or sent until you issue it.',
+  revisionDraftNote: 'These changes are not saved yet. The quote stays as it was until you save them.',
   incoterm: 'Incoterm',
   portLoading: 'Port of loading',
   portDischarge: 'Port of discharge',
@@ -102,7 +101,7 @@ export const quoteDetail = {
   marginTotal: 'Total margin',
   marginPct: 'Margin %',
   marginIncomplete: 'Some items have no cost rate, so this margin is not complete.',
-  noMargin: 'No cost was entered for this revision.',
+  noMargin: 'No cost was entered for this version.',
 
   // PDF
   pdfTitle: 'PDF',
@@ -110,7 +109,7 @@ export const quoteDetail = {
   pdfFailed: 'Could not get the PDF link.',
   pdfOpen: 'Open PDF',
   pdfFrameTitle: (n: string) => `PDF of quote ${n}`,
-  pdfDraftHint: 'The PDF is available once the revision is issued.',
+  pdfDraftHint: 'The PDF of these changes is available once they are saved.',
 
   // share
   shareTitle: 'Share quote',
@@ -143,7 +142,7 @@ export const quoteDetail = {
   statusReopen: 'Reopen',
   statusReopenHint: 'Back to negotiating',
   statusAdminOnly: 'Only an admin can reopen a closed quote.',
-  statusExpired: 'This quote has expired. To continue, make a new revision.',
+  statusExpired: 'This quote has expired. To continue, edit it: saving the changes makes it valid again.',
   statusDraft: 'Issue the quote first. Status can change after it is sent.',
   statusLostReason: 'Why was it lost?',
   statusLostNote: 'Tell us more',

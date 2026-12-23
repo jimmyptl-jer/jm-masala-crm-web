@@ -128,6 +128,7 @@ const ROUTES: readonly Row[] = [
   ['*', '/journal', G.admin], ['*', '/journal/*', G.admin],
   ['GET', '/products', G.all], ['GET', '/products/:id', G.all],
   ['GET', '/products/:id/rate-history', G.sales], ['GET', '/products/:id/price-hints', G.sales],
+  ['GET', '/products/:id/history', G.all],
   ['*', '/products', G.admin], ['*', '/products/*', G.admin], ['PUT', '/daily-rates', G.admin],
   // recording a PI made outside the CRM, keeping its printed number: administrators only
   ['POST', '/orders/record-existing', G.admin],

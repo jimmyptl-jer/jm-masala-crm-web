@@ -174,6 +174,9 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const [goto, setGoto] = useState<string | null>(null);
   // the "Issue this quote" sheet (confirmation plus the Email / WhatsApp choice) is open
   const [issueOpen, setIssueOpen] = useState(false);
+  // the "Cancel edit" confirmation (editing an issued quote) is open, and its request is running
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   // which channels the server can send on itself; the others fall back to the Share sheet
   const channels = useSendChannels();
 
@@ -682,15 +685,15 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
         void qc.invalidateQueries({ queryKey: ['quote', id] });
         invalidateQuote(id);
         setIssueOpen(false);
-        if (choice === 'none') { toast(s.issued); setGoto(`/quotes/${id}`); return; }
-        if (!channels[choice]) { toast(t.send.issuedShareNext); setGoto(`/quotes/${id}?share=1`); return; }
+        if (choice === 'none') { toast(locked ? s.changesSaved : s.issued); setGoto(`/quotes/${id}`); return; }
+        if (!channels[choice]) { toast(locked ? t.send.savedShareNext : t.send.issuedShareNext); setGoto(`/quotes/${id}?share=1`); return; }
         try {
           const sent = await api.post<SendResult>(`/quotes/${id}/revisions/${res.current_revision ?? 0}/send`, { channel: choice, ...(note ? { note } : {}) });
           void qc.invalidateQueries({ queryKey: ['quote', id] });
-          toast(t.send.issuedAndSent(sent.to));
+          toast(locked ? t.send.savedAndSent(sent.to) : t.send.issuedAndSent(sent.to));
           setGoto(`/quotes/${id}`);
         } catch (e) {
-          toast(t.send.issuedSendFailed(errorMessage(e)), 'error');
+          toast(locked ? t.send.savedSendFailed(errorMessage(e)) : t.send.issuedSendFailed(errorMessage(e)), 'error');
           setGoto(`/quotes/${id}?share=1`);
         }
       } catch (e) {
@@ -699,6 +702,26 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
         toast(s.issueAfterSaveFailed, 'error');
       }
     } finally { busyRef.current = false; setBusy(null); }
+  };
+
+  /**
+   * "Cancel edit" confirmed (editing an issued quote): DELETE /quotes/:id/draft throws the open edit away; the quote stays exactly as it
+   * was issued. On success: refresh the caches, toast and go back to the quote page (the guard is disarmed first). On error: toast.
+   */
+  const cancelEdit = async () => {
+    if (!quoteId || busyRef.current) return;
+    busyRef.current = true;
+    setCancelling(true);
+    try {
+      await api.del(`/quotes/${quoteId}/draft`);
+      invalidateQuote(quoteId);
+      setDirty(false);
+      setCancelOpen(false);
+      toast(s.editCancelled);
+      setGoto(`/quotes/${quoteId}`);
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally { busyRef.current = false; setCancelling(false); }
   };
 
   // ---- render ---------------------------------------------------------------------------------
@@ -728,7 +751,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     product_id: errors[`lines.${i}.product_id`], packing: errors[`lines.${i}.packing`], quantity: errors[`lines.${i}.quantity`],
     rate: errors[`lines.${i}.rate`], cost_rate: errors[`lines.${i}.cost_rate`],
   });
-  // printed number of the quote being revised (e.g. QT/26-27/0042-R1), shown as the page subtitle
+  // the quote's number while an issued quote is edited (an edit keeps it), shown as the page subtitle
   const revNumber = detail?.number ?? detail?.quote_no ?? null;
   // save indicator, shared by the top bar and the summary panel
   const saveState = busy === 'save' || autosaving ? 'saving' : autoFailed && dirty ? 'failed' : dirty ? 'unsaved' : (quoteId ?? createdId.current) ? 'saved' : 'new';
@@ -762,6 +785,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
         </div>
         <StatusBadge status={detail?.status ?? 'draft'} display={detail?.display_status} />
         <span className={clsx('ml-auto text-sm', saveState === 'failed' ? 'text-danger-ink' : 'text-ink-muted')} role="status">{saveText}</span>
+        {locked && hasRoute('DELETE', `/quotes/${PROBE_ID}/draft`) && <Button variant="secondary" onClick={() => setCancelOpen(true)} disabled={busy !== null || cancelling}>{s.cancelEdit}</Button>}
       </div>
       {formError && <div className="mb-4"><ErrorNote error={formError} /></div>}
 
@@ -951,7 +975,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
           <SummaryPanel
             calc={calc} currency={currency} type={form.type} pending={calcPending} calcError={calcError} hasInput={!!calcInput}
             qtyLine={qtyLine} checklist={checklist} showMargin={showCost} busy={busy} saveState={saveState}
-            onFinalise={onIssue} onPreview={() => void onPreview()} onSave={() => void onSave()}
+            onFinalise={onIssue} onPreview={() => void onPreview()} onSave={() => void onSave()} editing={locked}
           />
         </aside>
       </div>
@@ -960,7 +984,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
       {/* totals and buttons are fixed to the bottom of the viewport: see TotalsBar */}
       <div className="md:hidden"><TotalsBar
         calc={calc} currency={currency} type={form.type} pending={calcPending} calcError={calcError} hasInput={!!calcInput}
-        busy={busy} onSave={() => void onSave()} onIssue={onIssue} blocked={checklist.find((c) => !c.ok)?.label}
+        busy={busy} onSave={() => void onSave()} onIssue={onIssue} blocked={checklist.find((c) => !c.ok)?.label} editing={locked}
       /></div>
 
       {/* Preview PDF: the quotation document on the letterhead */}
@@ -971,7 +995,20 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
       </Sheet>
 
       {/* Issue sheet: confirm, and choose Email / WhatsApp / don't send */}
-      <IssueSheet open={issueOpen} onClose={() => setIssueOpen(false)} buyer={buyer} busy={busy === 'issue'} onConfirm={(c, n) => void issueAndSend(c, n)} />
+      <IssueSheet open={issueOpen} onClose={() => setIssueOpen(false)} buyer={buyer} busy={busy === 'issue'} onConfirm={(c, n) => void issueAndSend(c, n)} editing={locked} />
+
+      {/* Cancel edit (editing an issued quote): confirm, then throw the open edit away */}
+      <Sheet
+        open={cancelOpen} onClose={() => setCancelOpen(false)} title={s.cancelEditTitle}
+        footer={
+          <div className="flex gap-2">
+            <Button variant="secondary" className="flex-1" onClick={() => setCancelOpen(false)} disabled={cancelling}>{s.keepEditing}</Button>
+            <Button variant="danger" className="flex-[2]" loading={cancelling} onClick={() => void cancelEdit()}>{s.cancelEditYes}</Button>
+          </div>
+        }
+      >
+        <p className="text-base text-ink-secondary">{s.cancelEditText(revNumber ?? '')}</p>
+      </Sheet>
 
       {/* quick-add buyer: on save the new buyer is remembered locally and selected right away */}
       <Sheet wide open={addBuyerOpen} onClose={() => setAddBuyerOpen(false)} title={s.addBuyerTitle}>

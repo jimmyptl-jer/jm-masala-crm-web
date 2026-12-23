@@ -1,31 +1,34 @@
-// Strings for revisions of issued quotations and Proforma Invoices (owner, 23 Dec 2026: revisions only; an issued document is never
-// changed, a change is a new revision and the earlier one is kept). Also the PI's own status controls on the deal page.
+// Strings for editing issued quotations and Proforma Invoices (owner, 23 Dec 2026, replacing that morning's "revisions only": "add the
+// edit option on all, and just capture the edit history"). An edit keeps the number, nothing on the PDF marks it, and every earlier
+// version is kept in the edit history with what changed. Also the PI's own status controls on the deal page.
 export const revisions = {
   // quotes
-  revise: (n: number) => `Revise (new R${n})`,
+  edit: 'Edit',
   // the PI on the deal page
-  revisePi: (n: number) => `Revise PI (new R${n})`,
-  reviseTitle: 'Revise this Proforma Invoice?',
-  reviseText: (no: string, n: number) => `A draft R${n} is made from ${no}. ${no} stays as it is and is kept in the history. Payments stay on the order.`,
-  reviseYes: 'Yes, start the revision',
-  revising: (n: number) => `Revision R${n} started. Change it, then issue it.`,
-  piLockedInvoiced: (inv: string) => `${inv.startsWith('JM/EXP/') ? 'The export invoice' : 'The tax invoice'} ${inv} was made from this PI, so it can no longer be revised.`,
-  draftTitle: (n: number) => `Revision R${n} (draft)`,
-  draftNote: (no: string) => `Being prepared. ${no} stays in force until this revision is issued.`,
-  draftNumber: (no: string) => `Will be numbered ${no}`,
-  editDraft: 'Edit revision',
-  issueDraft: (n: number) => `Issue R${n}`,
-  issueDraftTitle: (n: number) => `Issue revision R${n}?`,
-  issueDraftText: (no: string) => `It is numbered ${no} and frozen. The earlier PI stays in the history; payments stay on the order and the balance follows the new total.`,
-  issued: (no: string) => `${no} issued`,
-  discardDraft: 'Discard revision',
-  discardTitle: (n: number) => `Discard revision R${n}?`,
-  discardText: 'The draft is thrown away. The issued PI does not change.',
-  discarded: 'Revision discarded',
-  previewDraft: 'Preview revision',
-  // history
-  historyTitle: 'PI revisions',
-  historyRow: (when: string, by: string) => `${when}${by ? ` · ${by}` : ''}`,
+  editPi: 'Edit PI',
+  editPiTitle: 'Edit this Proforma Invoice?',
+  editPiText: (no: string) => `An editable copy of ${no} is opened. ${no} stays in force until you save the changes; it keeps its number and the version before the edit is kept in the edit history. Payments stay on the order.`,
+  editPiYes: 'Yes, edit it',
+  editing: 'Edit started. Make the changes, then save them.',
+  piLockedInvoiced: (inv: string) => `${/^JM(EX\/|\/EXP\/)/.test(inv) ? 'The export invoice' : 'The tax invoice'} ${inv} was made from this PI, so it can no longer be edited.`,
+  draftTitle: (no: string) => `Editing ${no}`,
+  draftNote: (no: string) => `${no} stays in force until you save the changes. It keeps its number.`,
+  editDraft: 'Change the PI',
+  saveChanges: 'Save changes',
+  saveChangesTitle: 'Save the changes?',
+  saveChangesText: (no: string) => `${no} is updated and frozen with the same number. The version before the edit stays in the edit history; payments stay on the order and the balance follows the new total.`,
+  saved: (no: string) => `${no} saved`,
+  cancelEdit: 'Cancel edit',
+  cancelEditTitle: 'Cancel this edit?',
+  cancelEditText: (no: string) => `The changes are thrown away. ${no} stays as it was.`,
+  cancelled: 'Edit cancelled',
+  previewDraft: 'Preview the changes',
+  // the edit history (quotes and PIs)
+  historyTitle: 'Edit history',
+  historyOriginal: (when: string, by: string | null) => `Original — issued ${when}${by ? ` by ${by}` : ''}`,
+  historyEdit: (n: number, when: string, by: string | null) => `Edit ${n} — ${when}${by ? ` by ${by}` : ''}`,
+  openEdit: (n: number) => `Edit ${n} (not saved yet)`,
+  noChanges: 'No changes recorded.',
   current: 'Current',
   printRevision: 'Print / PDF',
   // the PI's own status

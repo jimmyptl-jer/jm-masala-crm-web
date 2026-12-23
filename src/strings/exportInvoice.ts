@@ -1,4 +1,4 @@
-// Strings for the Export invoice card on the order (Deal) page of an export order: the export (commercial) invoice JM/EXP/NNN/YY-YY and its
+// Strings for the Export invoice card on the order (Deal) page of an export order: the export (commercial) invoice JMEX/YY-YY/NNNN and its
 // packing list (23 Dec 2026). Every amount and check comes from the API.
 export const exportInvoice = {
   title: 'Export invoice',
@@ -18,7 +18,7 @@ export const exportInvoice = {
   printInvoice: 'Print / PDF invoice', printPacking: 'Print / PDF packing list',
   previewTitle: 'Export invoice preview (draft)', previewPackingTitle: 'Packing list preview (draft)',
   makeTitle: 'Make the export invoice?',
-  makeText: 'It is numbered like JM/EXP/001/26-27 and dated today, copies the PI lines, rates, freight, insurance and total exactly, and cannot be changed or deleted afterwards. The shipment details below are optional and can be corrected later with a reason.',
+  makeText: 'It is numbered like JMEX/26-27/0001 and dated today, copies the PI lines, rates, freight, insurance and total exactly, and cannot be changed or deleted afterwards. The shipment details below are optional and can be corrected later with a reason.',
   made: (n: string) => `Export invoice ${n} made`,
   shipment: 'Shipment details', shipmentHint: 'Optional. Printed on the invoice and the packing list.',
   editShipment: 'Edit shipment details', editTitle: 'Correct the shipment details', editSave: 'Save correction',

@@ -3,7 +3,7 @@
  * Invoices are two separate modules). One row per order whose PI has a number (issued or recorded): PI number, buyer, PI date, grand
  * total, the PI's own status (`pi_status` from the API: Draft … Completed, Cancelled; the deal status while an older API leaves it out)
  * and a "Recorded" chip for one recorded from an existing document. A row opens the deal page `/orders/:id`, which shows the PI with
- * Print (letterhead paper included), Send and its revisions. Administrators also get "Record existing PI" (`/orders/record`).
+ * Print (letterhead paper included), Send and its edit history. Administrators also get "Record existing PI" (`/orders/record`).
  * API: GET /orders?has_pi=1&q&limit&offset (react-query infinite key ['orders', 'pis', filters], so any order change refreshes it).
  * Filters live in the URL: ?q= (PI, order or quote number, or the buyer's name; matched by the API) and ?status= (a `pi_status`, sent to
  * the API as `pi_status=`, which works it out and pages the result).

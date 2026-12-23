@@ -1,5 +1,5 @@
 /**
- * "Compare revisions": the prices of two revisions of a quotation (or of an order's PI) side by side, with up / down markers. Closed until
+ * "Compare versions": the prices of two versions in the edit history of a quotation (or of an order's PI) side by side, with up / down markers. Closed until
  * "Compare prices" is pressed; then it loads GET /quotes/:id/compare (or GET /orders/:id/pi/compare) with `from` and `to`, which default to
  * the previous issued revision and the latest one. Every figure, change and percent comes from the API (nothing is calculated here); the
  * margin row is in the answer for administrators only. Shown only when there are two revisions or more and the route is live.
@@ -52,7 +52,8 @@ export function RevisionCompare({ base, revisions }: { base: string; revisions: 
   const c = q.data;
   const cur = c?.to.currency ?? '';
   const sorted = [...revisions].sort((a, b) => a.revision - b.revision);
-  const label = (r: RevOption) => w.revLabel(r.revision, r.number, r.state === 'draft');
+  // "Original", "Edit 1", "Edit 2" ... by place in the history (a PI's revision counter can skip numbers)
+  const label = (r: RevOption) => w.revLabel(sorted.indexOf(r), r.number, r.state === 'draft');
   const fromValue = from !== '' ? from : c?.from.revision ?? '';
   const toValue = to !== '' ? to : c?.to.revision ?? '';
 

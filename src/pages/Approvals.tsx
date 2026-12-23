@@ -32,7 +32,7 @@ type Item = { key: string; kind: 'quote'; row: ApprovalRow } | { key: string; ki
 
 /** A short "1 Dec 2026, 10:42" for when it was sent. */
 const when = (iso: string) => `${date(iso)}, ${new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`;
-const label = (r: ApprovalRow) => (r.draft && r.draft.revision > 0 ? `${r.quote_no ?? ''} ${a.revision(r.draft.revision)}`.trim() : a.draft);
+const label = (r: ApprovalRow) => (r.draft && r.draft.revision > 0 ? `${a.edit} ${r.quote_no ?? ''}`.trim() : a.draft);
 const total = (r: ApprovalRow) => moneyShort(r.draft?.grand_total ?? r.grand_total, r.draft?.currency ?? r.currency);
 
 /**

@@ -27,6 +27,8 @@
  * @param props.errors - messages to show under this line's inputs.
  * @param props.canRemove - whether the trash button is shown.
  * @param props.onChange / onProduct / onDuplicate / onRemove - see above.
+ * Buyer specification (owner, 23 Dec 2026): the "Buyer specification" expander (components/products/spec.tsx) edits `line.spec_override`; the
+ * grade's Verified / Pending chip shows whether its own values will print.
  * Local state: none (all state lives in QuoteForm); the Specifications section is a native <details>.
  */
 import clsx from 'clsx';
@@ -39,12 +41,14 @@ import { isOtherPacking, OTHER, type LineState } from './model';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { PriceHintChips } from './PriceHintChips';
 import { LineWeights } from './LineWeights';
+import { BuyerSpecEditor, SpecStatusChip } from '@/components/products/spec';
+import { spec as ss } from '@/strings/spec';
 
 // all words for the quote form come from strings/quoteForm.ts
 const s = t.quoteForm;
 
 // error text per input of a line (undefined = no error); built from `errors['lines.<i>.<field>']`
-export interface LineErrors { product_id?: string; packing?: string; quantity?: string; rate?: string; cost_rate?: string }
+export interface LineErrors { product_id?: string; packing?: string; quantity?: string; rate?: string; cost_rate?: string; spec_override?: Record<string, string | undefined> }
 
 /** One small specification chip ("Purity: 99% min"). */
 const Chip = ({ children }: { children: string }) => <span className="inline-flex h-6 items-center rounded-full border border-line bg-surface-muted px-2.5 text-xs font-bold text-ink-secondary">{children}</span>;
@@ -160,13 +164,16 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
 
       {product && (
         <div className="mt-3 rounded-lg bg-surface-muted p-3">
-          <p className="mb-1.5 text-sm font-bold text-ink">{s.selectedSpecs}</p>
+          <p className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">{s.selectedSpecs}<SpecStatusChip status={product.spec_status} /></p>
+          {product.spec_status !== 'verified' && <p className="mb-1.5 text-xs text-ink-muted">{ss.productPending}</p>}
           {specs.length > 0 ? <div className="flex flex-wrap gap-1.5">{specs.map((x) => <Chip key={x}>{x}</Chip>)}</div> : <p className="text-sm text-ink-muted">{s.noGradeSpecs}</p>}
           <details className="group mt-2">
             <summary className="cursor-pointer text-sm font-bold text-paprika hover:underline">{s.specsToggle}</summary>
             <p className="mt-1.5 whitespace-pre-line text-sm text-ink-secondary">{product.specification || s.noSpecText}</p>
             <p className="mt-1 text-xs text-ink-muted">{s.specsSnapshotNote}</p>
           </details>
+          {/* the buyer's own specification for this line (owner, 23 Dec 2026): prints instead of the product value, even while Pending */}
+          <BuyerSpecEditor value={line.spec_override} product={product} onChange={(next) => onChange({ spec_override: next })} errors={errors.spec_override} />
         </div>
       )}
 

@@ -28,6 +28,8 @@ import type { Product } from '@/lib/types';
 import { APPROVED_PRODUCT_NAMES, isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
 import { weights as sw } from '@/strings/weights';
+import { spec as ss } from '@/strings/spec';
+import { MORE_SPEC_PARAMS, SpecStatusChip, specStatusText } from './spec';
 
 const s = t.products;
 const UNITS: Product['unit'][] = ['MT', 'KG', 'QTL'];
@@ -50,7 +52,27 @@ interface GradeRow {
   ref_rate_usd: string;
   ref_rate_inr: string;
   archived: boolean;
+  /** The quality specification library (owner, 23 Dec 2026): the other parameters and the internal source standard, as text. */
+  foreign_matter: string;
+  broken_seeds: string;
+  colour: string;
+  volatile_oil: string;
+  mesh_size: string;
+  asta_shu: string;
+  microbiology: string;
+  source_standard: string;
+  /** The "Specification verified" box; it clears itself when a specification field changes, so a change is confirmed again. */
+  verified: boolean;
+  /** The grade was Verified when the form opened and a specification field has changed since (shows "tick again"). */
+  reverify: boolean;
+  /** As saved: status, date and who (for the status line). */
+  saved?: Pick<Product, 'spec_status' | 'spec_verified_on' | 'spec_verified_by_name'>;
 }
+
+/** The row fields whose change sends a Verified specification back to Pending (the API's SPEC_FIELDS). */
+const SPEC_KEYS = ['grade', 'specification', 'cleaning', 'purity', 'moisture', ...MORE_SPEC_PARAMS, 'source_standard'] as const;
+type MoreKey = (typeof MORE_SPEC_PARAMS)[number] | 'source_standard';
+const blankMore = (): Record<MoreKey, string> => ({ foreign_matter: '', broken_seeds: '', colour: '', volatile_oil: '', mesh_size: '', asta_shu: '', microbiology: '', source_standard: '' });
 
 /** Kg per bag and empty bag kg of one packing option, as text ('' = not known). */
 interface BagW { bag_kg: string; tare_kg: string }
@@ -61,12 +83,14 @@ let counter = 0;
 const newKey = () => `g${++counter}`;
 const blankGrade = (): GradeRow => ({
   key: newKey(), grade: '', cleaning: '', purity: '', moisture: '', specification: '',
-  gst_rate: '0', unit: 'MT', ref_rate_usd: '', ref_rate_inr: '', archived: false,
+  gst_rate: '0', unit: 'MT', ref_rate_usd: '', ref_rate_inr: '', archived: false, ...blankMore(), verified: false, reverify: false,
 });
 const fromProduct = (p: Product): GradeRow => ({
   key: newKey(), id: p.id, grade: p.grade ?? '', cleaning: p.cleaning ?? '', purity: p.purity ?? '', moisture: p.moisture ?? '',
   specification: p.specification ?? '', gst_rate: p.gst_rate ?? '', unit: p.unit,
   ref_rate_usd: p.ref_rate_usd ?? '', ref_rate_inr: p.ref_rate_inr ?? '', archived: p.archived,
+  ...(Object.fromEntries((Object.keys(blankMore()) as MoreKey[]).map((k) => [k, p[k] ?? ''])) as Record<MoreKey, string>),
+  verified: p.spec_status === 'verified', reverify: false, saved: { spec_status: p.spec_status, spec_verified_on: p.spec_verified_on, spec_verified_by_name: p.spec_verified_by_name },
 });
 
 /** The sections of the form, in the order of the step list on the left. */
@@ -186,7 +210,12 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     }
   };
 
-  const setGrade = (key: string, patch: Partial<GradeRow>) => setGrades((rows) => rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  // a change to a specification field clears "Specification verified" (owner, 23 Dec 2026): the new values are confirmed by ticking it again
+  const setGrade = (key: string, patch: Partial<GradeRow>) => setGrades((rows) => rows.map((r) => {
+    if (r.key !== key) return r;
+    const specEdit = SPEC_KEYS.some((k) => k in patch && patch[k] !== r[k]);
+    return specEdit && r.verified && patch.verified === undefined ? { ...r, ...patch, verified: false, reverify: r.saved?.spec_status === 'verified' } : { ...r, ...patch, ...(patch.verified ? { reverify: false } : {}) };
+  }));
   const removeUnsaved = (key: string) => setGrades((rows) => rows.filter((r) => r.key !== key));
   const err = (key: string, field: string) => errors[`${key}.${field}`];
   const setPack = (i: number, v: string) => setPacking((x) => x.map((p, j) => (j === i ? v : p)));
@@ -210,6 +239,8 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
     packing_weights: packing.map((p, i) => ({ packing: p.trim(), bag_kg: bagW[i]?.bag_kg || null, tare_kg: bagW[i]?.tare_kg || null })).filter((w) => w.packing),
     ref_rate_usd: r.ref_rate_usd || null,
     ref_rate_inr: r.ref_rate_inr || null,
+    ...Object.fromEntries((Object.keys(blankMore()) as MoreKey[]).map((k) => [k, r[k].trim() || null])),
+    spec_status: r.verified ? 'verified' : 'pending',
   });
 
   /**
@@ -252,6 +283,7 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
       }
       await qc.invalidateQueries({ queryKey: ['products'] });
       void qc.invalidateQueries({ queryKey: ['rate-history'] });
+      void qc.invalidateQueries({ queryKey: ['product-history'] });
       toast(editing ? s.updated : s.created);
       onSaved();
     } catch (e) {
@@ -455,6 +487,37 @@ function Editor({ existing, editing, qc, toast, onSaved, onCancel }: {
   );
 }
 
+/**
+ * The grade's quality specification (owner, 23 Dec 2026): the other parameters, the internal source standard and "Specification verified"
+ * with its status line. Purity, cleaning and moisture stay in the grades table above. Open when the grade has a value here or needs ticking again.
+ */
+function QualitySection({ r, err, onChange }: { r: GradeRow; err: (field: string) => string | undefined; onChange: (p: Partial<GradeRow>) => void }) {
+  const filled = MORE_SPEC_PARAMS.some((k) => r[k].trim()) || !!r.source_standard.trim();
+  const status = r.verified ? (r.saved?.spec_status === 'verified' && !r.reverify ? specStatusText(r.saved) : ss.verified) : r.saved ? specStatusText({ ...r.saved, spec_status: 'pending' }) : ss.pendingPrints;
+  return (
+    <details className="group mt-2 rounded-lg border border-line bg-surface p-3" open={filled || r.reverify || undefined}>
+      <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm font-bold text-ink">
+        {ss.sectionTitle(r.grade.trim() || s.untitledGrade)}<SpecStatusChip status={r.verified ? 'verified' : 'pending'} />
+      </summary>
+      <p className="mt-1 text-xs text-ink-muted">{ss.sectionHint}</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {MORE_SPEC_PARAMS.map((k) => (
+          <Input key={k} label={ss.params[k]} optional value={r[k]} maxLength={k === 'microbiology' ? 1000 : 200} autoComplete="off" error={err(k)} onChange={(e) => onChange({ [k]: e.target.value })} />
+        ))}
+        <Input label={ss.sourceStandard} optional wrapperClassName="sm:col-span-2 lg:col-span-4" value={r.source_standard} maxLength={300} autoComplete="off" hint={ss.sourceStandardHint} error={err('source_standard')}
+          onChange={(e) => onChange({ source_standard: e.target.value })} />
+      </div>
+      <label className="mt-3 flex items-start gap-2 text-sm font-semibold text-ink">
+        <input type="checkbox" checked={r.verified} onChange={(e) => onChange({ verified: e.target.checked })} className="mt-0.5 h-4 w-4 accent-paprika" />
+        <span>{ss.verifiedLabel}<span className="block text-xs font-normal text-ink-muted">{ss.verifiedHint}</span></span>
+      </label>
+      {r.reverify && <p role="status" className="mt-1 text-xs font-semibold text-warning-ink">{ss.changedNeedsVerify}</p>}
+      <p className="mt-1 text-xs text-ink-secondary">{status}</p>
+      {err('spec_status') && <p role="alert" className="text-xs text-red-700">{err('spec_status')}</p>}
+    </details>
+  );
+}
+
 /** Two table rows for one grade: its short fields, then its specification text across the full width. */
 function GradeTableRow({ r, n, err, onChange, onRemove, onDelete, busy }: {
   r: GradeRow; n: number; err: (field: string) => string | undefined; onChange: (p: Partial<GradeRow>) => void; onRemove?: () => void; onDelete?: () => void; busy?: boolean;
@@ -505,6 +568,7 @@ function GradeTableRow({ r, n, err, onChange, onRemove, onDelete, busy }: {
         <td colSpan={10} className="px-1 pb-2">
           <Textarea rows={2} label={`${s.specification} · ${r.grade.trim() || s.untitledGrade}`} optional placeholder={s.specificationPlaceholder} value={r.specification}
             onChange={(e) => onChange({ specification: e.target.value })} error={err('specification')} />
+          <QualitySection r={r} err={err} onChange={onChange} />
         </td>
       </tr>
     </>

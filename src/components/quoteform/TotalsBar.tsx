@@ -42,9 +42,10 @@ const isZero = (v: string) => /^-?0*\.?0*$/.test(v);
  * @param props.onIssue - Issue clicked (the parent asks for confirmation).
  * @param props.blocked - the first checklist item still missing (for example "Every line has a rate"); while set, Issue is
  *   disabled and the reason is shown above the buttons.
+ * @param props.editing - the form edits an issued quote: the main button reads "Save changes" (it issues the edit, same number).
  * Local state: none.
  */
-export function TotalsBar({ calc, currency, type, pending, calcError, hasInput, busy, onSave, onIssue, blocked }: {
+export function TotalsBar({ calc, currency, type, pending, calcError, hasInput, busy, onSave, onIssue, blocked, editing = false }: {
   calc: CalcResult | undefined;
   currency: Currency;
   type: QuoteType;
@@ -55,6 +56,7 @@ export function TotalsBar({ calc, currency, type, pending, calcError, hasInput, 
   onSave: () => void;
   onIssue: () => void;
   blocked?: string;
+  editing?: boolean;
 }) {
   // GST and round-off lines exist only on domestic quotes
   const domestic = type === 'domestic';
@@ -86,7 +88,7 @@ export function TotalsBar({ calc, currency, type, pending, calcError, hasInput, 
         {blocked && <p id="issue-blocked" className="mt-1 break-words text-xs font-bold text-warning-ink">{s.issueBlocked(blocked)}</p>}
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Button variant="secondary" onClick={onSave} loading={busy === 'save'} disabled={busy !== null}>{busy === 'save' ? s.savingDraft : s.saveDraft}</Button>
-          <Button onClick={onIssue} loading={busy === 'issue'} disabled={busy !== null || !!blocked} aria-describedby={blocked ? 'issue-blocked' : undefined}>{busy === 'issue' ? s.issuing : s.issue}</Button>
+          <Button onClick={onIssue} loading={busy === 'issue'} disabled={busy !== null || !!blocked} aria-describedby={blocked ? 'issue-blocked' : undefined}>{busy === 'issue' ? (editing ? s.savingChanges : s.issuing) : editing ? s.saveChanges : s.issue}</Button>
         </div>
       </div>
     </div>

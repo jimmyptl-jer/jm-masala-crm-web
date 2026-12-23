@@ -28,15 +28,17 @@ function remembered(): SendChoice {
  * @param props.buyer — the quote's buyer, to show where the quote would go and to disable options without a contact.
  * @param props.busy — true while the parent is saving / issuing / sending: buttons are disabled and show a spinner.
  * @param props.onConfirm — called with the final choice and the trimmed note ('' when empty or not sending).
+ * @param props.editing — saving an edit of an issued quote (same number, the earlier version kept): the title, warning and buttons say so.
  * Local state: `choice` (starts at the remembered one), `note`. The sheet unmounts when closed, so it always
  * starts fresh. A remembered channel the buyer has no contact for is treated as "don't send".
  */
-export function IssueSheet({ open, onClose, buyer, busy, onConfirm }: {
+export function IssueSheet({ open, onClose, buyer, busy, onConfirm, editing = false }: {
   open: boolean;
   onClose: () => void;
   buyer: Buyer | undefined;
   busy: boolean;
   onConfirm: (choice: SendChoice, note: string) => void;
+  editing?: boolean;
 }) {
   const channels = useSendChannels();
   const [picked, setPicked] = useState<SendChoice>(remembered);
@@ -46,7 +48,9 @@ export function IssueSheet({ open, onClose, buyer, busy, onConfirm }: {
   // the server sends it itself (direct) or the user's own app opens afterwards (manual)
   const direct = choice !== 'none' && channels[choice];
 
-  const label = choice === 'none' ? s.issueOnly
+  const label = editing
+    ? choice === 'none' ? s.saveOnly : choice === 'email' ? (direct ? s.saveSendEmail : s.saveOpenEmail) : direct ? s.saveSendWhatsapp : s.saveOpenWhatsapp
+    : choice === 'none' ? s.issueOnly
     : choice === 'email' ? (direct ? s.issueSendEmail : s.issueOpenEmail)
     : direct ? s.issueSendWhatsapp : s.issueOpenWhatsapp;
 
@@ -58,7 +62,7 @@ export function IssueSheet({ open, onClose, buyer, busy, onConfirm }: {
 
   return (
     <Sheet
-      open={open} onClose={onClose} title={s.issueTitle}
+      open={open} onClose={onClose} title={editing ? s.saveTitle : s.issueTitle}
       footer={
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={onClose} disabled={busy}>{s.cancel}</Button>
@@ -67,7 +71,7 @@ export function IssueSheet({ open, onClose, buyer, busy, onConfirm }: {
       }
     >
       <div className="space-y-3">
-        <p className="text-sm text-ink-secondary">{s.issueWarning}</p>
+        <p className="text-sm text-ink-secondary">{editing ? s.saveWarning : s.issueWarning}</p>
         <SendPicker buyer={buyer} value={choice} onChange={setPicked} withNone />
         {direct && (
           <label className="block">

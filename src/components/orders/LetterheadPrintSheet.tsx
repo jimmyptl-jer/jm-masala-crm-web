@@ -109,8 +109,9 @@ export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, f
   const orBrowser = (e: unknown) => {
     if (isPdfFailure(e)) { toast(p.fallback); void browserPrint(); } else toast(errorMessage(e), 'error');
   };
-  const download = () => void api.download(withQuery(pdfPath, q), name).catch(orBrowser);
-  const print = () => void api.openFile(withQuery(pdfPath, q)).catch(orBrowser);
+  // purpose= tells the audit log a download from a print (owner's print rules, 23 Dec 2026: every print and PDF is logged)
+  const download = () => void api.download(withQuery(pdfPath, `${q}${q ? '&' : ''}purpose=download`), name).catch(orBrowser);
+  const print = () => void api.openFile(withQuery(pdfPath, `${q}${q ? '&' : ''}purpose=print`)).catch(orBrowser);
   const papers: [Paper, string][] = [...(variants ? [['colour', p.paper.colour], ['bw', p.paper.bw]] as [Paper, string][] : [['colour', p.paper.colour]] as [Paper, string][]), ...(letterheadPaper ? [['letterhead', p.paper.letterhead]] as [Paper, string][] : [])];
   const btn = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-bold';
 

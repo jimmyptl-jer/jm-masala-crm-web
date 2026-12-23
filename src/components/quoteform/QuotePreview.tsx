@@ -82,7 +82,8 @@ export function buildDocData({ settings, buyer, form, products, calc, lineAmount
     amountHead: `Amount (${currency})`,
     lines: lines.map((l) => {
       const p = products.get(l.product_id);
-      const spec = p?.specification ?? ([p?.cleaning, p?.purity && `${p.purity} purity`, p?.moisture && `Moisture ${p.moisture}`].filter(Boolean).join(', ') || null);
+      // like the issued document: the grade's specification prints only once it is Verified (owner, 23 Dec 2026)
+      const spec = p?.spec_status !== 'verified' ? null : p.specification ?? ([p.cleaning, p.purity && `${p.purity} purity`, p.moisture && `Moisture ${p.moisture}`].filter(Boolean).join(', ') || null);
       return {
         name: `${p?.name ?? '—'}${p?.grade ? ` – ${p.grade}` : ''}`, spec,
         hsn: (form.type === 'domestic' ? p?.hsn_code : p?.hs_code) ?? null, packing: l.packing || null, bags: bagsText(lineBags?.(l.uid)),

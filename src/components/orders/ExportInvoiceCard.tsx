@@ -1,5 +1,5 @@
 /**
- * Export invoice card of an export order (Deal page; 23 Dec 2026): the export (commercial) invoice JM/EXP/NNN/YY-YY and its packing list,
+ * Export invoice card of an export order (Deal page; 23 Dec 2026): the export (commercial) invoice JMEX/YY-YY/NNNN and its packing list,
  * made from the issued PI. Before it is made: the checks the API works out (the PI advance received, or none due under LC; the export GST
  * basis chosen in Settings; no open PI revision), a draft preview of both pages, and Make export invoice (accounts and administrators,
  * canIssueInvoice) with the optional shipment details. Once made: its number and date, the total and GST basis (roles that see money),

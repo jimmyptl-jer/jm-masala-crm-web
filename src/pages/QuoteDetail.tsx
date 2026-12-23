@@ -1,15 +1,16 @@
 /**
- * Quote detail screen, route `/quotes/:id` (see web/src/router.tsx). Shows one quote with all its revisions.
+ * Quote detail screen, route `/quotes/:id` (see web/src/router.tsx). Shows one quote with its edit history (owner, 23 Dec 2026: an issued
+ * quote is edited in place, keeps its number, and every earlier version is kept with what changed).
  *
- * API: GET /quotes/:id (key ['quote', id]); POST /quotes/:id/revise; PATCH /quotes/:id/followup;
- * DELETE /quotes/:id; DELETE /quotes/:id/draft (discard an open revision draft); GET /quotes/:id/revisions/:rev/pdf?json=1 (signed PDF link, key ['pdf', id, rev]).
+ * API: GET /quotes/:id (key ['quote', id]); POST /quotes/:id/revise (Edit); PATCH /quotes/:id/followup;
+ * DELETE /quotes/:id; DELETE /quotes/:id/draft (Cancel edit); GET /quotes/:id/revisions/:rev/pdf?json=1 (signed PDF link, key ['pdf', id, rev]).
  * Status change, duplicate, activity log and share are done by the child components below, which
  * call PATCH /quotes/:id/status, POST /quotes/:id/duplicate and POST /quotes/:id/activities (the PDF is rendered by the API from the
  * issued revision whenever it is opened; nothing is stored). After any change the caches ['quote', id], ['quotes'] and
  * ['dashboard'] are invalidated (useInvalidateQuote).
- * Composes: RevisionTabs, RevisionView, PdfPanel, ActivityTimeline, StatusSheet, DuplicateSheet,
+ * Composes: EditHistory, RevisionView, PdfPanel, ActivityTimeline, StatusSheet, DuplicateSheet,
  * LogActivitySheet, ShareSheet, FollowupPicker and the generic Sheet.
- * Implements the quote lifecycle UI: BR-02 (revisions), BR-03 (issued = read-only), BR-05 (status flow),
+ * Implements the quote lifecycle UI: BR-02 (edits keep the history), BR-03 (issued = read-only), BR-05 (status flow),
  * BR-07 (follow-up) and BR-12 (only drafts can be deleted). See docs/QUOTE-LIFECYCLE.md.
  */
 import clsx from 'clsx';
@@ -28,7 +29,7 @@ import { DuplicateSheet } from '@/components/quote/DuplicateSheet';
 import { FollowupPicker } from '@/components/quote/FollowupPicker';
 import { LogActivitySheet } from '@/components/quote/LogActivitySheet';
 import { PdfPanel } from '@/components/quote/PdfPanel';
-import { RevisionTabs } from '@/components/quote/RevisionTabs';
+import { EditHistory } from '@/components/quote/EditHistory';
 import { RevisionView } from '@/components/quote/RevisionView';
 import { ShareSheet } from '@/components/quote/ShareSheet';
 import { StatusSheet } from '@/components/quote/StatusSheet';
@@ -111,17 +112,17 @@ function lostText(reason: string): string {
  *     button (Sent/Negotiating only; red "overdue" when the date is before today in India), "created by", and
  *     any `warnings` the API returned (e.g. a provisional GST split).
  *  2. Never issued (draft): a card with "Edit draft" (-> `/quotes/:id/edit`) and "Delete draft" buttons.
- *  3. Issued: an action row: "Continue draft" (a revision draft is open) or "Revise"; "Change status";
+ *  3. Issued: an action row: "Continue editing" + "Cancel edit" (an edit is open) or "Edit"; "Change status";
  *     "Share"; and, on desktop, "Download PDF" and "Duplicate" (on phones those two are in the "More" sheet).
- *  4. Revision tabs (only when there is more than one revision), the selected revision's RevisionView, and
+ *  4. Edit history (only when there is more than one version), the selected version's RevisionView, and
  *     its PdfPanel (issued quotes only).
  *  5. ActivityTimeline with a "Log activity" button.
  *  6. Sheets (modal bottom drawers): StatusSheet, DuplicateSheet, LogActivitySheet, ShareSheet, More,
  *     Change follow-up and Delete draft.
  *
  * Actions -> API:
- *  - Revise: POST /quotes/:id/revise -> invalidate quote caches, toast, navigate to `/quotes/:id/edit`
- *    (BR-02: creates a draft revision copied from the latest issued one; idempotent if one is open).
+ *  - Edit: POST /quotes/:id/revise -> invalidate quote caches, toast, navigate to `/quotes/:id/edit`, where the form shows
+ *    "Save changes" and "Cancel edit" (the API copies the latest issued version into an open edit).
  *  - Save follow-up: PATCH /quotes/:id/followup `{ next_followup: "YYYY-MM-DD" }`; "Remove" sends null.
  *    The API only accepts this for Sent/Negotiating quotes (409 `not_open` otherwise).
  *  - Delete draft: DELETE /quotes/:id (BR-12: never-issued drafts only) -> toast, navigate to `/quotes`
@@ -134,7 +135,7 @@ function lostText(reason: string): string {
  *
  * Local state:
  *  - `sheet` (which modal is open, see `Sheets`);
- *  - `picked` (revision number chosen in the tabs; null = use the default, see `selected` below);
+ *  - `picked` (revision number chosen in the edit history; null = use the default, see `selected` below);
  *  - `followup` (date being edited in the follow-up sheet, pre-filled when it opens);
  *  - `downloading` (true while the PDF link is being fetched; prevents double clicks).
  */
@@ -181,9 +182,9 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   const defaultRev = quote.current_revision ?? lastRev?.revision ?? 0;
   // revision being displayed; falls back to the latest if `picked` no longer exists
   const selected = quote.revisions.find((r) => r.revision === (picked ?? defaultRev)) ?? lastRev;
-  // heading text: the printed number of the latest revision (e.g. QT/26-27/0042-R1) or "Draft"
+  // heading text: the quote number (an edit keeps it) or "Draft"
   const label = quote.number ?? d.draftNumber;
-  // "Revise" is offered only for an issued Sent/Negotiating/Expired quote with no open draft revision (BR-02)
+  // "Edit" is offered only for an issued Sent/Negotiating/Expired quote with no open edit
   const canRevise = can.revise && !neverIssued && quote.open_draft_revision === null && ['sent', 'negotiating', 'expired'].includes(quote.status);
   // the selected tab is an issued (frozen) revision, so it has a PDF and can be shared
   const issuedSelected = selected?.state === 'issued';
@@ -191,9 +192,9 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   const overdue = open && !!quote.next_followup && quote.next_followup < todayIST();
 
   /**
-   * Mutation: start a new revision. POST /quotes/:id/revise (empty body). On success: invalidate this quote,
+   * Mutation: start an edit. POST /quotes/:id/revise (empty body). On success: invalidate this quote,
    * the list and the dashboard, show a toast and go to the editor `/quotes/:id/edit`. On error: error toast.
-   * The Revise button shows a spinner (and is disabled) while `revise.isPending`, which blocks double clicks.
+   * The Edit button shows a spinner (and is disabled) while `revise.isPending`, which blocks double clicks.
    */
   const revise = useMutation({
     mutationFn: () => api.post<QuoteDetailT>(`/quotes/${quote.id}/revise`),
@@ -249,8 +250,8 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
   });
 
   /**
-   * Mutation: throw away the open revision draft (R1, R2 ...) of an issued quote. DELETE /quotes/:id/draft -> the quote,
-   * back at its issued revision. On success: invalidate caches, toast, close the sheet and show the issued revision.
+   * Mutation: Cancel edit, i.e. throw away the open edit of an issued quote. DELETE /quotes/:id/draft -> the quote,
+   * back at its issued version. On success: invalidate caches, toast, close the sheet and show the issued revision.
    * On error (409 `conflict` while it is being issued): toast and close.
    */
   const discard = useMutation({
@@ -285,7 +286,6 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
 
   // Share and Download need an issued revision (the API renders its PDF on request)
   const pdfOk = issuedSelected;
-  const nextRev = (lastRev?.revision ?? 0) + 1;
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -409,7 +409,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
               {can.discard && <Button variant="secondary" onClick={() => setSheet('discard')}><Trash2 className="h-4 w-4" aria-hidden />{d.discardDraft}</Button>}
             </>
           ) : canRevise ? (
-            <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}>{rv.revise(nextRev)}</Button>
+            <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}><Pencil className="h-4 w-4" aria-hidden />{rv.edit}</Button>
           ) : null}
           {can.status && <Button variant="secondary" onClick={() => setSheet('status')}>{d.changeStatus}</Button>}
           <Button variant="secondary" onClick={() => setSheet('share')} disabled={!pdfOk}><Share2 className="h-4 w-4" aria-hidden />{d.share}</Button>
@@ -422,11 +422,11 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         </section>
       )}
 
-      {/* revisions */}
+      {/* the edit history and the selected version */}
       {selected && (
         <section className="space-y-3">
           {quote.revisions.length > 1 && (
-            <RevisionTabs revisions={quote.revisions} selected={selected.revision} onSelect={setPicked} />
+            <EditHistory revisions={quote.revisions} selected={selected.revision} onSelect={setPicked} />
           )}
           <RevisionView key={`view-${selected.id}`} quote={quote} revision={selected} />
           <ViewedLine views={selected.views} issued={selected.state === 'issued'} />
@@ -500,7 +500,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
       </Sheet>
 
       <Sheet
-        open={sheet === 'discard'} onClose={close} title={d.discardTitle(quote.open_draft_revision ?? 0)}
+        open={sheet === 'discard'} onClose={close} title={d.discardTitle}
         footer={
           <div className="flex gap-2">
             <Button variant="secondary" className="flex-1" onClick={close} disabled={discard.isPending}>{t.common.cancel}</Button>

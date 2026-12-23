@@ -23,7 +23,7 @@ export const dispatch = {
   checks: 'Checks', checkPaid: 'PI fully paid (seen in bank)', checkAdvance: 'PI advance received (seen in bank)', checkInvoice: 'Tax invoice made', checkTruck: 'Truck number', checkEway: 'E-way bill number',
   ewayNotNeeded: 'E-way bill not needed (below the limit)',
   makeInvoice: 'Make tax invoice', invoiceTitle: 'Make the tax invoice?',
-  invoiceText: 'It is numbered like JM/INV/001/26-27 and dated today, copies the PI lines, GST and total exactly, and cannot be changed or deleted afterwards. Transport is not on it. Any balance still due prints in its payment box and stays on the statement of account.',
+  invoiceText: 'It is numbered like JMTI/26-27/0001 and dated today, copies the PI lines, GST and total exactly, and cannot be changed or deleted afterwards. Transport is not on it. Any balance still due prints in its payment box and stays on the statement of account.',
   invoiceMade: (n: string) => `Tax invoice ${n} made`,
   notPaidTitle: 'Payment not complete',
   needPaid: 'These payment terms ask for no advance, so the tax invoice is made once the PI is fully paid and the payments are seen in the bank.',
@@ -31,7 +31,7 @@ export const dispatch = {
   needAdvance: 'The tax invoice is made once the PI advance is received and seen in the bank. The balance stays due on the invoice and the statement.',
   needAdmin: 'Accounts or an administrator makes the tax invoice.',
   // the API's message for 409 `pi_revision_open`
-  piRevisionOpen: 'Issue or discard the PI revision first.',
+  piRevisionOpen: 'Save or cancel the open edit of the PI first.',
   markDone: 'Mark dispatched', doneTitle: 'Mark this order dispatched?',
   doneText: 'The order becomes Shipped. The truck details can still be corrected afterwards, each time with a reason. The invoice prints with them.',
   // correcting the details after the truck left (each change with a reason, kept as history)
@@ -48,7 +48,7 @@ export const dispatch = {
   invoiceTotal: 'Invoice total', placeOfSupply: 'Place of supply',
   pdf: 'Invoice PDF', preview: 'Invoice page', email: 'E-mail invoice to buyer', whatsapp: 'WhatsApp the buyer',
   emailTitle: 'E-mail the tax invoice?', emailText: (to: string) => `The invoice PDF and the truck details go to ${to || 'the buyer'}.`, emailed: (to: string) => `Invoice e-mailed to ${to}`,
-  // the delivery challan (no prices on it; numbered JM/DC/001/26-27 the first time it is printed)
+  // the delivery challan (no prices on it; numbered JMDC/26-27/0001 the first time it is printed)
   challan: 'Delivery challan', challanNo: (n: string) => `Delivery challan ${n}`,
   message: 'Message to the buyer (draft)', cancel: 'Cancel', yes: 'Yes, go ahead',
   missing: (list: string[]) => `Still needed: ${list.join(', ')}.`,

@@ -7,8 +7,8 @@ export const recordExisting = {
   // page titles
   quoteTitle: 'Record existing quotation',
   piTitle: 'Record existing PI',
-  quoteSubtitle: 'A quotation you already made and sent outside the CRM. It keeps its printed number; after that it is printed, shared and followed up like any other quotation.',
-  piSubtitle: 'A Proforma Invoice you already made and sent outside the CRM. It keeps its printed number, so payments, dispatch, the tax invoice and receipts can follow it.',
+  quoteSubtitle: 'A quotation you already made and sent outside the CRM. It gets the next CRM number (like JMQT/26-27/0004); the printed number is kept as its earlier number, so search still finds it. After that it is printed, shared and followed up like any other quotation.',
+  piSubtitle: 'A Proforma Invoice you already made and sent outside the CRM. It gets the next CRM number (like JMPI/26-27/0002); the printed number is kept as its earlier number, so search still finds it. Payments, dispatch, the tax invoice and receipts then follow it.',
   backQuotes: 'Back to quotations',
   backDeals: 'Back to deals',
   notAvailable: 'Recording an existing document is not available here.',
@@ -23,7 +23,7 @@ export const recordExisting = {
   // fields
   quoteNumber: 'Quotation number as printed',
   piNumber: 'PI number as printed',
-  numberHint: 'Exactly as on the document, including any space or R1. It must not be used by any other quotation or PI.',
+  numberHint: 'Exactly as on the document, including any space or R1. It is kept for search; the CRM gives the document its own number.',
   numberPlaceholderQuote: 'JM/QT/2026/12/002',
   numberPlaceholderPi: 'JM/PI/2026/12/001 R1',
   numberRequired: 'Enter the number printed on the document.',

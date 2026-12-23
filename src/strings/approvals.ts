@@ -6,7 +6,8 @@ export const approvals = {
   empty: 'Nothing is waiting for approval.',
   emptyHint: 'Drafts appear here when someone presses "Send for approval" on a quotation, or when Claude prepares one.',
   draft: 'New quotation',
-  revision: (n: number) => `Revision R${n}`,
+  // an edit of an issued quotation (owner, 23 Dec 2026: edits keep the number)
+  edit: 'Edit',
   sentBy: (name: string, when: string) => `Sent by ${name}, ${when}`,
   buyerLink: 'Buyer profile', noEmail: 'No e-mail address: approve, then share it on WhatsApp.',
   colProduct: 'Product', colQty: 'Qty', colRate: 'Rate', colAmount: 'Amount',

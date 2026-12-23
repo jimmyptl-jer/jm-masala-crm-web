@@ -19,7 +19,15 @@ export const send = {
 
   // Issue sheet
   issueTitle: 'Issue this quote',
-  issueWarning: 'Once issued, a quote cannot be edited. You can only make a new revision.',
+  issueWarning: 'Once issued, the quote is frozen. To change it later use Edit: it keeps its number and the earlier version stays in the edit history.',
+  // the same sheet when saving an edit of an issued quote
+  saveTitle: 'Save the changes',
+  saveWarning: 'The quote keeps its number and the version before this edit stays in the edit history. Its validity starts again now.',
+  saveOnly: 'Save changes',
+  saveSendEmail: 'Save & send by email',
+  saveSendWhatsapp: 'Save & send on WhatsApp',
+  saveOpenEmail: 'Save & open email',
+  saveOpenWhatsapp: 'Save & open WhatsApp',
   issueOnly: 'Issue quote',
   issueSendEmail: 'Issue & send by email',
   issueSendWhatsapp: 'Issue & send on WhatsApp',
@@ -31,6 +39,9 @@ export const send = {
   issuedAndSent: (to: string) => `Quote issued and sent to ${to}`,
   issuedSendFailed: (why: string) => `Quote issued, but it was not sent: ${why}`,
   issuedShareNext: 'Quote issued. Choose how to send it.',
+  savedAndSent: (to: string) => `Changes saved and sent to ${to}`,
+  savedSendFailed: (why: string) => `Changes saved, but the quote was not sent: ${why}`,
+  savedShareNext: 'Changes saved. Choose how to send the quote.',
 
   // Share sheet block
   sendTitle: 'Send from the app',

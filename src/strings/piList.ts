@@ -1,7 +1,7 @@
 // Strings for the Proforma Invoices page, route /pis (owner, 23 Dec 2026: Quotations and Proforma Invoices are two separate modules).
 export const piList = {
   title: 'Proforma Invoices',
-  subtitle: 'Every issued or recorded Proforma Invoice, with its own status. Open one to print it, e-mail it or see its revisions.',
+  subtitle: 'Every issued or recorded Proforma Invoice, with its own status. Open one to print it, e-mail it, edit it or see its edit history.',
   searchLabel: 'Search Proforma Invoices',
   searchPlaceholder: 'PI number, buyer or order number',
   statusFilter: 'PI status',

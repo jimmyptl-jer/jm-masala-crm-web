@@ -8,7 +8,7 @@
  * reads only); Make tax invoice for accounts and administrators (canIssueInvoice); the invoice total, PDF, print, e-mail, WhatsApp text and
  * the paid check only for roles that see money (warehouse gets none of them: the API leaves those fields out). The delivery challan (no
  * prices on it) for admin, accounts and warehouse (canPrintChallan) once the truck number is in or the order is dispatched: it opens the
- * print preview, and the API numbers it (JM/DC/NNN/YY-YY) the first time, so the order is then refreshed to show the number.
+ * print preview, and the API numbers it (JMDC/YY-YY/NNNN) the first time, so the order is then refreshed to show the number.
  * After the truck left, the stock roles can still correct the details ("Edit details": a sheet with the fields, the files and a required
  * reason, then a confirm); the API keeps the values before and the card shows "Edited" with who, when and why.
  * API: GET/PUT /orders/:id/dispatch, POST /orders/:id/dispatch/correct (after dispatch, with a reason), PUT/GET /orders/:id/dispatch/files/:kind, POST /orders/:id/dispatch/done,

@@ -26,7 +26,9 @@ import { date, money, qty } from '@/lib/format';
 import { canSeeMoney } from '@/lib/roles';
 import { useDebounced, useProducts } from '@/lib/hooks';
 import { isApprovedProduct } from '@/lib/products';
+import { SpecStatusChip } from '@/components/products/spec';
 import { t } from '@/strings';
+import { spec as ss } from '@/strings/spec';
 
 const s = t.products;
 
@@ -46,11 +48,13 @@ export default function Products() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<'active' | 'all'>('active');
   const [view, setView] = useState<'grid' | 'table'>('grid');
+  // the quality specification filter (owner, 23 Dec 2026): Verified or Pending grades only, worked out from the loaded list
+  const [specFilter, setSpecFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const dq = useDebounced(q.trim(), 300);
 
   const query = useProducts({ q: dq || undefined, archived: status === 'all' ? 'all' : 'false' });
   const all = useProducts({ archived: 'false' });
-  const rows = useMemo(() => (query.data ?? []).filter((p) => isApprovedProduct(p.name)), [query.data]);
+  const rows = useMemo(() => (query.data ?? []).filter((p) => isApprovedProduct(p.name) && (specFilter === 'all' || (p.spec_status === 'verified') === (specFilter === 'verified'))), [query.data, specFilter]);
   const groups = useMemo(() => group(rows), [rows]);
   const activeRows = useMemo(() => (all.data ?? []).filter((p) => isApprovedProduct(p.name)), [all.data]);
   const draftCount = new Set(activeRows.filter((p) => p.status === 'draft').map((p) => p.name)).size;
@@ -98,6 +102,12 @@ export default function Products() {
                 <option value="active">{s.statusActive}</option><option value="all">{s.statusAll}</option>
               </select>
             </label>
+            <label className="block">
+              <span className="sr-only">{ss.filterLabel}</span>
+              <select value={specFilter} onChange={(e) => setSpecFilter(e.target.value as 'all' | 'verified' | 'pending')} className="h-11 rounded-lg border border-line-input bg-surface px-3 text-sm text-ink">
+                <option value="all">{ss.filterAll}</option><option value="verified">{ss.filterVerified}</option><option value="pending">{ss.filterPending}</option>
+              </select>
+            </label>
             <div role="group" aria-label={s.viewLabel} className="inline-flex rounded-lg border border-line-input bg-surface p-1">
               {([['grid', s.viewGrid, <LayoutGrid key="g" className="h-4 w-4" />], ['table', s.viewTable, <Table2 key="t" className="h-4 w-4" />]] as const).map(([key, label, icon]) => (
                 <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
@@ -107,7 +117,7 @@ export default function Products() {
           </div>
 
           {query.isPending ? <Spinner /> : query.isError ? <ErrorNote error={query.error} onRetry={() => void query.refetch()} /> : groups.length === 0 ? (
-            <EmptyState title={dq || status === 'all' ? s.noMatch : s.empty}>{!dq && status === 'active' && (isAdmin ? s.emptyAdmin : s.emptySales)}</EmptyState>
+            <EmptyState title={dq || status === 'all' || specFilter !== 'all' ? s.noMatch : s.empty}>{!dq && status === 'active' && specFilter === 'all' && (isAdmin ? s.emptyAdmin : s.emptySales)}</EmptyState>
           ) : view === 'grid' ? (
             <ul className={clsx('grid gap-3 sm:grid-cols-2', 'xl:grid-cols-3 2xl:grid-cols-4')}>
               {groups.map((g) => (
@@ -121,7 +131,7 @@ export default function Products() {
                         <span className={clsx('shrink-0 rounded-md px-2 py-0.5 text-[11.5px] font-bold', g.archived ? 'bg-surface-muted text-ink-secondary' : g.rows.every((r) => r.status === 'draft') ? 'bg-warning-bg text-warning-ink' : 'bg-success-bg text-success-ink')}>{g.archived ? s.archivedBadge : g.rows.every((r) => r.status === 'draft') ? s.draftBadge : s.statusActive}</span>
                       </span>
                       <span className="mt-2 block space-y-1 text-xs text-ink-muted">
-                        <span className="flex items-center gap-1.5"><Layers className="h-3.5 w-3.5" aria-hidden />{s.grades(g.rows.length)}</span>
+                        <span className="flex items-center gap-1.5"><Layers className="h-3.5 w-3.5" aria-hidden />{s.grades(g.rows.length)}<SpecStatusChip className="ml-1" status={g.rows.every((r) => r.spec_status === 'verified') ? 'verified' : 'pending'} /></span>
                         <span className="flex items-center gap-1.5"><Package className="h-3.5 w-3.5" aria-hidden />{g.packing.length ? s.packagings(g.packing.length) : s.noPackaging}</span>
                         {g.updated && <span className="flex items-center gap-1.5"><TrendingUp className="h-3.5 w-3.5" aria-hidden />{s.updatedOn(date(g.updated))}</span>}
                       </span>
@@ -143,7 +153,7 @@ export default function Products() {
                   {rows.map((p) => (
                     <tr key={p.id} onClick={() => open(p.name)} className="cursor-pointer border-b border-line-soft hover:bg-surface-hover">
                       <td className="px-2 py-2.5 font-bold text-ink">{p.name}{!p.archived && p.status === 'draft' && <span className="ml-2 rounded-md bg-warning-bg px-2 py-0.5 text-xs font-semibold text-warning-ink">{s.draftBadge}</span>}{p.archived && <span className="ml-2 rounded-md bg-surface-muted px-2 py-0.5 text-xs font-semibold text-ink-secondary">{s.archivedBadge}</span>}</td>
-                      <td className="px-2 py-2.5 text-ink-secondary">{p.grade ?? '—'}</td>
+                      <td className="px-2 py-2.5 text-ink-secondary">{p.grade ?? '—'} <SpecStatusChip className="ml-1" status={p.spec_status} /></td>
                       <td className="px-2 py-2.5 text-ink-secondary">{t.common.unit[p.unit]}</td>
                       {seeMoney && <td className="px-2 py-2.5 tabular-nums text-ink-secondary">{p.gst_rate == null ? '—' : `${qty(p.gst_rate)}%`}</td>}
                       <td className="px-2 py-2.5 text-ink-secondary">{p.hs_code ?? '—'}</td>

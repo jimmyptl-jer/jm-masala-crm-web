@@ -31,7 +31,7 @@ export const quotes = {
   emptyTitle: 'No quotes found',
   emptyHint: 'Try a different filter, or create a new quote.',
   draftLabel: 'Draft',
-  revisionDraft: 'Revision draft',
+  revisionDraft: 'Edit not saved yet',
   followup: (d: string) => `Follow-up ${d}`,
   followupOverdue: (d: string) => `Follow-up overdue (${d})`,
   noProducts: 'No products yet',

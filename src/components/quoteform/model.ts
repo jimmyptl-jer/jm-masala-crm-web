@@ -9,7 +9,8 @@
  * Endpoints whose bodies are built here: POST /quotes/calculate, POST /quotes, PUT /quotes/:id/draft.
  */
 // Form model for the quote screen. Money and quantities stay as decimal STRINGS; no arithmetic here.
-import type { Buyer, ContainerType, Currency, DraftInput, DraftLineInput, Incoterm, Product, QuoteDetail, QuoteType, Revision } from '@/lib/types';
+import type { Buyer, ContainerType, Currency, DraftInput, DraftLineInput, Incoterm, Product, QuoteDetail, QuoteType, Revision, SpecOverride } from '@/lib/types';
+import { cleanOverride } from '@/components/products/spec';
 import { isPickCurrency } from '@/lib/currency';
 import { t } from '@/strings';
 
@@ -36,6 +37,8 @@ export interface LineState {
   quantity: string;
   rate: string;
   cost_rate: string;
+  /** The buyer's own specification for this line (owner, 23 Dec 2026); prints instead of the product value. Absent / null = none. */
+  spec_override?: SpecOverride | null;
 }
 
 /**
@@ -195,7 +198,7 @@ export function formFromRevision(d: QuoteDetail, rev: Revision): FormState {
     lines: rev.lines.length
       ? rev.lines.map((l) => ({
         uid: newUid(), product_id: l.product_id, packing: l.packing ?? '', packingOther: false,
-        quantity: l.quantity, rate: l.rate, cost_rate: l.cost_rate ?? '',
+        quantity: l.quantity, rate: l.rate, cost_rate: l.cost_rate ?? '', spec_override: l.spec_override ?? null,
       }))
       : [newLine()],
   };
@@ -211,6 +214,8 @@ const lineInput = (l: LineState): DraftLineInput => ({
   quantity: normNum(l.quantity),
   rate: normNum(l.rate),
   cost_rate: normNum(l.cost_rate) || null,
+  // the form always sends the line's buyer specification (null = none), so clearing it in the form clears it on the draft
+  spec_override: cleanOverride(l.spec_override),
 });
 
 /**
@@ -272,7 +277,8 @@ export function buildCalcInput(f: FormState): CalcInput | null {
   if (!f.buyer_id) return null;
   const used = f.lines.filter(complete);
   if (!used.length) return null;
-  return { body: baseBody(f, used.map(lineInput)), uids: used.map((l) => l.uid) };
+  // the buyer specification changes no figure: left out, so typing it does not ask for the totals again
+  return { body: baseBody(f, used.map((l) => ({ ...lineInput(l), spec_override: undefined }))), uids: used.map((l) => l.uid) };
 }
 
 /**

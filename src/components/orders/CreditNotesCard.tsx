@@ -1,6 +1,6 @@
 /**
  * "Credit / debit notes" card of the deal page (part B of the books, 23 Dec 2026): for an order with a GST tax invoice, the notes made
- * against it (credit notes JM/CN/..., debit notes JM/DN/...) with their print preview (the same viewer and options as the tax invoice), and
+ * against it (credit notes JMCN/..., debit notes JMDN/...) with their print preview (the same viewer and options as the tax invoice), and
  * what is left of the invoice. Admin and accounts (canKeepBooks) make a note: credit or debit, the reason, and per invoice line a quantity
  * (returned / short) or a taxable value (price adjustment). The API works out the GST, the total and the limits, numbers the note and
  * posts it; a note is never changed or deleted. Shown to the roles that read the books. API: GET / POST /orders/:id/credit-notes,

@@ -107,7 +107,8 @@ export const api = {
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    // the server's own name when it gives one (PDFs: '{number} {buyer}.pdf', owner's print rules 23 Dec 2026), else the caller's
+    a.download = serverFileName(res.headers.get('content-disposition')) ?? filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -164,3 +165,12 @@ export function qs(params: Record<string, string | number | boolean | undefined 
  */
 export const pdfUrl = (quoteId: string, rev: number) =>
   api.get<{ url: string; expires_at: string }>(`/quotes/${quoteId}/revisions/${rev}/pdf?json=1`);
+
+/** The file name in a Content-Disposition header (filename* first, then filename), or null. */
+function serverFileName(h: string | null): string | null {
+  if (!h) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(h);
+  if (star) { try { return decodeURIComponent(star[1]!.trim()); } catch { /* fall through */ } }
+  const plain = /filename="([^"]+)"/i.exec(h);
+  return plain ? plain[1]! : null;
+}
