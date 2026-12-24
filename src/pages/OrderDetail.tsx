@@ -197,6 +197,10 @@ export default function OrderDetail() {
             {isAdmin && !draft && invoiced && <p className="mt-2 text-xs text-ink-muted">{rv.piLockedInvoiced(invoiced)}</p>}
           </Card>
 
+          {/* the invoice right below the PI (owner, 24 Dec 2026: "add tax invoice building just below PI"): domestic the Dispatch & tax invoice card, export the export invoice; then the credit / debit notes */}
+          {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} canInvoice={canIssueInvoice(role)} canEdit={canDispatch(role)} seeMoney={seeMoney} canChallan={canPrintChallan(role)} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
+          {o.type === 'export' && !draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/export-invoice`) && <ExportInvoiceCard orderId={o.id} canMake={canIssueInvoice(role)} seeMoney={seeMoney} />}
+          {o.type === 'domestic' && !!(o.invoice_no ?? o.invoice?.number) && canReadBooks(role) && hasRoute('GET', `/orders/${PROBE_ID}/credit-notes`) && <CreditNotesCard orderId={o.id} canMake={canKeepBooks(role) && hasRoute('POST', `/orders/${PROBE_ID}/credit-notes`)} />}
           {/* the open edit: changed in the PI form, saved ("Save changes") by an administrator with the same PI number */}
           {revDraft && seeMoney && <Card className="border-warning p-4 md:px-[22px] md:py-5">
             <h2 className="text-base font-bold text-ink md:text-[17px]">{rv.draftTitle(pi.number ?? '')}</h2>
@@ -266,10 +270,6 @@ export default function OrderDetail() {
           <AttachmentsCard base="orders" id={o.id} limited={!seeMoney} />
           {canSeeCommission(role) && o.commission !== undefined && o.status !== 'cancelled' && <CommissionCard orderId={o.id} commission={o.commission} issued={!draft} canSet={isAdmin} />}
           {!draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/lots`) && <LotsCard orderId={o.id} open={o.status === 'confirmed' || o.status === 'in_progress'} />}
-          {o.type === 'domestic' && !draft && o.status !== 'cancelled' && o.dispatch_checks !== undefined && <DispatchCard orderId={o.id} canInvoice={canIssueInvoice(role)} canEdit={canDispatch(role)} seeMoney={seeMoney} canChallan={canPrintChallan(role)} buyerPhone={o.buyer_phone} buyerEmail={o.buyer_email} />}
-          {o.type === 'export' && !draft && o.status !== 'cancelled' && hasRoute('GET', `/orders/${PROBE_ID}/export-invoice`) && <ExportInvoiceCard orderId={o.id} canMake={canIssueInvoice(role)} seeMoney={seeMoney} />}
-          {/* credit / debit notes against the tax invoice (the books, 23 Dec 2026): read by the books roles, made by admin and accounts */}
-          {o.type === 'domestic' && !!(o.invoice_no ?? o.invoice?.number) && canReadBooks(role) && hasRoute('GET', `/orders/${PROBE_ID}/credit-notes`) && <CreditNotesCard orderId={o.id} canMake={canKeepBooks(role) && hasRoute('POST', `/orders/${PROBE_ID}/credit-notes`)} />}
           <Card className="p-4 md:px-5 md:py-[18px]">
             <h2 className="mb-2.5 text-base font-bold text-ink">{s.activity}</h2>
             {o.activities.length === 0 ? <p className="text-sm text-ink-muted">{g.noHistory}</p> : (
