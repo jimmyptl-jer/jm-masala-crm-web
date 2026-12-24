@@ -12,7 +12,7 @@
  * After the truck left, the stock roles can still correct the details ("Edit details": a sheet with the fields, the files and a required
  * reason, then a confirm); the API keeps the values before and the card shows "Edited" with who, when and why.
  * API: GET/PUT /orders/:id/dispatch, POST /orders/:id/dispatch/correct (after dispatch, with a reason), PUT/GET /orders/:id/dispatch/files/:kind, POST /orders/:id/dispatch/done,
- * POST /orders/:id/invoice, GET /orders/:id/invoice/{pdf,document}, POST /orders/:id/invoice/send, GET /orders/:id/challan/{document,pdf}.
+ * POST /orders/:id/invoice, GET /orders/:id/invoice/{pdf,document,email}, POST /orders/:id/invoice/send (through the e-mail composer), GET /orders/:id/challan/{document,pdf}.
  */
 import clsx from 'clsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,6 +26,7 @@ import type { Dispatch, DispatchBlock, DispatchFileKind } from '@/lib/types';
 import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
 import { LetterheadPrintSheet } from './LetterheadPrintSheet';
+import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
 import { ScaledPage } from './ScaledPage';
 
 const s = t.dispatch;
@@ -49,11 +50,11 @@ const fieldLabel = (k: string): string => ({
 /**
  * @param props.orderId — a domestic order with an issued PI. @param props.canInvoice — may make the tax invoice (canIssueInvoice).
  * @param props.canEdit — may fill in the dispatch and mark it dispatched (canDispatch). @param props.seeMoney — may see amounts and the
- * money documents (canSeeMoney). @param props.buyerPhone — for the WhatsApp link. @param props.buyerEmail — shown in the e-mail confirm.
+ * money documents (canSeeMoney). @param props.buyerPhone — for the WhatsApp link. @param props.buyerEmail — no longer read (the e-mail composer asks the API for the address); kept so callers need not change.
  * @param props.showPreview — show the invoice page under the card (the Dispatch page).
  * @param props.canChallan — may print the delivery challan (canPrintChallan).
  */
-export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChallan = false, buyerPhone, buyerEmail, showPreview = false }: { orderId: string; canInvoice: boolean; canEdit: boolean; seeMoney: boolean; canChallan?: boolean; buyerPhone?: string | null; buyerEmail?: string | null; showPreview?: boolean }) {
+export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChallan = false, buyerPhone, showPreview = false }: { orderId: string; canInvoice: boolean; canEdit: boolean; seeMoney: boolean; canChallan?: boolean; buyerPhone?: string | null; buyerEmail?: string | null; showPreview?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const q = useQuery({ queryKey: ['orders', orderId, 'dispatch'], queryFn: () => api.get<DispatchBlock>(`/orders/${orderId}/dispatch`) });
@@ -75,10 +76,9 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
     onError: (e) => { toast(errorMessage(e), 'error'); setFields((e as { fields?: Record<string, string> }).fields ?? {}); },
   });
   const act = useMutation({
-    mutationFn: async (what: 'invoice' | 'done' | 'email') => {
+    mutationFn: async (what: 'invoice' | 'done') => {
       if (what === 'invoice') { const r = await api.post<DispatchBlock>(`/orders/${orderId}/invoice`, {}); return s.invoiceMade(r.invoice?.number ?? ''); }
-      if (what === 'done') { await api.post(`/orders/${orderId}/dispatch/done`, {}); return s.doneToast; }
-      const r = await api.post<{ to: string }>(`/orders/${orderId}/invoice/send`, {}); return s.emailed(r.to);
+      await api.post(`/orders/${orderId}/dispatch/done`, {}); return s.doneToast;
     },
     onSuccess: (msg) => { refresh(); toast(msg); setConfirm(null); },
     onError: (e) => { toast(errorMessage(e), 'error'); setConfirm(null); },
@@ -195,10 +195,12 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
         </div>
       )}
 
-      <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'invoice' ? s.invoiceTitle : confirm === 'done' ? s.doneTitle : s.emailTitle}
-        footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button><Button className="flex-[2]" loading={act.isPending} onClick={() => confirm && act.mutate(confirm)}>{s.yes}</Button></div>}>
-        <p className="text-base text-ink-secondary">{confirm === 'invoice' ? s.invoiceText : confirm === 'done' ? s.doneText : s.emailText(buyerEmail ?? '')}</p>
+      <Sheet open={confirm === 'invoice' || confirm === 'done'} onClose={() => setConfirm(null)} title={confirm === 'invoice' ? s.invoiceTitle : s.doneTitle}
+        footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button><Button className="flex-[2]" loading={act.isPending} onClick={() => (confirm === 'invoice' || confirm === 'done') && act.mutate(confirm)}>{s.yes}</Button></div>}>
+        <p className="text-base text-ink-secondary">{confirm === 'invoice' ? s.invoiceText : s.doneText}</p>
       </Sheet>
+      {/* E-mail the tax invoice: the e-mail composer (To, CC, Subject and the message can be changed; 24 Dec 2026) */}
+      {inv && canEmail && <DocumentEmailSheet open={confirm === 'email'} onClose={() => setConfirm(null)} title={inv.number} draftPath={`/orders/${orderId}/invoice/email`} sendPath={`/orders/${orderId}/invoice/send`} onSent={() => refresh()} />}
       {correcting && dp && <CorrectDispatchSheet orderId={orderId} dp={dp} ewayNeeded={c.eway_needed} onClose={() => setCorrecting(false)}
         onSaved={(warnings) => { refresh(); setCorrecting(false); toast(s.corrected); for (const w of warnings) toast(w); }} onFile={refresh} />}
       {showChallan && <LetterheadPrintSheet open={challan} onClose={() => setChallan(false)} title={dp?.challan_no ?? s.challan} docPath={`/orders/${orderId}/challan/document`} pdfPath={`/orders/${orderId}/challan/pdf`}

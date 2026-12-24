@@ -1,8 +1,9 @@
 /**
  * The "Issue this quote" confirmation of the quote form: it replaces the plain confirm box and also asks how
  * the quote should reach the buyer (Email, WhatsApp or "don't send now"). Used by pages/QuoteForm.tsx.
- * No API calls here: the parent saves, issues and sends (POST /quotes/:id/issue, then
- * POST /quotes/:id/revisions/:rev/send); this sheet only collects the choice and the optional note.
+ * No API calls here: the parent saves, issues and sends (POST /quotes/:id/issue, then for e-mail the e-mail composer,
+ * components/emails/DocumentEmailSheet.tsx; for WhatsApp POST /quotes/:id/revisions/:rev/send); this sheet only collects the
+ * choice and, for WhatsApp, the optional note.
  * The last choice is remembered in this browser (localStorage, optional: everything works without it).
  */
 import { useState } from 'react';
@@ -47,6 +48,8 @@ export function IssueSheet({ open, onClose, buyer, busy, onConfirm, editing = fa
   const choice: SendChoice = picked !== 'none' && !recipientFor(buyer, picked) ? 'none' : picked;
   // the server sends it itself (direct) or the user's own app opens afterwards (manual)
   const direct = choice !== 'none' && channels[choice];
+  // the short note is for a direct WhatsApp message; an e-mail is written in full in the composer after issuing
+  const withNote = direct && choice === 'whatsapp';
 
   const label = editing
     ? choice === 'none' ? s.saveOnly : choice === 'email' ? (direct ? s.saveSendEmail : s.saveOpenEmail) : direct ? s.saveSendWhatsapp : s.saveOpenWhatsapp
@@ -57,7 +60,7 @@ export function IssueSheet({ open, onClose, buyer, busy, onConfirm, editing = fa
   /** Remembers the choice and hands it to the parent. */
   const go = () => {
     try { localStorage.setItem(KEY, choice); } catch { /* storage is optional */ }
-    onConfirm(choice, direct ? note.trim() : '');
+    onConfirm(choice, withNote ? note.trim() : '');
   };
 
   return (
@@ -73,7 +76,7 @@ export function IssueSheet({ open, onClose, buyer, busy, onConfirm, editing = fa
       <div className="space-y-3">
         <p className="text-sm text-ink-secondary">{editing ? s.saveWarning : s.issueWarning}</p>
         <SendPicker buyer={buyer} value={choice} onChange={setPicked} withNone />
-        {direct && (
+        {withNote && (
           <label className="block">
             <span className="mb-1 block text-sm font-medium text-forest-900">{s.noteLabel}</span>
             <textarea

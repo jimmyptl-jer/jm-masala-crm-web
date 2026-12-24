@@ -20,6 +20,7 @@ import { Button, ErrorNote, Sheet, Spinner, errorMessage, useToast } from '@/com
 import { t } from '@/strings';
 import { SendPicker, recipientFor, type SendChoice } from './SendPicker';
 import { ExternalButton, usePdf } from './shared';
+import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
 
 /**
  * Copies text to the clipboard, with a fallback for browsers/pages where the modern Clipboard API is not
@@ -103,16 +104,18 @@ export function ShareSheet({ open, onClose, quoteId, revision, number, buyer, on
   // direct send from the app: the chosen channel (first usable one by default) and an optional note
   const [picked, setPicked] = useState<SendChoice | null>(null);
   const [note, setNote] = useState('');
+  // the e-mail composer is open (this sheet hides meanwhile; Cancel there comes back here)
+  const [compose, setCompose] = useState(false);
   const usable = (['email', 'whatsapp'] as const).filter((ch) => channels[ch] && recipientFor(buyer, ch));
   const choice = (picked && picked !== 'none' && usable.includes(picked) ? picked : (usable[0] ?? 'none')) as SendChoice;
-  // POST /quotes/:id/revisions/:rev/send; the server logs the activity, so the timeline is refreshed
+  // POST /quotes/:id/revisions/:rev/send for WhatsApp (e-mail goes through the composer); the server logs the activity, so the timeline is refreshed
   const send = useMutation({
     mutationFn: () => api.post<SendResult>(`/quotes/${quoteId}/revisions/${revision}/send`, { channel: choice, ...(note.trim() ? { note: note.trim() } : {}) }),
     onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['quote', quoteId] }); toast(t.send.sentOk(r.to)); setNote(''); },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   // forget the "I shared it" state when the sheet is closed, so the next opening starts clean
-  useEffect(() => { if (!open) setShared(false); }, [open]);
+  useEffect(() => { if (!open) { setShared(false); setCompose(false); } }, [open]);
 
   // signed PDF URL ('' until loaded)
   const url = link.data?.url ?? '';
@@ -144,7 +147,8 @@ export function ShareSheet({ open, onClose, quoteId, revision, number, buyer, on
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={d.shareTitle}>
+    <>
+    <Sheet open={open && !compose} onClose={onClose} title={d.shareTitle}>
       <div className="space-y-3">
         <p className="text-sm text-ink-secondary">{d.shareHint}</p>
 
@@ -167,12 +171,15 @@ export function ShareSheet({ open, onClose, quoteId, revision, number, buyer, on
               <div className="space-y-3 rounded-lg border border-forest-900/15 p-3">
                 <div className="font-medium text-forest-900">{t.send.sendTitle}</div>
                 <SendPicker buyer={buyer} value={choice} onChange={setPicked} directOnly />
-                <label className="block">
-                  <span className="mb-1 block text-sm font-medium text-forest-900">{t.send.noteLabel}</span>
-                  <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder={t.send.notePlaceholder}
-                    className="w-full rounded-lg border border-forest-900/25 bg-white px-3 py-2 text-base text-ink" />
-                </label>
-                <Button className="w-full" loading={send.isPending} disabled={choice === 'none'} onClick={() => send.mutate()}>
+                {choice === 'whatsapp' && (
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium text-forest-900">{t.send.noteLabel}</span>
+                    <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} placeholder={t.send.notePlaceholder}
+                      className="w-full rounded-lg border border-forest-900/25 bg-white px-3 py-2 text-base text-ink" />
+                  </label>
+                )}
+                {/* e-mail: the composer (To, CC, Subject and the message can be changed before it goes) */}
+                <Button className="w-full" loading={send.isPending} disabled={choice === 'none'} onClick={() => (choice === 'email' ? setCompose(true) : send.mutate())}>
                   {choice === 'email' ? t.send.sendButtonEmail : t.send.sendButtonWhatsapp}
                 </Button>
                 <p className="text-sm text-ink-muted">{t.send.sendOrManual}</p>
@@ -204,5 +211,11 @@ export function ShareSheet({ open, onClose, quoteId, revision, number, buyer, on
         )}
       </div>
     </Sheet>
+    <DocumentEmailSheet
+      open={open && compose} onClose={() => setCompose(false)} title={number}
+      draftPath={`/quotes/${quoteId}/revisions/${revision}/email`} sendPath={`/quotes/${quoteId}/revisions/${revision}/send`} extra={{ channel: 'email' }}
+      onSent={() => { void qc.invalidateQueries({ queryKey: ['quote', quoteId] }); onClose(); }}
+    />
+    </>
   );
 }

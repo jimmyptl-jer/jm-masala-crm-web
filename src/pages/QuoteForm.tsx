@@ -24,11 +24,13 @@ import { SearchSelect, type Option } from '@/components/SearchSelect';
 import { BuyerForm } from '@/components/BuyerForm';
 import { LineCard } from '@/components/quoteform/LineCard';
 import { IssueSheet } from '@/components/quoteform/IssueSheet';
+import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
 import { TotalsBar } from '@/components/quoteform/TotalsBar';
 import { ApiQuotePreview } from '@/components/quoteform/ApiQuotePreview';
 import { QuotePreview } from '@/components/quoteform/QuotePreview';
 import { CurrencySwitchNote, useCurrencySwitch } from '@/components/quoteform/useCurrencySwitch';
 import { SummaryPanel, type CheckItem } from '@/components/quoteform/SummaryPanel';
+import { MinMarginNote } from '@/components/quote/MinMarginNote';
 import { useInvalidateQuote } from '@/components/quote/shared';
 import type { SendChoice } from '@/components/quote/SendPicker';
 import {
@@ -175,6 +177,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const [goto, setGoto] = useState<string | null>(null);
   // the "Issue this quote" sheet (confirmation plus the Email / WhatsApp choice) is open
   const [issueOpen, setIssueOpen] = useState(false);
+  // after "Issue & write email": the e-mail composer for the revision just issued (`locked`: it was an edit of an issued quote)
+  const [composeFor, setComposeFor] = useState<{ id: string; rev: number; number: string; locked: boolean } | null>(null);
   // the "Cancel edit" confirmation (editing an issued quote) is open, and its request is running
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -674,7 +678,9 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * Steps: `persist` (save draft); POST /quotes/:id/issue (the API checks completeness, recalculates, numbers
    * the quote (BR-01), freezes it and renders the PDF); then, depending on `choice`:
    *  - 'none': go to the quote page;
-   *  - a channel the server can send on: POST /quotes/:id/revisions/:rev/send with the note. Success: toast with
+   *  - e-mail, when the server can send it: the e-mail composer opens for the issued revision (To, CC, Subject and the
+   *    message can be changed; components/emails/DocumentEmailSheet.tsx). Sent or cancelled, the quote page opens next;
+   *  - WhatsApp, when the server can send it: POST /quotes/:id/revisions/:rev/send with the note. Success: toast with
    *    the recipient. Failure: the quote IS issued, so a toast says it was not sent and the quote page opens
    *    with the Share sheet (`?share=1`) to try again;
    *  - a channel the server cannot send on: open the quote page with the Share sheet, which has the
@@ -700,6 +706,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
         setIssueOpen(false);
         if (choice === 'none') { toast(locked ? s.changesSaved : s.issued); setGoto(`/quotes/${id}`); return; }
         if (!channels[choice]) { toast(locked ? t.send.savedShareNext : t.send.issuedShareNext); setGoto(`/quotes/${id}?share=1`); return; }
+        if (choice === 'email') { toast(locked ? s.changesSaved : s.issued); setComposeFor({ id, rev: res.current_revision ?? 0, number: res.number ?? '', locked }); return; }
         try {
           const sent = await api.post<SendResult>(`/quotes/${id}/revisions/${res.current_revision ?? 0}/send`, { channel: choice, ...(note ? { note } : {}) });
           void qc.invalidateQueries({ queryKey: ['quote', id] });
@@ -997,6 +1004,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
             calc={calc} currency={currency} type={form.type} pending={calcPending} calcError={calcError} hasInput={!!calcInput}
             qtyLine={qtyLine} checklist={checklist} showMargin={showCost} busy={busy} saveState={saveState}
             onFinalise={onIssue} onPreview={() => void onPreview()} onSave={() => void onSave()} editing={locked}
+            marginNote={showCost && quoteId && saveState === 'saved' ? <MinMarginNote quoteId={quoteId} version={quoteQ.dataUpdatedAt} className="mt-2" /> : undefined}
           />
         </aside>
       </div>
@@ -1014,6 +1022,16 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
           ? <ApiQuotePreview doc={apiDoc} />
           : <QuotePreview settings={settingsQ.data} buyer={buyer} form={form} products={productMap} calc={calc} currency={currency} number={revNumber} lineAmount={(uid) => calcLineFor(uid)?.amount} lineBags={(uid) => calcLineFor(uid)?.bags} />}
       </Sheet>
+
+      {/* after Issue & write email: the e-mail composer; sent or not, the quote page opens next */}
+      {composeFor && (
+        <DocumentEmailSheet
+          open onClose={() => { setComposeFor(null); setGoto(`/quotes/${composeFor.id}`); }} title={composeFor.number}
+          draftPath={`/quotes/${composeFor.id}/revisions/${composeFor.rev}/email`} sendPath={`/quotes/${composeFor.id}/revisions/${composeFor.rev}/send`} extra={{ channel: 'email' }}
+          onSent={() => { void qc.invalidateQueries({ queryKey: ['quote', composeFor.id] }); }}
+          onCancel={() => { toast(composeFor.locked ? t.send.savedNotSent : t.send.issuedNotSent); setComposeFor(null); setGoto(`/quotes/${composeFor.id}`); }}
+        />
+      )}
 
       {/* Issue sheet: confirm, and choose Email / WhatsApp / don't send */}
       <IssueSheet open={issueOpen} onClose={() => setIssueOpen(false)} buyer={buyer} busy={busy === 'issue'} onConfirm={(c, n) => void issueAndSend(c, n)} editing={locked} />

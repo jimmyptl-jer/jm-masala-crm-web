@@ -87,6 +87,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // the print preview's options, always sent in the order variant, copy, paper
   ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send|revise|mark-sent)$/],
+  // the e-mail composer's starting point for the issued PI (24 Dec 2026)
+  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/email$/],
   // PI revisions (23 Dec 2026): discard the open one, the page / PDF / e-mail of any revision by number, and the hand-set PI status
   ['DELETE', /^\/orders\/[0-9a-f]{24}\/pi\/draft$/],
   ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/revisions\/\d+\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
@@ -107,7 +109,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/dispatch$/],
   // after dispatch: /correct with a reason, and a file replaced with ?reason=
   ['*', /^\/orders\/[0-9a-f]{24}\/dispatch(\/done|\/correct|\/files\/(weight_slip|lr_copy)(\?reason=[^&]*)?)?$/],
-  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send))?(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send|email))?(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
   // administrators: the audit log and the daily backups
   ['GET', /^\/audit(\/events)?(\?|$)/],
   ['GET', /^\/backups\/status$/],
@@ -126,7 +128,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/quotes\/export\.xlsx(\?|$)/],
   ['GET', /^\/products\/[0-9a-f]{24}\/price-hints(\?|$)/],
   ['POST', /^\/quotes\/[0-9a-f]{24}\/issue$/],
-  ['*', /^\/quotes\/[0-9a-f]{24}\/revisions\/\d+\/(pdf|render|send|document)(\?|$)/],
+  ['*', /^\/quotes\/[0-9a-f]{24}\/revisions\/\d+\/(pdf|render|send|document|email)(\?|$)/],
   // status change, follow-up date, activity log, the dashboard, the team list and the Buyer CRM numbers (routes confirmed in api/src/routes)
   ['PATCH', /^\/quotes\/[0-9a-f]{24}\/(status|followup)$/],
   ['POST', /^\/quotes\/[0-9a-f]{24}\/activities$/],
@@ -147,6 +149,9 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // the export (commercial) invoice and its packing list (23 Dec 2026): state, make, shipment correction, pages and PDFs
   ['*', /^\/orders\/[0-9a-f]{24}\/export-invoice(\/shipment)?$/],
   ['GET', /^\/orders\/[0-9a-f]{24}\/(export-invoice|packing-list)\/(document|pdf)(\?|$)/],
+  // the PI payment schedule's live preview and the Bill of Lading card with its release (24 Dec 2026)
+  ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/schedule\/preview$/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/bl(\/release)?$/],
   ['GET', /^\/orders\/[0-9a-f]{24}\/payments\/[0-9a-f]{24}\/receipt\/(document|pdf)(\?|$)/],
   ['GET', /^\/buyers\/[0-9a-f]{24}\/statement\/(document|pdf)(\?|$)/],
   // internal files on quotations and PIs (list, upload ?kind=&note=, open, delete), internal PI notes, the team's reminders (23 Dec 2026)
@@ -200,6 +205,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['*', /^\/accounting\/purchase-bills(\/(accounts|lots|calculate)|\/[0-9a-f]{24}(\/(post|attachments(\/[0-9a-f]{24})?))?)?(\?|$)/],
   ['*', /^\/accounting\/purchase-debit-notes(\/[0-9a-f]{24})?(\?|$)/],
   ['*', /^\/accounting\/supplier-payments(\/accounts|\/[0-9a-f]{24}(\/(approve|reject|cancel|apply-advance))?)?(\?|$)/],
+  ['*', /^\/accounting\/payment-settings$/],
   ['GET', /^\/accounting\/(payables|purchase-register|purchase-price-history|inventory\/valuation)(\?|$)/],
   ['*', /^\/accounting\/stock-adjustments(\?|$)/],
   ['*', /^\/accounting\/lots\/[0-9a-f]{24}\/(books|supplier)$/],

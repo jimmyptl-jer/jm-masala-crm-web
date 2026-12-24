@@ -110,6 +110,7 @@ export const profitability = {
   csv: 'CSV', noRows: 'No orders in this period.', openOrder: 'Open',
   settingsTitle: 'Profitability settings',
   minMargin: 'Minimum margin % (empty = no alert)',
+  marginBelowTitle: 'Below the minimum margin',
   overhead: 'Overhead allocation',
   overheadMethods: { none: 'None', pct_of_sales: '% of net sales', per_kg: '₹ per kg' } as Record<string, string>,
   overheadValue: 'Value',

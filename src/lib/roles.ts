@@ -159,6 +159,9 @@ const ROUTES: readonly Row[] = [
   ['GET', '/orders/:id/export-invoice', G.all],
   ['*', '/orders/:id/export-invoice/*', G.office],
   ['GET', '/orders/:id/packing-list/*', G.all],
+  // the Bill of Lading and the release of the original (24 Dec 2026): admin and accounts; the schedule preview: whoever edits a PI
+  ['*', '/orders/:id/bl', G.accounts], ['*', '/orders/:id/bl/*', G.accounts],
+  ['POST', '/orders/:id/pi/schedule/preview', G.sales],
   ['*', '/orders/:id/challan/*', G.challan], ['*', '/orders/:id/challan', G.challan],
   ['GET', '/dispatch', G.all],
   ['GET', '/orders/:id/dispatch', G.all], ['GET', '/orders/:id/dispatch/files/:kind', G.all],
@@ -212,6 +215,8 @@ const ROUTES: readonly Row[] = [
   // part C: suppliers, purchase bills and debit notes, supplier payments (approve / reject / cancel: admin), payables, purchase register,
   // price history, inventory valuation, stock adjustments, a lot's books and supplier
   ['POST', '/accounting/supplier-payments/:id/approve', G.admin], ['POST', '/accounting/supplier-payments/:id/reject', G.admin], ['POST', '/accounting/supplier-payments/:id/cancel', G.admin],
+  // the supplier payment approval limit (24 Dec 2026): administrators only
+  ['*', '/accounting/payment-settings', G.admin],
   ['GET', '/accounting/suppliers', G.books], ['GET', '/accounting/suppliers/*', G.books], ['*', '/accounting/suppliers', G.bookkeeping], ['*', '/accounting/suppliers/*', G.bookkeeping],
   ['GET', '/accounting/lots/:id/books', G.books], ['PUT', '/accounting/lots/:id/supplier', G.bookkeeping],
   ['GET', '/accounting/purchase-bills', G.books], ['GET', '/accounting/purchase-bills/*', G.books], ['*', '/accounting/purchase-bills', G.bookkeeping], ['*', '/accounting/purchase-bills/*', G.bookkeeping],

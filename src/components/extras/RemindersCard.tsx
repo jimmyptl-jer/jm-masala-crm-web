@@ -1,6 +1,7 @@
 /**
  * The team's reminders (23 Dec 2026), on the Today and Follow-ups screens: quotations lapsing within 6 hours or lapsed in the last 24 hours
- * without a decision, PIs lapsing within a day or lapsed without an advance, and payments owed more than 15 days after dispatch. Each row
+ * without a decision, PIs lapsing within a day or lapsed without an advance, payments owed more than 15 days after dispatch, and stages of a
+ * PI's saved payment schedule due within 2 days or overdue (24 Dec 2026). Each row
  * links to the quotation or the deal. The API works the list out (jm-masala-crm-api reminder.service.ts) and sends nothing to anyone;
  * accounts gets PIs and payments only. Hidden in sample-data mode and for a role that cannot call the route.
  * API: GET /reminders (key ['dashboard', 'reminders'], so the screens' usual dashboard refresh also refreshes it).
@@ -24,6 +25,8 @@ function rowsOf(r: Reminders): Row[] {
     ...r.pis.expired.map((p) => ({ key: `p${p.order_id}`, tone: 'overdue' as const, label: s.piExpired, title: p.pi_no ?? p.order_no, buyer: p.buyer_name, detail: `${s.lapsed(date(p.valid_until))} · ${moneyShort(p.grand_total, p.currency)}`, link: p.link })),
     ...r.pis.expiring.map((p) => ({ key: `p${p.order_id}`, tone: 'waiting' as const, label: s.piExpiring, title: p.pi_no ?? p.order_no, buyer: p.buyer_name, detail: `${s.lapses(hoursPhrase(p.hours_left))} · ${moneyShort(p.grand_total, p.currency)}`, link: p.link })),
     ...r.payments.overdue.map((p) => ({ key: `m${p.order_id}`, tone: 'overdue' as const, label: s.paymentOverdue, title: p.pi_no ?? p.order_no, buyer: p.buyer_name, detail: `${s.overdueDays(p.days_overdue, date(p.dispatched_on))} · ${s.balance(moneyShort(p.balance, p.currency))}`, link: p.link })),
+    // payment-schedule stages of a saved PI schedule (24 Dec 2026): overdue first (the API sorts by due date), then due within 2 days
+    ...(r.payments.stages ?? []).map((p, i) => ({ key: `s${p.order_id}-${i}`, tone: p.kind === 'stage_overdue' ? 'overdue' as const : 'waiting' as const, label: p.kind === 'stage_overdue' ? s.stageOverdue : s.stageDue, title: p.pi_no ?? p.order_no, buyer: p.buyer_name, detail: s.stageDetail(p.stage, date(p.due_on), moneyShort(p.outstanding, p.currency)), link: p.link })),
   ];
 }
 

@@ -59,13 +59,16 @@ export const dealExtras = {
 
   // reminders
   remindersTitle: 'Reminders',
-  remindersHint: (soon: number, days: number) => `Quotations lapsing within ${soon} hours, PIs lapsing without an advance, payments owed over ${days} days after dispatch.`,
+  remindersHint: (soon: number, days: number) => `Quotations lapsing within ${soon} hours, PIs lapsing without an advance, payments owed over ${days} days after dispatch, payment stages due within 2 days or overdue.`,
   remindersEmpty: 'Nothing is about to lapse and no payment is overdue.',
   quoteExpiring: 'Quotation lapsing',
   quoteExpired: 'Quotation lapsed',
   piExpiring: 'PI lapsing',
   piExpired: 'PI lapsed, no advance',
   paymentOverdue: 'Payment overdue',
+  stageDue: 'Payment stage due',
+  stageOverdue: 'Payment stage overdue',
+  stageDetail: (stage: string, due: string, left: string) => `${stage} · due ${due} · still due ${left}`,
   lapses: (when: string) => `Lapses ${when}`,
   lapsed: (when: string) => `Lapsed ${when}`,
   overdueDays: (n: number, since: string) => `${n} day${n === 1 ? '' : 's'} over · dispatched ${since}`,

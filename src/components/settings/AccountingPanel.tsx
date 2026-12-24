@@ -2,6 +2,8 @@
  * Settings › Accounting and Settings › Banking (administrators; accounting part A, 23 Dec 2026).
  *  - AccountingPanel: the "post to the books automatically" switch (Settings `accounting.auto_post`, off by default), with the warning that
  *    the opening balances come first. Saves through PUT /settings (only this key changes).
+ *    Below it (administrators, 24 Dec 2026) the supplier payment approval limit, Settings `accounting.payment_approval_above`: a supplier
+ *    payment above it waits for an administrator; empty = never. API: GET / PUT /accounting/payment-settings.
  *  - BankingPanel: the company's bank accounts as ledger accounts of group 'bank' (codes 1050-01, 1050-02 … given by the API), with bank,
  *    account number, IFSC, branch and currency; add, rename, change details, deactivate. None pre-filled. A bank's opening balance is a line
  *    of the opening journal (Accounting › Opening balances), not stored here. Accounts staff see the banks in Accounting › Chart of accounts.
@@ -10,9 +12,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, EmptyState, ErrorNote, Input, Select, Sheet, Spinner, StatusChip, useToast } from '@/components/ui';
+import { Button, EmptyState, ErrorNote, Input, NumberInput, Select, Sheet, Spinner, StatusChip, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { drCr, type AccountRow, type BankDetails } from '@/lib/accounting';
+import { hasRoute } from '@/lib/config';
 import type { Settings } from '@/lib/types';
 import { t } from '@/strings';
 import { acc } from '@/strings/accounting';
@@ -31,7 +34,31 @@ export function AccountingPanel({ settings }: { settings: Settings }) {
       </label>
       <p role="note" className="rounded-xl border border-warning-bg bg-warning-bg p-3 text-sm text-warning-ink">{S.autoPostWarning} <Link to="/accounting/opening-balances" className="font-bold underline">{acc.nav.opening}</Link></p>
       {fatal !== null && <ErrorNote error={fatal} />}
+      {hasRoute('PUT', '/accounting/payment-settings') && <PaymentLimit />}
     </div>
+  );
+}
+
+/** The supplier payment approval limit (maker-checker): empty = no payment waits. The API checks and stores the amount. */
+function PaymentLimit() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['accounting', 'payment-settings'], queryFn: () => api.get<{ payment_approval_above: string | null }>('/accounting/payment-settings') });
+  const [v, setV] = useState<string | null>(null);
+  const value = v ?? q.data?.payment_approval_above ?? '';
+  const save = useMutation({
+    mutationFn: () => api.put<{ payment_approval_above: string | null }>('/accounting/payment-settings', { payment_approval_above: value === '' ? null : value }),
+    onSuccess: (r) => { qc.setQueryData(['accounting', 'payment-settings'], r); setV(null); toast(S.paymentLimitSaved); },
+  });
+  if (q.isPending) return <Spinner />;
+  if (q.isError) return <ErrorNote error={q.error} onRetry={() => void q.refetch()} />;
+  const fieldError = save.error instanceof ApiError ? save.error.fields?.payment_approval_above : undefined;
+  return (
+    <form className="space-y-2 border-t border-line-soft pt-3" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(); }}>
+      <NumberInput label={S.paymentLimit} hint={S.paymentLimitHint} optional value={value} onChange={setV} error={fieldError} wrapperClassName="max-w-xs" />
+      {save.isError && !fieldError && <ErrorNote error={save.error} />}
+      <Button type="submit" variant="secondary" loading={save.isPending} disabled={v === null}>{S.paymentLimitSave}</Button>
+    </form>
   );
 }
 

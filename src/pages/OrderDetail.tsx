@@ -21,6 +21,10 @@ import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { PaymentsCard } from '@/components/orders/PaymentsCard';
+import { PaymentScheduleCard } from '@/components/orders/PaymentScheduleCard';
+import { PaymentScheduleEditor } from '@/components/orders/PaymentScheduleEditor';
+import { BillOfLadingCard } from '@/components/orders/BillOfLadingCard';
+import type { PaymentStage } from '@/lib/paymentSchedule';
 import { DispatchCard } from '@/components/orders/DispatchCard';
 import { ExportInvoiceCard } from '@/components/orders/ExportInvoiceCard';
 import { LotsCard } from '@/components/orders/LotsCard';
@@ -28,6 +32,7 @@ import { CommissionCard } from '@/components/orders/CommissionCard';
 import { CreditNotesCard } from '@/components/orders/CreditNotesCard';
 import { ScaledPage } from '@/components/orders/ScaledPage';
 import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
+import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { canConfirmPayments, canDispatch, canIssueInvoice, canKeepBooks, canPrintChallan, canPrintReceipt, canReadBooks, canReadBuyers, canRecordPayments, canSeeCommission, canSeeMoney, canSell } from '@/lib/roles';
 import clsx from 'clsx';
@@ -223,6 +228,9 @@ export default function OrderDetail() {
 
         <div className="min-w-0 space-y-4 md:space-y-[18px]">
           {seeMoney && o.payments && <PaymentsCard orderId={o.id} block={o.payments} canConfirm={canConfirmPayments(role)} canRecord={canRecordPayments(role)} canReceipt={canPrintReceipt(role)} issued={!draft && o.status !== 'cancelled'} />}
+          {/* the PI's payment schedule with what is received and due (24 Dec 2026), and on an export deal the Bill of Lading with its release block */}
+          {seeMoney && o.payment_schedule && o.status !== 'cancelled' && <PaymentScheduleCard schedule={o.payment_schedule} />}
+          {o.type === 'export' && !draft && o.status !== 'cancelled' && o.bill_of_lading && <BillOfLadingCard orderId={o.id} bl={o.bill_of_lading} canEdit={canConfirmPayments(role) && hasRoute('PUT', `/orders/${PROBE_ID}/bl`)} isAdmin={isAdmin} />}
           <Card className="p-4 md:px-5 md:py-[18px]">
             <h2 className="mb-2 text-base font-bold text-ink">{g.terms}</h2>
             <dl className="text-sm">
@@ -294,7 +302,9 @@ export default function OrderDetail() {
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}
       {editRev && revDraft && <EditPi order={o} rev={revDraft} onClose={() => setEditRev(false)} onSaved={() => { refresh(); toast(s.piSaved); setEditRev(false); }} />}
       {printing && piDoc && <LetterheadPrintSheet open onClose={() => setPrintRev(null)} title={printing.number ?? s.piTitle} docPath={`/orders/${id}/pi/revisions/${printing.revision}/document`} pdfPath={`/orders/${id}/pi/revisions/${printing.revision}/pdf`} fileName={printing.number ?? 'PI'} />}
-      <Sheet open={confirm !== null} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : confirm === 'revise' ? rv.editPiTitle : confirm === 'issueRev' ? rv.saveChangesTitle : confirm === 'discardRev' ? rv.cancelEditTitle : confirm === 'markSent' ? rv.markSentTitle : s.cancelTitle}
+      {/* Send PI: the e-mail composer (To, CC, Subject and the message can be changed before it goes; 24 Dec 2026) */}
+      {!draft && <DocumentEmailSheet open={confirm === 'send'} onClose={() => setConfirm(null)} title={pi.number ?? s.piTitle} draftPath={`/orders/${id}/pi/email`} sendPath={`/orders/${id}/pi/send`} onSent={() => refresh()} />}
+      <Sheet open={confirm !== null && confirm !== 'send'} onClose={() => setConfirm(null)} title={confirm === 'issue' ? s.issueTitle : confirm === 'send' ? s.sendTitle : confirm === 'revise' ? rv.editPiTitle : confirm === 'issueRev' ? rv.saveChangesTitle : confirm === 'discardRev' ? rv.cancelEditTitle : confirm === 'markSent' ? rv.markSentTitle : s.cancelTitle}
         footer={<div className="flex gap-2"><Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>{s.cancel}</Button>
           <Button className="flex-[2]" loading={act.isPending} onClick={() => {
             // the PI is issued even when its PDF could not be made: say so, the PDF is made again on Open PDF
@@ -303,7 +313,6 @@ export default function OrderDetail() {
             else if (confirm === 'issueRev') act.mutate({ call: () => api.post<OrderDetailT & { warnings?: string[] }>(`/orders/${id}/pi/issue`, {}), msg: (r: OrderDetailT & { warnings?: string[] }) => [rv.saved(r.pi.number ?? ''), ...(r.warnings ?? [])].join(' ') });
             else if (confirm === 'discardRev') act.mutate({ call: () => api.del(`/orders/${id}/pi/draft`), msg: () => rv.cancelled });
             else if (confirm === 'markSent') act.mutate({ call: () => api.post(`/orders/${id}/pi/mark-sent`, {}), msg: () => rv.markedSent });
-            else if (confirm === 'send') act.mutate({ call: () => api.post<{ to: string }>(`/orders/${id}/pi/send`, {}), msg: (r: { to: string }) => s.sent(r.to) });
             else act.mutate({ call: () => api.patch(`/orders/${id}/status`, { status: 'cancelled' }), msg: () => s.statusChanged });
           }}>{s.yes}</Button></div>}>
         <p className="text-base text-fg-secondary">{confirm === 'issue' ? s.issueText : confirm === 'send' ? s.sendText(o.buyer_email ?? '') : confirm === 'revise' ? rv.editPiText(pi.number ?? '') : confirm === 'issueRev' ? rv.saveChangesText(pi.number ?? '') : confirm === 'discardRev' ? rv.cancelEditText(pi.number ?? '') : confirm === 'markSent' ? rv.markSentText(pi.number ?? '') : s.cancelText}</p>
@@ -322,12 +331,16 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
   });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  // the payment schedule (24 Dec 2026): undefined = leave it, null = read from the payment terms, a list = save these stages
+  const [schedule, setSchedule] = useState<PaymentStage[] | null | undefined>(undefined);
+  const scheduleEditor = p.payment_schedule !== undefined && hasRoute('POST', `/orders/${PROBE_ID}/pi/schedule/preview`);
   const save = useMutation({
     mutationFn: () => api.put(`/orders/${order.id}/pi`, {
       buyer_id: order.buyer_id, type: order.type, currency: p.currency, incoterm: p.incoterm, port_loading: p.port_loading, port_discharge: p.port_discharge,
       payment_terms: f.payment_terms.trim() || null, delivery_time: f.delivery_time.trim() || null, validity_days: p.validity_days,
       container_count: p.container_count, container_type: p.container_type, freight: f.freight || '0', insurance: domestic ? '0' : f.insurance || '0', discount: f.discount || '0', notes: f.notes.trim() || null,
       terms: p.terms, terms_template_id: p.terms_template_id ?? null, ...(f.tolerance.trim() ? { tolerance_pct: Number(f.tolerance) } : {}),
+      ...(schedule !== undefined ? { payment_schedule: schedule } : {}),
       lines: f.lines.map((l) => ({ product_id: l.product_id, packing: l.packing.trim() || null, quantity: l.quantity, rate: l.rate, cost_rate: null })),
     }),
     onSuccess: onSaved,
@@ -348,6 +361,7 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
           </div>
         ))}
         <Textarea label={s.payment} rows={2} value={f.payment_terms} error={fields.payment_terms} onChange={(e) => setF({ ...f, payment_terms: e.target.value })} />
+        {scheduleEditor && <PaymentScheduleEditor orderId={order.id} initial={p.payment_schedule ?? []} saved={!!p.payment_schedule_saved} paymentTerms={f.payment_terms} fields={fields} onChange={setSchedule} />}
         <Input label={s.delivery} value={f.delivery_time} onChange={(e) => setF({ ...f, delivery_time: e.target.value })} />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {/* domestic: a transport charge without GST (section B of the PI, never on the tax invoice); export: freight and insurance as before */}

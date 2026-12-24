@@ -1,0 +1,23 @@
+/** Words of the e-mail composer (components/emails/DocumentEmailSheet.tsx): check and change the e-mail before a quotation, PI or tax invoice goes to the buyer. */
+export const composer = {
+  title: (doc: string) => `E-mail ${doc}`,
+  loading: 'Getting the e-mail ready…',
+  fromLine: 'Sent from the business mailbox (jmmasalaexports@gmail.com). Replies come back there.',
+  to: 'To',
+  cc: 'CC',
+  ccHint: 'Optional. Up to 5 addresses, separated by commas.',
+  subject: 'Subject',
+  body: 'Message',
+  bodyHint: 'Plain text. A blank line starts a new paragraph.',
+  attachment: 'Attached',
+  reset: 'Start again from the template',
+  send: 'Send email',
+  cancel: 'Cancel',
+  needTo: 'Enter the e-mail address to send to.',
+  badAddress: (a: string) => `${a} is not a valid e-mail address.`,
+  oneTo: 'Enter one e-mail address.',
+  tooManyCc: 'Use at most 5 CC addresses.',
+  needSubject: 'Write a subject.',
+  needBody: 'Write the message.',
+  sentTo: (to: string, cc: number) => (cc ? `Sent to ${to} (+${cc} in CC)` : `Sent to ${to}`),
+} as const;

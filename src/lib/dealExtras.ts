@@ -31,12 +31,15 @@ export interface PiNote { id: string; body: string; happened_at: string; user_na
 export interface QuoteReminder { kind: 'quote_expiring' | 'quote_expired'; quote_id: string; number: string; status: string; buyer_id: string; buyer_name: string; lapses_at: string; hours_left: number; grand_total: string | null; currency: string | null; viewed_at: string | null; link: string }
 export interface PiReminder { kind: 'pi_expiring' | 'pi_expired'; order_id: string; order_no: string; pi_no: string | null; buyer_id: string; buyer_name: string; issued_at: string; valid_until: string; lapses_at: string; hours_left: number; grand_total: string; currency: string; link: string }
 export interface PaymentReminder { kind: 'payment_overdue'; order_id: string; order_no: string; pi_no: string | null; buyer_id: string; buyer_name: string; dispatched_on: string; days_since_dispatch: number; days_overdue: number; balance: string; currency: string; link: string }
+/** A stage of a PI's saved payment schedule due within 2 days (`stage_due`) or past due (`stage_overdue`), not fully received (24 Dec 2026). */
+export interface StageReminder { kind: 'stage_due' | 'stage_overdue'; order_id: string; order_no: string; pi_no: string | null; buyer_id: string; buyer_name: string; stage: string; pct: string; due_on: string; days_left: number; amount: string; outstanding: string; currency: string; link: string }
 export interface Reminders {
   generated_at: string;
-  rules: { quote_soon_hours: number; quote_expired_window_hours: number; pi_soon_hours: number; payment_overdue_days: number };
+  rules: { quote_soon_hours: number; quote_expired_window_hours: number; pi_soon_hours: number; payment_overdue_days: number; stage_soon_days?: number };
   quotes: { expiring: QuoteReminder[]; expired: QuoteReminder[] };
   pis: { expiring: PiReminder[]; expired: PiReminder[] };
-  payments: { overdue: PaymentReminder[] };
+  /** `stages`: payment-schedule stages (24 Dec 2026; absent from older answers). */
+  payments: { overdue: PaymentReminder[]; stages?: StageReminder[] };
   count: number;
 }
 

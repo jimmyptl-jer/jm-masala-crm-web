@@ -8,7 +8,7 @@
  */
 import clsx from 'clsx';
 import { Check, Loader2 } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Button } from '@/components/ui';
 import { money } from '@/lib/format';
 import type { CalcResult, Currency, QuoteType } from '@/lib/types';
@@ -44,11 +44,12 @@ export interface CheckItem { label: string; ok: boolean }
  * @param props.saveState - 'saved' | 'unsaved' | 'saving' | 'failed' | 'new' for the indicator under the buttons.
  * @param props.onFinalise / onPreview / onSave - the buttons.
  * @param props.editing - the form edits an issued quote: the main button reads "Save changes" (it issues the edit, same number).
+ * @param props.marginNote - optional note under the margin line (the form passes the administrators' minimum-margin warning, MinMarginNote).
  */
-export function SummaryPanel({ calc, currency, type, pending, calcError, hasInput, qtyLine, checklist, showMargin, busy, saveState, onFinalise, onPreview, onSave, editing = false }: {
+export function SummaryPanel({ calc, currency, type, pending, calcError, hasInput, qtyLine, checklist, showMargin, busy, saveState, onFinalise, onPreview, onSave, editing = false, marginNote }: {
   calc: CalcResult | undefined; currency: Currency; type: QuoteType; pending: boolean; calcError: string | null; hasInput: boolean;
   qtyLine: string; checklist: CheckItem[]; showMargin: boolean; busy: 'save' | 'issue' | null; saveState: 'saved' | 'unsaved' | 'saving' | 'failed' | 'new';
-  onFinalise: () => void; onPreview: () => void; onSave: () => void; editing?: boolean;
+  onFinalise: () => void; onPreview: () => void; onSave: () => void; editing?: boolean; marginNote?: ReactNode;
 }) {
   const cur = calc?.currency ?? currency;
   const domestic = type === 'domestic';
@@ -91,6 +92,7 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
           {s.marginCheck(calc.margin.pct)} <span className="font-normal">{tone === 'ok' ? s.marginOk : tone === 'warn' ? s.marginWarn : s.marginLow}</span>
         </p>
       )}
+      {marginNote}
 
       <ul className="mt-4 space-y-2 border-t border-line pt-4" aria-label={s.checklistLabel}>
         {checklist.map((c) => (

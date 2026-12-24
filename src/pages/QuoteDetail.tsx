@@ -43,6 +43,7 @@ import { printPreview as pp } from '@/strings/printPreview';
 import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
 import { ViewedLine } from '@/components/extras/ViewedMarker';
 import { RevisionCompare } from '@/components/quote/RevisionCompare';
+import { MinMarginNote } from '@/components/quote/MinMarginNote';
 
 /**
  * Which bottom sheet / dialog is open on the detail screen. Only ONE can be open at a time because they all
@@ -352,6 +353,8 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
             <ul className="list-disc pl-5">{quote.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
           </div>
         )}
+        {/* administrators: the quote's margin below Settings' minimum margin (the API's check and message) */}
+        <MinMarginNote quoteId={quote.id} className="mt-3" />
       </Card>
 
       {/* never issued: draft actions */}

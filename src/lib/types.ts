@@ -582,7 +582,19 @@ export interface DocumentPreview {
   /** True while the revision is an open draft (the page carries a DRAFT banner). */
   draft: boolean;
   html: string;
-  email: { to: string | null; subject: string; text: string; html: string };
+  email: { to: string | null; cc?: string[]; subject: string; text: string; html: string; attachment?: string | null };
+}
+
+/**
+ * The e-mail composer's starting point (GET /quotes/:id/revisions/:rev/email, /orders/:id/pi/email, /orders/:id/invoice/email): what the
+ * template would send. `to` is null when the buyer has no e-mail address; `body` is plain text; `attachment` is the PDF's file name.
+ */
+export interface EmailDraft {
+  to: string | null;
+  cc: string[];
+  subject: string;
+  body: string;
+  attachment: string;
 }
 
 /**
@@ -798,6 +810,8 @@ export interface SendResult {
   channel: SendChannel;
   /** The e-mail address, or the WhatsApp number in digits. */
   to: string;
+  /** The CC addresses of an e-mail (none for WhatsApp or older answers). */
+  cc?: string[];
   number: string;
 }
 
@@ -1238,6 +1252,9 @@ export interface PiRevisionT {
   lines: { id: string; product_id: string; product_name: string; grade: string | null; hsn?: string | null; unit: string; packing: string | null; quantity: string; rate: string; amount: string; bags?: number | null; bag_kg?: string | null; net_weight_kg?: string | null; gross_weight_kg?: string | null }[];
   /** Total bags, net and gross kilograms (bags and gross only when every line has them; absent on older answers). */
   weights?: WeightTotals | null;
+  /** The payment schedule's stages (24 Dec 2026): the saved ones, else read from the payment terms (`payment_schedule_saved` false). Absent for warehouse. */
+  payment_schedule?: import('./paymentSchedule').PaymentStage[];
+  payment_schedule_saved?: boolean;
 }
 /** One issued revision in the PI's history. */
 export interface PiRevisionRow { revision: number; number: string | null; issued_at: string | null; issued_by_name: string | null; currency: string; grand_total: string; current: boolean; /** what this edit changed (since 23 Dec 2026); null on the original and older edits */ changes?: string[] | null }
@@ -1274,6 +1291,10 @@ export interface OrderDetailT {
   dispatch_checks?: DispatchChecks | null;
   /** Export orders: the export (commercial) invoice's number once made (23 Dec 2026; absent from older answers). */
   export_invoice_no?: string | null;
+  /** The PI's payment schedule with amounts, received and due dates (24 Dec 2026; null before issue; absent for warehouse). */
+  payment_schedule?: import('./paymentSchedule').ScheduleView | null;
+  /** Export orders: the Bill of Lading card with the release block (24 Dec 2026; null for domestic). */
+  bill_of_lading?: import('./paymentSchedule').BillOfLadingT | null;
   /** Administrators only: the agent's commission on this order (null when none; absent for sales users). */
   commission?: import('./partners').Commission | null;
 }
