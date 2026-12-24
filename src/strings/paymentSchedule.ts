@@ -63,7 +63,7 @@ export const paymentSchedule = {
   pendingStage: (label: string, v: string) => `${label}: ${v}`,
   release: 'Release original B/L',
   releaseTitle: 'Release the original B/L to the buyer?',
-  releaseText: (no: string) => `This records that the original B/L ${no} went to the buyer, today unless you change the date. It cannot be undone here.`,
+  releaseText: (no: string) => `This records that the original B/L ${no} went to the buyer, today unless you change the date. Only an administrator can undo it, with a reason.`,
   releasedOn: 'Released on',
   overrideTitle: 'Release although payments are still due?',
   overrideText: (v: string) => `${v} is still to be received. Only an administrator can release now, with a written reason; it is kept on the order and in the audit log.`,
@@ -75,4 +75,12 @@ export const paymentSchedule = {
   released: (on: string, by: string) => `Original B/L released to the buyer on ${on} by ${by}.`,
   releasedDone: 'Original B/L release recorded',
   overridden: (by: string, v: string, reason: string) => `Released by ${by} although ${v} was still due: ${reason}`,
+  // undoing a recorded release (administrators)
+  undoButton: 'Undo release',
+  undoTitle: 'Undo the release of the original B/L?',
+  undoText: (no: string) => `This clears the release of B/L ${no}; the B/L number and date stay. Use it only when the release was recorded by mistake. The reason is kept in the order's history and the audit log.`,
+  undoReason: 'Reason',
+  undoReasonHint: '5 to 300 characters',
+  undoConfirm: 'Yes, undo the release',
+  undoDone: 'Release undone',
 } as const;

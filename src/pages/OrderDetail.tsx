@@ -49,7 +49,7 @@ import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
 import { PiNotesCard } from '@/components/extras/PiNotesCard';
 import { RevisionCompare } from '@/components/quote/RevisionCompare';
 import { weights as wt } from '@/strings/weights';
-import { OrderProfitability } from '@/components/profitability/OrderProfitability';
+import { DealMarginCard } from '@/components/orders/DealMarginCard';
 
 const s = t.orders;
 const g = t.stages;
@@ -295,8 +295,9 @@ export default function OrderDetail() {
         </div>
       </div>
 
-      {/* order costing and profitability (the books, 23 Dec 2026): admin and accounts here; the auditor reads it under Accounting */}
-      {canReadBooks(role) && hasRoute('GET', `/orders/${PROBE_ID}/profitability`) && <div className="mt-4"><OrderProfitability orderId={o.id} /></div>}
+      {/* the simple deal margin (owner, 24 Dec 2026): sell, purchase per line, expenses, profit. The detailed costing (23 Dec 2026) is behind
+          its "Full costing" link, on /accounting/profitability/orders/:id; nothing of it is deleted */}
+      {canReadBooks(role) && hasRoute('GET', `/orders/${PROBE_ID}/deal-margin`) && <div className="mt-4"><DealMarginCard orderId={o.id} canEdit={canKeepBooks(role) && hasRoute('PUT', `/orders/${PROBE_ID}/deal-margin`)} fullCostingTo={`/accounting/profitability/orders/${o.id}`} /></div>}
 
       {!draft && piDoc && <LetterheadPrintSheet open={letterhead} onClose={() => setLetterhead(false)} title={pi.number ?? s.piTitle} docPath={`/orders/${id}/pi/document`} pdfPath={`/orders/${id}/pi/pdf`} fileName={pi.number ?? 'PI'} onEmail={o.status !== 'cancelled' && sells ? () => setConfirm('send') : undefined} />}
       {edit && <EditPi order={o} onClose={() => setEdit(false)} onSaved={() => { refresh(); toast(s.piSaved); setEdit(false); }} />}

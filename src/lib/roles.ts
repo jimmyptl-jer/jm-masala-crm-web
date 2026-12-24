@@ -155,11 +155,14 @@ const ROUTES: readonly Row[] = [
   ['GET', '/profitability/categories', G.books], ['*', '/profitability/categories', G.admin], ['*', '/profitability/categories/*', G.admin],
   ['PUT', '/profitability/settings', G.admin],
   ['GET', '/profitability/*', G.books], ['*', '/profitability/*', G.bookkeeping],
+  // the simple deal margin (24 Dec 2026): read the books roles, change admin and accounts
+  ['GET', '/orders/:id/deal-margin', G.books], ['*', '/orders/:id/deal-margin', G.bookkeeping],
   ['POST', '/orders/:id/export-invoice', G.accounts], ['POST', '/orders/:id/export-invoice/shipment', G.accounts],
   ['GET', '/orders/:id/export-invoice', G.all],
   ['*', '/orders/:id/export-invoice/*', G.office],
   ['GET', '/orders/:id/packing-list/*', G.all],
   // the Bill of Lading and the release of the original (24 Dec 2026): admin and accounts; the schedule preview: whoever edits a PI
+  ['POST', '/orders/:id/bl/release/undo', G.admin],
   ['*', '/orders/:id/bl', G.accounts], ['*', '/orders/:id/bl/*', G.accounts],
   ['POST', '/orders/:id/pi/schedule/preview', G.sales],
   ['*', '/orders/:id/challan/*', G.challan], ['*', '/orders/:id/challan', G.challan],

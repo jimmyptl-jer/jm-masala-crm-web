@@ -2,7 +2,7 @@
  * Shapes of the PI payment schedule and the Bill of Lading card (24 Dec 2026; API services/payment-schedule.ts and
  * services/bill-of-lading.service.ts). Every amount, percentage total, due date and block state comes from the API: nothing here adds
  * money up. API: GET /orders/:id (`pi.payment_schedule`, `payment_schedule`, `bill_of_lading`), PUT /orders/:id/pi (`payment_schedule`),
- * POST /orders/:id/pi/schedule/preview, PUT /orders/:id/bl, POST /orders/:id/bl/release.
+ * POST /orders/:id/pi/schedule/preview, PUT /orders/:id/bl, POST /orders/:id/bl/release, POST /orders/:id/bl/release/undo (admin).
  */
 export const PAYMENT_TRIGGERS = ['on_confirmation', 'before_loading', 'against_documents', 'after_arrival', 'on_date'] as const;
 export type PaymentTrigger = (typeof PAYMENT_TRIGGERS)[number];
@@ -23,7 +23,7 @@ export interface SchedulePreview {
 export type StageStatus = 'due' | 'paid' | 'part_paid' | 'overdue';
 /** One stage with its amount, what is received, the due date (null while its trigger has not happened) and status. */
 export interface StageView extends PaymentStage { amount: string; paid: string; outstanding: string; status: StageStatus; due_on: string | null; due_text: string }
-/** The order's `payment_schedule` (office roles only; null before the PI is issued). */
+/** The order's `payment_schedule` (office roles only; null before the PI is issued). `saved` false = read from the payment terms: its stages are never `overdue`. */
 export interface ScheduleView { saved: boolean; currency: string; total: string; received: string; stages: StageView[] }
 
 /** The order's `bill_of_lading` (export orders; null for domestic). `payment` is absent for warehouse (no amounts). */

@@ -1,7 +1,8 @@
 /**
  * The PI's payment schedule on the deal page (24 Dec 2026), beside Payments: each stage with its percentage and amount, what is received
  * of it (payments seen in the bank, oldest first), its due date once the trigger is known, and its status (Paid, Part paid, Due, Overdue).
- * A PI with no saved schedule shows the one read from its payment terms, marked so. Every figure, date and status comes from the API
+ * A PI with no saved schedule shows the one read from its payment terms, marked so; the API never marks those stages Overdue (a
+ * stage past its date stays Due), so only a saved schedule shows the red Overdue. Every figure, date and status comes from the API
  * (GET /orders/:id `payment_schedule`); the roles that see money only (warehouse never gets it).
  */
 import { Card, StatusChip, type StatusTone } from '@/components/ui';

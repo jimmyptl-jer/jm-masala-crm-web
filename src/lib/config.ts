@@ -151,7 +151,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/orders\/[0-9a-f]{24}\/(export-invoice|packing-list)\/(document|pdf)(\?|$)/],
   // the PI payment schedule's live preview and the Bill of Lading card with its release (24 Dec 2026)
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/schedule\/preview$/],
-  ['*', /^\/orders\/[0-9a-f]{24}\/bl(\/release)?$/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/bl(\/release(\/undo)?)?$/],
   ['GET', /^\/orders\/[0-9a-f]{24}\/payments\/[0-9a-f]{24}\/receipt\/(document|pdf)(\?|$)/],
   ['GET', /^\/buyers\/[0-9a-f]{24}\/statement\/(document|pdf)(\?|$)/],
   // internal files on quotations and PIs (list, upload ?kind=&note=, open, delete), internal PI notes, the team's reminders (23 Dec 2026)
@@ -182,6 +182,8 @@ const LIVE_ROUTES: [string, RegExp][] = [
   // reports, allocations, categories, settings and the quotation margin check
   ['*', /^\/orders\/[0-9a-f]{24}\/profitability(\/(lines(\/[0-9a-f]{24}(\/files(\/[0-9a-f]{24})?)?)?|preview|budget|import|import-candidates|accept|close|reopen|snapshots\/\d+|document|export\.xlsx))?(\?|$)/],
   ['*', /^\/profitability\/(reports\/[a-z_]+|allocations(\/preview)?|allocation-orders|categories(\/[0-9a-f]{24})?|settings|margin-check)(\?|$)/],
+  // the simple deal margin of an order (24 Dec 2026): GET and PUT
+  ['*', /^\/orders\/[0-9a-f]{24}\/deal-margin(\?|$)/],
   // the books, part E (23 Dec 2026): dashboard, P&L, balance sheet, cash flow, GST registers / GSTR-1 / GSTR-3B (?format=csv|xlsx|html), GST payments,
   // TDS, FX, the Tally export and the year-end close
   ['GET', /^\/accounting\/reports\/(dashboard|pnl|balance-sheet|cash-flow|tds|fx|gst\/(sales-register|purchase-register|gstr1|gstr3b))(\?|$)/],

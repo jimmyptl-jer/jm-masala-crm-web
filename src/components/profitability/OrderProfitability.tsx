@@ -1,6 +1,6 @@
 /**
- * The Profitability section of an order (owner, 23 Dec 2026; rules jm-masala-crm/docs/ORDER-PROFITABILITY.md), on the deal page and on
- * /accounting/profitability/orders/:id. Only for admin, accounts and the auditor (lib/roles.ts canReadBooks; the API refuses everyone else).
+ * The Profitability section of an order (owner, 23 Dec 2026; rules jm-masala-crm/docs/ORDER-PROFITABILITY.md), on
+ * /accounting/profitability/orders/:id (since 24 Dec 2026 the deal page shows the simple Deal margin card and links here as "Full costing"). Only for admin, accounts and the auditor (lib/roles.ts canReadBooks; the API refuses everyone else).
  * Shows the API's figures only (nothing is worked out here): the tiles (sales value, total cost, net profit, margin), the sub-tabs (P&L summary,
  * Purchase, Processing, Quality & Lab, Logistics, Other expenses, Buyer recoveries, Estimated vs actual), the cost lines with their state in
  * the books, the lines read from the journals (read-only), the lots "included in COGS", what stops the financial close, the snapshots.
