@@ -34,7 +34,8 @@ const sourceLabel = (buyer: Buyer) => buyer.lead_source || (buyer.channel ? t.cr
 const ownerLabel = (buyer: Buyer, team: { id: string; full_name: string }[]) => !buyer.assigned_to ? bp.unassigned : team.find((person) => person.id === buyer.assigned_to)?.full_name ?? '—';
 
 export function FollowupPill({ value }: { value?: string | null }) {
-  if (!value) return <span className="text-ink-muted">{bp.noFollowup}</span>;
+  // the same small size as the date pill, so rows with and without a follow-up line up
+  if (!value) return <span className="text-xs text-ink-muted">{bp.noFollowup}</span>;
   const today = todayIST();
   const overdue = value < today;
   const due = value === today;

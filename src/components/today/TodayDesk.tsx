@@ -94,10 +94,11 @@ export function TodayDesk({ greeting, chase, dash, onSearch }: { greeting: strin
           {items.length === 0 ? <p className="mt-3 border-t border-line-soft pt-4 text-sm text-ink-muted">{d.allClear}</p> : (
             <ul className="mt-1.5">
               {items.map((it, i) => (
-                <li key={i} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-t border-line-soft py-3">
+                // phone: chip | text, the button under the text (not under the chip); from sm one row with the button on the right
+                <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3.5 gap-y-2 border-t border-line-soft py-3 sm:flex sm:flex-wrap sm:items-center">
                   <span className={clsx('rounded-md px-2 py-1 text-[11px] font-bold uppercase tracking-[0.06em]', KIND[it.kind])}>{d.kind[it.kind]}</span>
                   <div className="min-w-0 flex-[1_1_220px]"><p className="break-words text-[14.5px] font-bold text-ink">{it.title}</p><p className="mt-0.5 break-words text-[13px] text-ink-muted">{it.sub}</p></div>
-                  <Link to={it.to} className={clsx('tap inline-flex items-center justify-center rounded-lg border px-3.5 text-[13px] font-bold', it.primary ? 'border-paprika bg-paprika text-white hover:bg-paprika-700' : 'border-paprika text-paprika hover:bg-paprika-50')}>{it.action}</Link>
+                  <Link to={it.to} className={clsx('tap col-start-2 inline-flex items-center justify-center justify-self-start rounded-lg border px-3.5 text-[13px] font-bold', it.primary ? 'border-paprika bg-paprika text-white hover:bg-paprika-700' : 'border-paprika text-paprika hover:bg-paprika-50')}>{it.action}</Link>
                 </li>
               ))}
             </ul>

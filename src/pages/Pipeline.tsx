@@ -167,7 +167,8 @@ export default function Pipeline() {
           <div className="flex h-3 overflow-hidden rounded-full bg-surface-muted" role="img" aria-label={p.funnelLabel}>
             {counts.filter((c) => c.n > 0).map((c) => <button key={c.key} type="button" title={`${c.label} ${c.n}`} aria-label={`${c.label} ${c.n}`} onClick={() => scrollToColumn(c.key)} style={{ width: `${(c.n / totalN) * 100}%`, backgroundColor: c.color }} className="h-full" />)}
           </div>
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
+          {/* two even columns on a phone (each item keeps its 44 px tap height), one wrapping line from sm up */}
+          <ul className="mt-2 grid grid-cols-2 gap-x-4 text-xs text-ink-secondary sm:flex sm:flex-wrap sm:gap-y-1">
             {counts.map((c) => <li key={c.key}><button type="button" onClick={() => scrollToColumn(c.key)} className="inline-flex min-h-tap items-center gap-1.5 hover:text-ink"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} aria-hidden />{c.label} <b className="tabular-nums">{c.n}</b></button></li>)}
           </ul>
         </div>

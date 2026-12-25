@@ -74,6 +74,8 @@
   button { touch-action: manipulation; }
   /* Visible paprika focus outline for keyboard users only. */
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  /* lucide icons keep their size in a tight flex row (a three-button row on a phone squashed them to a dot); a size class still sets it */
+  svg.lucide { flex-shrink: 0; }
 }
 
 /* Reusable component classes used across the screens. */
@@ -106,6 +108,10 @@
    * (cqi units, set inline by StatTile) and stay on one line at 360 px; browsers without container units keep the Tailwind size.
    */
   .stat-tile { container-type: inline-size; }
+  /* A row of tabs or filter pills that stays on one line and scrolls sideways inside its own box on a phone, without a visible scrollbar. */
+  .scroll-row { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .scroll-row::-webkit-scrollbar { display: none; }
+  .scroll-row > * { flex-shrink: 0; white-space: nowrap; }
 }
 
 /* leave room for the bottom tab bar and the iPhone home indicator */

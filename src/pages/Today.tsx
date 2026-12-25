@@ -143,7 +143,8 @@ export default function Today() {
           <FxRateBar />
           {/* the tabs: the cards above open the first four, "Daily rates" is the fifth */}
           <section className="overflow-hidden rounded-xl border border-line bg-surface shadow-card" aria-label={c.tabsLabel}>
-            <div role="tablist" aria-label={c.tabsLabel} className="flex flex-wrap gap-x-1 border-b border-line px-3 md:flex-nowrap md:overflow-x-auto">
+            {/* one line on every screen; on a phone it scrolls sideways instead of wrapping onto a second row */}
+            <div role="tablist" aria-label={c.tabsLabel} className="scroll-row gap-x-1 border-b border-line px-3">
               {([['chase', c.tabChase, left], ['overdue', c.tabOverdue, overdue], ['new', c.tabNew, newBuyers.length], ['cold', c.tabCold, cold.length], ['rates', c.tabRates, null]] as const).map(([key, label, count]) => (
                 <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={tab === key} aria-controls="today-panel" onClick={() => setTab(key)}
                   className={clsx('tap -mb-px shrink-0 whitespace-nowrap border-b-2 px-3 text-sm font-bold md:px-4', tab === key ? 'border-paprika text-paprika' : 'border-transparent text-ink-muted hover:text-ink')}>{label}{count !== null ? ` ${count}` : ''}</button>
@@ -154,7 +155,7 @@ export default function Today() {
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
                     <h2 id="chase-h" className="text-[17px] font-bold leading-6 text-ink">{c.chaseTitle}</h2>
-                    <div role="group" aria-label={c.filtersLabel} className="flex flex-wrap gap-1">
+                    <div role="group" aria-label={c.filtersLabel} className="scroll-row min-w-0 max-w-full gap-1">
                       {FILTERS.map((f) => (
                         <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
                           className={clsx('tap rounded-full px-3 text-sm font-bold', filter === f ? 'bg-paprika-50 text-paprika-700' : 'text-ink-muted hover:bg-surface-hover hover:text-ink')}>

@@ -100,12 +100,13 @@ export function usePdfFetcher() {
 // colour variants for links that look like buttons (only the three that are needed)
 type LinkVariant = 'primary' | 'gold' | 'secondary';
 const LINK_VARIANTS: Record<LinkVariant, string> = {
-  primary: 'bg-paprika text-white hover:bg-paprika-700 active:bg-paprika-800',
-  gold: 'bg-paprika text-white hover:bg-paprika-700 active:bg-paprika-800',
-  secondary: 'border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-hover',
+  primary: 'border border-paprika bg-paprika text-white hover:border-paprika-700 hover:bg-paprika-700 active:bg-paprika-800',
+  gold: 'border border-paprika bg-paprika text-white hover:border-paprika-700 hover:bg-paprika-700 active:bg-paprika-800',
+  // the same paprika outline as ui Button's secondary (it was still the old grey look, so a link sat oddly next to a button)
+  secondary: 'border border-paprika bg-surface text-paprika hover:bg-paprika-50 active:bg-paprika-100',
 };
-// same size/shape as ui Button so links and buttons line up in a row
-const LINK_BASE = 'tap inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-base font-semibold transition-colors';
+// same size, shape and type as ui Button (bold 15 px, 14 px from md up) so links and buttons line up in a row
+const LINK_BASE = 'tap inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-[15px] font-bold leading-tight transition-colors md:text-[14px]';
 
 /**
  * In-app link (react-router `Link`) styled like a Button. Use it for navigation; a <button> inside a <Link>
@@ -130,7 +131,7 @@ export function ExternalButton({ variant = 'secondary', href, className, childre
   if (!href) {
     return (
       <button type="button" disabled aria-disabled="true" title={rest.title}
-        className={clsx(LINK_BASE, 'cursor-not-allowed border border-forest-900/15 bg-white text-forest-900/40', className)}>
+        className={clsx(LINK_BASE, 'cursor-not-allowed border border-line-strong bg-surface text-ink-placeholder', className)}>
         {children}
       </button>
     );

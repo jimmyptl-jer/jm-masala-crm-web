@@ -333,12 +333,13 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           {open && (
             <div>
               <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.nextFollowup}</dt>
-              <dd className="flex flex-wrap items-center gap-x-2">
+              {/* the date, then Change under it; -ml-4 (= the Button's own px-4) lines its icon up with the date and keeps the padding for the hover */}
+              <dd className="flex flex-col items-start">
                 <span className={clsx(overdue && 'font-semibold text-danger-ink')}>
                   {quote.next_followup ? date(quote.next_followup) : d.noFollowup}{overdue && ` (${d.followupOverdue})`}
                 </span>
                 {can.followup && (
-                  <Button variant="ghost" className="px-2" onClick={() => { setFollowup(quote.next_followup ?? ''); setSheet('followup'); }}>
+                  <Button variant="ghost" className="-ml-4" onClick={() => { setFollowup(quote.next_followup ?? ''); setSheet('followup'); }}>
                     <Pencil className="h-4 w-4" aria-hidden />{d.changeFollowup}
                   </Button>
                 )}
@@ -394,10 +395,11 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
 
       {/* phone quick actions: reach the buyer and log it without scrolling to the timeline */}
       {(quote.buyer.whatsapp || quote.buyer.phone || can.log) && (
-        <section aria-label={d.quickActions} className="grid grid-cols-3 gap-2 md:hidden">
-          {quote.buyer.whatsapp ? <a href={waLink(quote.buyer.whatsapp)} target="_blank" rel="noreferrer" className="tap inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><MessageCircle className="h-4 w-4" aria-hidden />{d.whatsapp}</a> : <span />}
-          {quote.buyer.phone ? <a href={`tel:+${digits(quote.buyer.phone)}`} className="tap inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><Phone className="h-4 w-4" aria-hidden />{d.call}</a> : <span />}
-          {can.log ? <Button variant="secondary" onClick={() => setSheet('log')}><NotebookPen className="h-4 w-4" aria-hidden />{d.logShort}</Button> : <span />}
+        // equal-width buttons for the ones that apply (no empty slot when the buyer has no WhatsApp or phone)
+        <section aria-label={d.quickActions} className="flex gap-2 md:hidden">
+          {quote.buyer.whatsapp && <a href={waLink(quote.buyer.whatsapp)} target="_blank" rel="noreferrer" className="tap inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><MessageCircle className="h-4 w-4" aria-hidden />{d.whatsapp}</a>}
+          {quote.buyer.phone && <a href={`tel:+${digits(quote.buyer.phone)}`} className="tap inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><Phone className="h-4 w-4" aria-hidden />{d.call}</a>}
+          {can.log && <Button variant="secondary" className="flex-1" onClick={() => setSheet('log')}><NotebookPen className="h-4 w-4" aria-hidden />{d.logShort}</Button>}
         </section>
       )}
 
