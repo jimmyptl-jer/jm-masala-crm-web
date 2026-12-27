@@ -115,7 +115,8 @@ export const quoteForm = {
   showCost: 'Show cost',
   hideCost: 'Hide cost',
   costNotPrinted: 'Internal only. Not printed on the quote.',
-  costRate: (currency: string, unit: string) => `Your cost (${currency} per ${unit})`,
+  // the cost is always rupees per unit, whatever the quote's currency (the API stores and converts it so; 27 Dec 2026)
+  costRate: (_currency: string, unit: string) => `Your cost (₹ per ${unit})`,
   margin: 'Margin',
   totalMargin: 'Total margin',
   marginIncomplete: 'Some products have no cost entered, so this is only part of the margin.',

@@ -135,7 +135,7 @@ export function RevisionView({ quote, revision }: { quote: QuoteDetail; revision
                  revision.lines) */}
               {showCost && (
                 <div className="mt-2 rounded-lg bg-gold-100 px-3 py-2 text-sm text-forest-900">
-                  <div>{d.costRate}: {l.cost_rate !== null ? money(l.cost_rate, cur, { symbol: false }) : d.noCost}</div>
+                  <div>{d.costRate}: {l.cost_rate !== null ? money(l.cost_rate, 'INR') : d.noCost}</div>
                   {m?.lines?.[i] != null && <div>{d.marginLine}: {money(m.lines[i], cur)}</div>}
                 </div>
               )}

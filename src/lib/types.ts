@@ -1181,9 +1181,9 @@ export interface DispatchChecks {
   paid: boolean; eway_needed: boolean; eway_limit: string; invoiced: boolean; dispatched: boolean; ready_to_invoice: boolean; ready_to_dispatch: boolean; missing: string[];
   /** A PI revision draft is open: no tax invoice until it is issued or discarded (409 `pi_revision_open`; absent from older answers). */
   pi_revision_open?: boolean;
-  /** The invoice's payment rule (23 Dec 2026): 'advance' = the PI's advance received in the bank; 'full_payment' = no advance is due, so fully
-   *  paid. `advance_received` is null under 'full_payment'. Absent from older answers. */
-  invoice_rule?: 'advance' | 'full_payment';
+  /** The invoice's payment rule: 'advance' = the PI's advance received in the bank (23 Dec 2026); 'none' = no advance is due, so the invoice
+   *  is made once the PI is issued (27 Dec 2026; older answers said 'full_payment' = fully paid). `advance_received` is null unless 'advance'. */
+  invoice_rule?: 'advance' | 'none' | 'full_payment';
   advance_received?: boolean | null;
 }
 /** The shipment details of an export invoice (all optional; dates YYYY-MM-DD). */

@@ -12,6 +12,9 @@ export const dealMargin = {
   colSell: 'Sell ₹/kg',
   colPurchase: 'Purchase ₹/kg',
   fromQuote: 'from quote',
+  // the allocated stock lots' cost per kg (27 Dec 2026): used when no rate is typed, before the quotation's cost
+  fromLot: 'from stock lots',
+  blankUses: (rate: string, source: string) => `Leave blank to use ${rate} ${source}.`,
   notByWeight: 'Not sold by weight',
   discount: 'PI discount',
   chargedHint: 'charged to the buyer',

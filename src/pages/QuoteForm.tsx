@@ -396,10 +396,17 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
         ?? active.find((x) => lower(x.name) === lower(l.product_name) && lower(x.grade) === lower(l.grade))
         ?? active.find((x) => lower(x.name) === lower(l.product_name));
       if (!p) return null;
-      return { ...newLine(), product_id: p.id, packing: p.packing_options[0] ?? '', quantity: lower(p.unit) === lower(l.unit) ? l.quantity : '' };
+      // the packing the buyer asked for when given (27 Dec 2026), else the product's first option; free text opens under "Other"
+      const asked = (l.packaging ?? '').trim();
+      const packing = asked ? p.packing_options.find((o) => lower(o) === lower(asked)) ?? asked : p.packing_options[0] ?? '';
+      return { ...newLine(), product_id: p.id, packing, packingOther: !!asked && !p.packing_options.some((o) => lower(o) === lower(asked)), quantity: lower(p.unit) === lower(l.unit) ? l.quantity : '' };
     }).filter((x): x is LineState => !!x);
-    if (!lines.length) return;
-    setForm((f) => (f.lines.some((l) => l.product_id) ? f : { ...f, lines }));
+    // an export inquiry's Incoterm and destination port, where the form has none yet (27 Dec 2026)
+    const inco = INCOTERMS.find((x) => x === (inq.incoterm ?? '').toUpperCase());
+    setForm((f) => {
+      const shipping: Partial<FormState> = f.type === 'export' ? { incoterm: f.incoterm || inco || '', port_discharge: f.port_discharge || inq.destination_port || '' } : {};
+      return f.lines.some((l) => l.product_id) || !lines.length ? { ...f, ...shipping } : { ...f, ...shipping, lines };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inquiryQ.data, productsQ.data, buyersQ.data]);
 

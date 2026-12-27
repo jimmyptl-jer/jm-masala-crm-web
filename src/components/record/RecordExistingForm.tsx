@@ -31,6 +31,7 @@ import {
   INCOTERMS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm, mapServerFields, newLine, normNum, validateForm,
   type FormState, type LineState,
 } from '@/components/quoteform/model';
+import { PaymentTermsField } from '@/components/quoteform/PaymentTermsField';
 import { ApiError, api } from '@/lib/api';
 import { hasRoute } from '@/lib/config';
 import { currencyChoices } from '@/lib/currency';
@@ -312,7 +313,8 @@ export function RecordExistingForm({ kind }: { kind: RecordKind }) {
             {CONTAINER_TYPES.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
         </>}
-        <Textarea label={f.paymentTerms} rows={2} value={form.payment_terms} error={errors.payment_terms} wrapperClassName="md:col-span-2" onChange={(e) => upd({ payment_terms: e.target.value })} />
+        {/* the presets of the type plus "Other…" (27 Dec 2026); nothing pre-filled: a recorded document says what its paper says */}
+        <PaymentTermsField type={form.type} label={f.paymentTerms} value={form.payment_terms} error={errors.payment_terms} wrapperClassName="space-y-3 md:col-span-2" onChange={(v) => upd({ payment_terms: v })} />
         <Input label={f.deliveryTime} value={form.delivery_time} error={errors.delivery_time} onChange={(e) => upd({ delivery_time: e.target.value })} />
         <NumberInput label={f.validityDays} decimals={0} value={form.validity} error={errors.validity_days} onChange={(v) => upd({ validity: v })} />
         <Textarea label={s.terms} optional rows={5} value={termsText} hint={s.termsHint} error={errors.terms} wrapperClassName="md:col-span-2" onChange={(e) => { setTermsText(e.target.value); clear(['terms']); }} />

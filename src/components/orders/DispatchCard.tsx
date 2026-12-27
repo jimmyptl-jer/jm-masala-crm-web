@@ -1,7 +1,7 @@
 /**
  * Dispatch card of a domestic order (Deal page and the Dispatch page): the truck details, the weight slip and LR copy, the checks the API
  * works out, and the actions in order: Make tax invoice (accounts or administrator, once the PI advance is received in the bank; when the
- * payment terms ask for no advance, once the PI is fully paid: the API's `invoice_rule`, 23 Dec 2026), Mark dispatched (needs the invoice, the
+ * payment terms ask for no advance, once the PI is issued: the API's `invoice_rule`, 27 Dec 2026), Mark dispatched (needs the invoice, the
  * truck and, above the limit, the e-way bill), then the invoice PDF, E-mail invoice (a person's click, with a confirm) and a WhatsApp
  * message that only opens WhatsApp. Nothing is calculated here: the invoice figures and the checks come from the API.
  * Roles (lib/roles.ts): the truck details, files and Mark dispatched for the stock roles (canDispatch: admin, sales, warehouse; accounts
@@ -106,9 +106,11 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
   // the challan once the truck details are in (or the order has left)
   const showChallan = challanDocs && !!dp && (!!dp.truck_no || c.dispatched);
   const challanLabel = dp?.challan_no ? s.challanNo(dp.challan_no) : s.challan;
-  // the invoice's payment rule (API, 23 Dec 2026): the PI advance received, or fully paid when no advance is due; only for roles that see money
+  // the invoice's payment rule (API): the PI advance received ('advance'), nothing when no advance is due ('none', 27 Dec 2026; older answers
+  // said 'full_payment': fully paid); only for roles that see money
   const advanceRule = c.invoice_rule === 'advance';
-  const moneyOk: boolean | undefined = !seeMoney ? undefined : advanceRule ? c.advance_received ?? undefined : typeof c.paid === 'boolean' ? c.paid : undefined;
+  // 'none' (27 Dec 2026): no advance is due, so the tax invoice is made once the PI is issued: no money check to show
+  const moneyOk: boolean | undefined = !seeMoney || c.invoice_rule === 'none' ? undefined : advanceRule ? c.advance_received ?? undefined : typeof c.paid === 'boolean' ? c.paid : undefined;
   const checks: [string, boolean][] = [...(typeof moneyOk === 'boolean' ? [[advanceRule ? s.checkAdvance : s.checkPaid, moneyOk] as [string, boolean]] : []), [s.checkInvoice, c.invoiced], [s.checkTruck, !!dp?.truck_no], ...(c.eway_needed ? [[s.checkEway, !!dp?.eway_bill_no] as [string, boolean]] : [])];
 
   return (

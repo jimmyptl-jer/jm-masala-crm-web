@@ -84,14 +84,14 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['*', /^\/orders(\?|$)/],
   ['GET', /^\/orders\/[0-9a-f]{24}$/],
   ['PUT', /^\/orders\/[0-9a-f]{24}\/pi$/],
-  // the print preview's options, always sent in the order variant, copy, paper
-  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
+  // the print preview's options, always sent in the order variant, copy, paper, then purpose= (download / print, for the audit log; 27 Dec 2026)
+  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead|purpose=(download|print|preview))(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead|purpose=(download|print|preview)))*)?$/],
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/(issue|send|revise|mark-sent)$/],
   // the e-mail composer's starting point for the issued PI (24 Dec 2026)
   ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/email$/],
   // PI revisions (23 Dec 2026): discard the open one, the page / PDF / e-mail of any revision by number, and the hand-set PI status
   ['DELETE', /^\/orders\/[0-9a-f]{24}\/pi\/draft$/],
-  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/revisions\/\d+\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
+  ['GET', /^\/orders\/[0-9a-f]{24}\/pi\/revisions\/\d+\/(document|pdf)(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead|purpose=(download|print|preview))(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead|purpose=(download|print|preview)))*)?$/],
   ['POST', /^\/orders\/[0-9a-f]{24}\/pi\/revisions\/\d+\/send$/],
   ['PATCH', /^\/orders\/[0-9a-f]{24}\/pi\/stage$/],
   ['PATCH', /^\/orders\/[0-9a-f]{24}\/status$/],
@@ -109,7 +109,7 @@ const LIVE_ROUTES: [string, RegExp][] = [
   ['GET', /^\/dispatch$/],
   // after dispatch: /correct with a reason, and a file replaced with ?reason=
   ['*', /^\/orders\/[0-9a-f]{24}\/dispatch(\/done|\/correct|\/files\/(weight_slip|lr_copy)(\?reason=[^&]*)?)?$/],
-  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send|email))?(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead)(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead))*)?$/],
+  ['*', /^\/orders\/[0-9a-f]{24}\/invoice(\/(document|pdf|send|email))?(\?(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead|purpose=(download|print|preview))(&(variant=(colour|bw)|copy=(original|duplicate|triplicate)|paper=letterhead|purpose=(download|print|preview)))*)?$/],
   // administrators: the audit log and the daily backups
   ['GET', /^\/audit(\/events)?(\?|$)/],
   ['GET', /^\/backups\/status$/],

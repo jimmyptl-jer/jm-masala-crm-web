@@ -23,6 +23,7 @@ import { Button, Card, ErrorNote, Input, Sheet, Spinner, Textarea, errorMessage,
 import { PaymentsCard } from '@/components/orders/PaymentsCard';
 import { PaymentScheduleCard } from '@/components/orders/PaymentScheduleCard';
 import { PaymentScheduleEditor } from '@/components/orders/PaymentScheduleEditor';
+import { PaymentTermsField } from '@/components/quoteform/PaymentTermsField';
 import { BillOfLadingCard } from '@/components/orders/BillOfLadingCard';
 import type { PaymentStage } from '@/lib/paymentSchedule';
 import { DispatchCard } from '@/components/orders/DispatchCard';
@@ -327,7 +328,8 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
   const p = rev ?? order.pi;
   const domestic = order.type === 'domestic';
   const [f, setF] = useState({
-    payment_terms: p.payment_terms ?? '', delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(p.tolerance_pct ?? order.tolerance_pct),
+    // a domestic PI with no payment terms starts with JM's standard ones (owner, 27 Dec 2026); terms already there are kept as they are
+    payment_terms: p.payment_terms ?? (domestic ? t.quoteForm.paymentOptionsDomestic[0] : ''), delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(p.tolerance_pct ?? order.tolerance_pct),
     lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit })),
   });
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -361,7 +363,8 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
             </div>
           </div>
         ))}
-        <Textarea label={s.payment} rows={2} value={f.payment_terms} error={fields.payment_terms} onChange={(e) => setF({ ...f, payment_terms: e.target.value })} />
+        {/* the presets of the deal's type plus "Other…" (27 Dec 2026); a change rewrites the PI's Payment clause in the API */}
+        <PaymentTermsField type={order.type} label={s.payment} value={f.payment_terms} error={fields.payment_terms} onChange={(v) => setF((x) => ({ ...x, payment_terms: v }))} />
         {scheduleEditor && <PaymentScheduleEditor orderId={order.id} initial={p.payment_schedule ?? []} saved={!!p.payment_schedule_saved} paymentTerms={f.payment_terms} fields={fields} onChange={setSchedule} />}
         <Input label={s.delivery} value={f.delivery_time} onChange={(e) => setF({ ...f, delivery_time: e.target.value })} />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

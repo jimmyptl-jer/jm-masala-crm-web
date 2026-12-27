@@ -21,7 +21,7 @@ import { dealMargin as s } from '@/strings/dealMargin';
 export interface DealMarginT {
   order_id: string; currency: string; editable: boolean;
   fx: { rate: string | null; source: 'pi' | 'today' | null };
-  lines: { line: number; product: string; grade: string | null; unit: string; kg: string | null; sell_rate_per_kg: string | null; sell_amount: string | null; purchase_rate_per_kg: string | null; purchase_source: 'order' | 'quote' | null; purchase_amount: string | null }[];
+  lines: { line: number; product: string; grade: string | null; unit: string; kg: string | null; sell_rate_per_kg: string | null; sell_amount: string | null; purchase_rate_per_kg: string | null; purchase_source: 'order' | 'lot' | 'quote' | null; purchase_amount: string | null }[];
   discount: string | null;
   charged: { label: string; amount: string | null } | null;
   expenses: { id: string; label: string; amount: string }[];
@@ -59,7 +59,7 @@ export function DealMarginCard({ orderId, canEdit, fullCostingTo }: { orderId: s
       <div className="flex flex-wrap items-center gap-3">
         <Link to={fullCostingTo} className="text-[13px] font-semibold text-paprika hover:underline">{s.fullCosting}</Link>
         {d && canEdit && d.editable && !form && (
-          <Button variant="secondary" onClick={() => { setFields({}); setForm({ rates: Object.fromEntries(d.lines.map((l) => [l.line, l.purchase_rate_per_kg ?? ''])), expenses: d.expenses.map((e) => ({ label: e.label, amount: e.amount })) }); }}>{s.edit}</Button>
+          <Button variant="secondary" onClick={() => { setFields({}); setForm({ rates: Object.fromEntries(d.lines.map((l) => [l.line, l.purchase_source === 'order' ? l.purchase_rate_per_kg ?? '' : ''])), expenses: d.expenses.map((e) => ({ label: e.label, amount: e.amount })) }); }}>{s.edit}</Button>
         )}
       </div>
     </div>
@@ -100,11 +100,11 @@ export function DealMarginCard({ orderId, canEdit, fullCostingTo }: { orderId: s
                 <div className="tabular-nums text-ink">{perKg(l.sell_rate_per_kg)}</div>
               </div>
               {form && l.kg !== null ? (
-                <NumberInput label={s.purchaseRate} value={form.rates[l.line] ?? ''} error={fields[`purchase.${i}.rate_per_kg`] ?? fields[`purchase.${i}.line`]} onChange={(v) => setForm({ ...form, rates: { ...form.rates, [l.line]: v } })} />
+                <NumberInput label={s.purchaseRate} value={form.rates[l.line] ?? ''} hint={l.purchase_source === 'lot' || l.purchase_source === 'quote' ? s.blankUses(perKg(l.purchase_rate_per_kg), l.purchase_source === 'lot' ? s.fromLot : s.fromQuote) : undefined} error={fields[`purchase.${i}.rate_per_kg`] ?? fields[`purchase.${i}.line`]} onChange={(v) => setForm({ ...form, rates: { ...form.rates, [l.line]: v } })} />
               ) : (
                 <div>
                   <div className="text-xs font-medium text-ink-muted">{s.colPurchase}</div>
-                  <div className="tabular-nums text-ink">{perKg(l.purchase_rate_per_kg)}{l.purchase_source === 'quote' && <span className="ml-1.5 text-xs text-ink-muted">({s.fromQuote})</span>}</div>
+                  <div className="tabular-nums text-ink">{perKg(l.purchase_rate_per_kg)}{(l.purchase_source === 'quote' || l.purchase_source === 'lot') && <span className="ml-1.5 text-xs text-ink-muted">({l.purchase_source === 'lot' ? s.fromLot : s.fromQuote})</span>}</div>
                 </div>
               )}
             </div>
