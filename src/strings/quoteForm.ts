@@ -58,6 +58,7 @@ export const quoteForm = {
   paymentChoose: 'Choose payment terms',
   paymentOther: 'Other…',
   paymentOtherLabel: 'Type payment terms',
+  // the dropdown shows the list of the quote's type; "Other…" (free text) is always there
   paymentOptions: [
     '100% advance',
     '30% advance, balance against BL copy',
@@ -66,6 +67,12 @@ export const quoteForm = {
     'LC 30 days',
     'Net 30 days',
     'Net 60 days',
+  ],
+  // domestic payment terms (owner, 27 Dec 2026); the first is JM's standard and pre-fills a new domestic quote.
+  // The API reads it as 30 % advance on confirmation and the balance against the LR (services/payment-schedule.ts).
+  paymentOptionsDomestic: [
+    '30% advance, 70% against LR copy',
+    '100% advance',
   ],
   deliveryTime: 'Delivery time',
   deliveryHint: 'For example: 15 days from order',

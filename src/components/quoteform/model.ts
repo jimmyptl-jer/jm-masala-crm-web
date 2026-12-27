@@ -131,13 +131,30 @@ const isNumber = (s: string) => /^\d+(\.\d+)?$/.test(normNum(s));
 // API sends "0.00" for unused freight/insurance/discount; show those as empty inputs instead
 const zeroToBlank = (v: string | null | undefined) => (!v || /^0*\.?0*$/.test(v) ? '' : v);
 
+/** The payment-terms presets of a quote type: export (B/L, LC, net days) or domestic (advance / against LR, 27 Dec 2026). */
+export const paymentOptionsFor = (type: QuoteType): readonly string[] =>
+  type === 'domestic' ? t.quoteForm.paymentOptionsDomestic : t.quoteForm.paymentOptions;
+
 /**
  * Should the payment-terms dropdown show "Other" with a free-text box?
- * True when the user chose "Other" explicitly, or when the saved text is not one of the preset options
- * (so a draft saved with custom terms re-opens showing them in the text box).
+ * True when the user chose "Other" explicitly, or when the saved text is not one of the preset options of
+ * the quote's type (so a draft saved with custom terms re-opens showing them in the text box).
  */
-export const isOtherPayment = (f: Pick<FormState, 'payment_terms' | 'paymentOther'>) =>
-  f.paymentOther || (f.payment_terms !== '' && !t.quoteForm.paymentOptions.includes(f.payment_terms));
+export const isOtherPayment = (f: Pick<FormState, 'type' | 'payment_terms' | 'paymentOther'>) =>
+  f.paymentOther || (f.payment_terms !== '' && !paymentOptionsFor(f.type).includes(f.payment_terms));
+
+/**
+ * The payment terms once a new or draft quote becomes `type` (a buyer picked, `?buyer=`, the Export / Domestic switch;
+ * owner, 27 Dec 2026). Domestic: empty terms or a preset of the other type become JM's standard domestic terms (the first
+ * domestic preset). Export: a domestic preset is cleared. Text typed under "Other" is never touched.
+ */
+export function paymentForType(f: Pick<FormState, 'payment_terms' | 'paymentOther'>, type: QuoteType): Pick<FormState, 'payment_terms' | 'paymentOther'> {
+  if (f.paymentOther) return { payment_terms: f.payment_terms, paymentOther: true };
+  const other: QuoteType = type === 'domestic' ? 'export' : 'domestic';
+  const stale = f.payment_terms === '' || (paymentOptionsFor(other).includes(f.payment_terms) && !paymentOptionsFor(type).includes(f.payment_terms));
+  if (!stale) return { payment_terms: f.payment_terms, paymentOther: false };
+  return { payment_terms: type === 'domestic' ? t.quoteForm.paymentOptionsDomestic[0] : '', paymentOther: false };
+}
 
 /**
  * Should this line's packing dropdown show "Other" with a free-text box?

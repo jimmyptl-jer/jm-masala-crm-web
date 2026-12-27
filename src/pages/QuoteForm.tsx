@@ -35,7 +35,7 @@ import { useInvalidateQuote } from '@/components/quote/shared';
 import type { SendChoice } from '@/components/quote/SendPicker';
 import {
   DEFAULT_DELIVERY_BASIS, INCOTERMS, OTHER, SHIPPING_KEYS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm, lineHasNoRate,
-  formFromRevision, isOtherPayment, mapServerFields, newLine, shippingComplete, validateForm, type FormState, type LineState,
+  formFromRevision, isOtherPayment, mapServerFields, newLine, paymentForType, paymentOptionsFor, shippingComplete, validateForm, type FormState, type LineState,
 } from '@/components/quoteform/model';
 import { ApiError, api } from '@/lib/api';
 import { hasRoute, isLive, PROBE_ID } from '@/lib/config';
@@ -337,12 +337,13 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * Sets `buyer_id` and, via buyerDefaults, the type, currency, Incoterm and (for export) default discharge
    * port. If the new buyer's type differs from the form's current type, `terms` is reset to undefined so the
    * API fills the default terms for the new type (export vs domestic) from Settings. Re-evaluates whether the
-   * Terms card can stay collapsed, marks the form dirty and clears the buyer/shipping errors.
+   * Terms card can stay collapsed, marks the form dirty and clears the buyer/shipping errors. The payment terms
+   * follow the type (paymentForType: a domestic buyer starts with JM's standard domestic terms).
    */
   const applyBuyer = (b: Buyer) => {
     const d = buyerDefaults(b);
     // the buyer's usual currency: the rates already typed are converted to it (useCurrencySwitch), not just relabelled
-    const next: FormState = { ...form, ...d, currency: form.currency, buyer_id: b.id, terms: form.type === b.type ? form.terms : undefined };
+    const next: FormState = { ...form, ...d, ...paymentForType(form, d.type), currency: form.currency, buyer_id: b.id, terms: form.type === b.type ? form.terms : undefined };
     setForm(next);
     setTermsOpen(!shippingComplete(next));
     setDirty(true);
@@ -361,7 +362,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     preselected.current = true;
     const b = buyersQ.data.find((x) => x.id === id);
     if (b) {
-      const next: FormState = { ...emptyForm(), ...buyerDefaults(b), buyer_id: b.id, lines: form.lines };
+      const empty = emptyForm();
+      const next: FormState = { ...empty, ...buyerDefaults(b), ...paymentForType(empty, b.type), buyer_id: b.id, lines: form.lines };
       setForm(next);
       setTermsOpen(!shippingComplete(next));
     }
@@ -407,15 +409,15 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * Resets `terms` to undefined (API supplies the defaults for the new type). Domestic forces INR and clears
    * the Incoterm; export keeps the current currency (or the buyer's default export currency, or USD when it
    * was INR) and fills Incoterm / discharge port from the buyer's defaults only if currently empty.
-   * Re-checks whether the Terms card can collapse; clears the shipping errors; marks the form dirty.
-   * The switch is disabled once the quote has been issued (`locked`).
+   * The payment terms follow the type (paymentForType). Re-checks whether the Terms card can collapse; clears
+   * the shipping errors; marks the form dirty. The switch is disabled once the quote has been issued (`locked`).
    */
   const changeType = (type: QuoteType) => {
     if (type === form.type) return;
     const domestic = type === 'domestic';
     const d = buyer ? buyerDefaults(buyer) : null;
     const next: FormState = {
-      ...form, type, terms: undefined, terms_template_id: '',
+      ...form, type, terms: undefined, terms_template_id: '', ...paymentForType(form, type),
       // a quote switched to domestic starts with the standard delivery basis when it has none (23 Dec 2026)
       delivery_basis: domestic && !form.delivery_basis.trim() ? DEFAULT_DELIVERY_BASIS : form.delivery_basis,
       currency: form.currency,
@@ -761,6 +763,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const currency: Currency = domestic ? 'INR' : form.currency;
   const showCharges = chargesApply(form.type, form.incoterm);
   const payOther = isOtherPayment(form);
+  // the payment-terms presets of this quote's type (export or domestic, 27 Dec 2026)
+  const paymentOptions = paymentOptionsFor(form.type);
   const loadingLabel = form.incoterm === 'EXW' ? s.placeOfPickup : s.portLoading;
   const needDischarge = form.incoterm === 'CIF' || form.incoterm === 'CFR';
   const termsSummary = domestic
@@ -901,12 +905,12 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                 // "Other" reveals a free-text box. When switching to it, keep the current text if it was a
                 // custom value, but clear it if it was one of the preset options.
                 const v = e.target.value;
-                if (v === OTHER) upd({ paymentOther: true, payment_terms: s.paymentOptions.includes(form.payment_terms) ? '' : form.payment_terms });
+                if (v === OTHER) upd({ paymentOther: true, payment_terms: paymentOptions.includes(form.payment_terms) ? '' : form.payment_terms });
                 else upd({ paymentOther: false, payment_terms: v });
               }}
             >
               <option value="">{s.paymentChoose}</option>
-              {s.paymentOptions.map((p) => <option key={p} value={p}>{p}</option>)}
+              {paymentOptions.map((p) => <option key={p} value={p}>{p}</option>)}
               <option value={OTHER}>{s.paymentOther}</option>
             </Select>
             {payOther && (
