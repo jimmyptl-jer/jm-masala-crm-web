@@ -1157,7 +1157,11 @@ export interface Inquiry {
 }
 
 /** GET /inquiries/:id: the inquiry plus the quotations made from it. */
-export interface InquiryDetail extends Inquiry { quotes: QuoteListRow[]; assigned_name: string | null }
+export interface InquiryDetail extends Inquiry {
+  quotes: QuoteListRow[]; assigned_name: string | null;
+  /** The strip on the inquiry page, received to PI, worked out by the API (28 Dec 2026; absent from older answers). */
+  progress?: { key: 'received' | 'reviewing' | 'quoted' | 'won' | 'pi' | 'lost'; state: 'done' | 'now' | 'next' | 'stopped'; at: string | null }[];
+}
 
 /** Body of POST /inquiries and PATCH /inquiries/:id (PATCH sends only what changed). */
 export type InquiryInput = Partial<Omit<Inquiry, 'id' | 'inquiry_code' | 'buyer_name' | 'quote_count'>> & { buyer_id: string; products: InquiryLine[] };

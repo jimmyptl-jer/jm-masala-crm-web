@@ -39,6 +39,6 @@ export const samples = {
     needBuyer: 'Choose a buyer.', needProduct: 'Choose a product.', needWeight: 'Enter the weight in whole grams.',
     none: 'None',
   },
-  detail: { back: 'Samples', overview: 'Overview', sample: 'Sample', dispatch: 'Dispatch', feedback: 'Buyer’s feedback', notes: 'Internal notes', noFeedback: 'No feedback yet.', noNotes: 'No notes.', notFound: 'This sample was not found.', archivedNote: 'This sample is archived.', requested: 'Requested' },
+  detail: { steps: { label: 'Sample progress', requested: 'Requested', dispatched: 'Dispatched', feedback_received: 'Feedback received' }, statusCard: 'Status', back: 'Samples', overview: 'Overview', sample: 'Sample', dispatch: 'Dispatch', feedback: 'Buyer’s feedback', notes: 'Internal notes', noFeedback: 'No feedback yet.', noNotes: 'No notes.', notFound: 'This sample was not found.', archivedNote: 'This sample is archived.', requested: 'Requested' },
   buyerSection: { title: 'Samples', none: 'No samples for this buyer yet.', add: 'New sample' },
 } as const;

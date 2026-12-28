@@ -50,6 +50,9 @@ export const inquiries = {
     back: 'Inquiries', overview: 'Overview', products: 'Requested products', trade: 'Trade details', message: 'Buyer’s message', notes: 'Internal notes', quotes: 'Quotations from this inquiry',
     noQuotes: 'No quotation has been made from this inquiry yet.', createQuote: 'Create quotation', notFound: 'This inquiry was not found.', received: 'Received', archivedNote: 'This inquiry is archived.',
     open: 'Open buyer', noMessage: 'No message recorded.', noNotes: 'No notes.',
+    /** the page in the PI deal page's layout (owner, 28 Dec 2026) */
+    steps: { label: 'Inquiry progress', received: 'Received', reviewing: 'Reviewing', quoted: 'Quoted', won: 'Won', pi: 'PI raised', lost: 'Lost' },
+    statusCard: 'Status', productsCount: (n: number) => (n === 1 ? '1 product' : `${n} products`), noQuotesShort: 'None yet.', fromOptions: 'from options',
   },
   buyerTab: { title: 'Inquiries', none: 'No inquiries from this buyer yet.', add: 'New inquiry' },
   // trade desk layout of the list
