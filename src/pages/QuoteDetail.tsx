@@ -37,6 +37,7 @@ import { StatusSheet } from '@/components/quote/StatusSheet';
 import { RouterButton, useInvalidateQuote, usePdfFetcher } from '@/components/quote/shared';
 import { t } from '@/strings';
 import { ExternalChip } from '@/components/record/ExternalOriginal';
+import { DeleteForGood } from '@/components/record/DeleteForGood';
 import { CorrectionsList } from '@/components/record/CorrectionsList';
 import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
 import { revisions as rv } from '@/strings/revisions';
@@ -423,6 +424,8 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
                     <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setPrinting(true)} disabled={!pdfOk}><Printer className="h-4 w-4" aria-hidden />{pp.open}</Button>
                     {can.duplicate && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setSheet('duplicate')}><Copy className="h-4 w-4" aria-hidden />{d.duplicate}</Button>}
                     <Button variant="secondary" className="md:hidden" onClick={() => setSheet('more')}><MoreHorizontal className="h-4 w-4" aria-hidden />{d.more}</Button>
+                    {/* administrators: delete an issued quotation for good (a draft has Delete draft above) */}
+                    <DeleteForGood kind="quote" id={quote.id} label={quote.quote_no ?? ''} />
                   </>
                 )}
               </section>

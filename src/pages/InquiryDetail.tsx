@@ -19,6 +19,7 @@ import { InquiryStatusPill } from '@/components/inquiries/InquiryStatusPill';
 import { Button, Card, ErrorNote, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { DealHeader, contactPills } from '@/components/record/DealHeader';
 import { StepStrip } from '@/components/record/StepStrip';
+import { DeleteForGood } from '@/components/record/DeleteForGood';
 import { QuoteStepChip } from '@/components/quote/QuoteSteps';
 import { api } from '@/lib/api';
 import { date, moneyShort } from '@/lib/format';
@@ -91,6 +92,7 @@ export default function InquiryDetail() {
       {crmMail && mail && !i.archived && <Button variant="secondary" onClick={() => setWriting(true)}><MailPlus className="h-4 w-4" aria-hidden />{t.quoteDetail.writeEmail}</Button>}
       <Link to={`/inquiries/${i.id}/edit`} className="tap inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-hover"><Pencil className="h-4 w-4" aria-hidden />{s.actions.edit}</Link>
       <Button variant="secondary" loading={archive.isPending} onClick={() => archive.mutate(!i.archived)}>{i.archived ? <><RotateCcw className="h-4 w-4" aria-hidden />{s.actions.restore}</> : <><Archive className="h-4 w-4" aria-hidden />{s.actions.archive}</>}</Button>
+      <DeleteForGood kind="inquiry" id={i.id} label={i.inquiry_code} />
     </>
   );
 

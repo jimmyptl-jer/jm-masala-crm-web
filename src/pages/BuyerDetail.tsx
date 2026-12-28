@@ -6,7 +6,7 @@
  * API: GET /buyers/:id (react-query key ['buyer', id]); PATCH /buyers/:id { archived } for archive/restore
  * (invalidates ['buyer', id] and ['buyers']); editing is done by BuyerForm (PATCH /buyers/:id).
  * Composes BuyerForm in a Sheet, StatusBadge, Card, Button. Links to /quotes/new?buyer=<id> and
- * /quotes/:id. SRS: BR-12 (archive instead of delete), FR-15.
+ * /quotes/:id. SRS: BR-12 (archive instead of delete; administrators may delete for good, components/record/DeleteForGood), FR-15.
  * Roles (lib/roles.ts): admin, sales and accounts open it (router). Every change (edit, archive, stage, log, e-mail, new inquiry / quote /
  * sample) and the quote links are sales work (canSell), so accounts reads only; the inquiries and samples cards call sales-only routes
  * and are left out for accounts. Amounts with moneyShort (no decimals).
@@ -33,6 +33,7 @@ import { StagePill } from '@/components/buyers/StagePill';
 import { ACTIVITY_ICON } from '@/components/quote/shared';
 import { DealHeader, contactPills } from '@/components/record/DealHeader';
 import { StepStrip, type Step } from '@/components/record/StepStrip';
+import { DeleteForGood } from '@/components/record/DeleteForGood';
 import { stageGroup } from '@/lib/crm';
 import { Tile, Tiles } from '@/components/today/DeskBits';
 import { Button, Card, EmptyState, ErrorNote, Input, Sheet, Spinner, StatusBadge, useToast } from '@/components/ui';
@@ -348,6 +349,7 @@ export default function BuyerDetail() {
             {canEdit && <div className="mt-4 flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => setEditing(true)}>{s.edit}</Button>
               {!confirming && <Button variant="secondary" onClick={() => setConfirming(true)}>{b.archived ? s.restore : s.archive}</Button>}
+              <DeleteForGood kind="buyer" id={b.id} label={b.buyer_code || b.company_name} />
             </div>}
             {confirming && canEdit && (
               <div role="alertdialog" aria-label={b.archived ? s.restoreQuestion : s.archiveQuestion} className="mt-4 rounded-lg border border-warning bg-warning-bg p-3">

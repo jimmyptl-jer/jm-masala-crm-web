@@ -48,6 +48,7 @@ import type { Currency, OrderDetailT, PaymentSummary, PiRevisionT } from '@/lib/
 import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
 import { ExternalChip } from '@/components/record/ExternalOriginal';
+import { DeleteForGood } from '@/components/record/DeleteForGood';
 import { CorrectionsList } from '@/components/record/CorrectionsList';
 import { revisions as rv } from '@/strings/revisions';
 import { piList } from '@/strings/piList';
@@ -124,6 +125,7 @@ export default function OrderDetail() {
       {isAdmin && (o.status === 'draft' || o.status === 'confirmed') && !invoiced && <Button variant="secondary" className="text-danger-ink" onClick={() => setConfirm('cancel')}>{s.cancelOrder}</Button>}
       {/* the one main action once the PI is issued (owner's UI rules): the print preview */}
       {!draft && piDoc && <Button onClick={() => setLetterhead(true)}><Printer className="h-4 w-4" aria-hidden />{pp.open}</Button>}
+      <DeleteForGood kind="order" id={o.id} label={o.pi_no ?? o.order_no} />
     </div>
   );
   return (

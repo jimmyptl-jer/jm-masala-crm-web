@@ -13,6 +13,7 @@ import { SampleResultPill, SampleStatusPill } from '@/components/samples/SampleP
 import { Button, Card, ErrorNote, Spinner, useToast } from '@/components/ui';
 import { DealHeader } from '@/components/record/DealHeader';
 import { StepStrip, type Step } from '@/components/record/StepStrip';
+import { DeleteForGood } from '@/components/record/DeleteForGood';
 import { api, ApiError } from '@/lib/api';
 import { date } from '@/lib/format';
 import type { SampleDetail as SampleDetailData } from '@/lib/samples';
@@ -57,6 +58,7 @@ export default function SampleDetail() {
     <>
       <Link to={`/samples/${x.id}/edit`} className="tap inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-hover"><Pencil className="h-4 w-4" aria-hidden />{s.actions.edit}</Link>
       <Button variant="secondary" loading={archive.isPending} onClick={() => archive.mutate(!x.archived)}>{x.archived ? <><RotateCcw className="h-4 w-4" aria-hidden />{s.actions.restore}</> : <><Archive className="h-4 w-4" aria-hidden />{s.actions.archive}</>}</Button>
+      <DeleteForGood kind="sample" id={x.id} label={x.sample_code} />
     </>
   );
   return (

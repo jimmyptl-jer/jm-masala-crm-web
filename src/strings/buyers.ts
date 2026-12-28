@@ -46,7 +46,7 @@ export const buyers = {
   archived: 'Buyer archived',
   restored: 'Buyer restored',
   archivedNote: 'This buyer is archived. It is hidden from the new quote form.',
-  noDeleteNote: 'Buyers cannot be deleted. Archive them to hide them; their quotes are always kept.',
+  noDeleteNote: 'Archive a buyer to hide it; its quotes are always kept. Only an administrator can delete a buyer for good, once it has no inquiries, quotations, orders or samples.',
   quotesTitle: 'Quotes',
   inquiriesTitle: 'Inquiries', newInquiry: 'New inquiry', noInquiries: 'No inquiries from this buyer yet.',
   ordersTitle: 'Orders', noOrders: 'No orders yet. A Won quotation becomes an order.',
