@@ -15,6 +15,8 @@
  * Actions: every edit calls `onChange(patch, clearKeys)`; choosing a product or grade calls `onProduct` (the parent sets the
  * default packing and, on the quote form, pre-fills the rate from the product's Daily rate); Duplicate calls `onDuplicate`; the trash calls
  * `onRemove`. While the rate is still that pre-filled one (`line.rateAuto`), the rate box says "Today's rate from the product".
+ * An export line shows the quote's currency as a dropdown just before the rate (`onCurrency`, owner 28 Dec 2026): it changes the whole
+ * quote's currency, the same as the one in the Terms card.
  *
  * @param props.index - zero-based position (shown as index + 1, two digits).
  * @param props.line - the line's form state (all text).
@@ -44,6 +46,7 @@ import { hasRoute, PROBE_ID } from '@/lib/config';
 import { PriceHintChips } from './PriceHintChips';
 import { LineWeights } from './LineWeights';
 import { SpecStatusChip, sortedSpecs } from '@/components/products/spec';
+import { CurrencySelect } from '@/components/CurrencySelect';
 
 // all words for the quote form come from strings/quoteForm.ts
 const s = t.quoteForm;
@@ -54,7 +57,7 @@ export interface LineErrors { product_id?: string; packing?: string; quantity?: 
 /** One small specification chip ("Purity: 99% min"). */
 const Chip = ({ children }: { children: string }) => <span className="inline-flex h-6 items-center rounded-full border border-line bg-surface-muted px-2.5 text-xs font-bold text-ink-secondary">{children}</span>;
 
-export function LineCard({ index, line, product, catalogue, currency, type, buyerId, showCost, calcLine, errors, canRemove, onChange, onProduct, onDuplicate, onRemove }: {
+export function LineCard({ index, line, product, catalogue, currency, type, buyerId, showCost, calcLine, errors, canRemove, onChange, onProduct, onDuplicate, onRemove, onCurrency, currencyBusy }: {
   index: number;
   line: LineState;
   product: Product | undefined;
@@ -70,6 +73,10 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
   onProduct: (productId: string) => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  /** Changes the quote's currency (export quotes on the quote form); left out = no dropdown on the line. */
+  onCurrency?: (c: Currency) => void;
+  /** A currency conversion is running: the dropdown waits. */
+  currencyBusy?: boolean;
 }) {
   const n = index + 1;
   const nn = String(n).padStart(2, '0');
@@ -153,6 +160,9 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
         )) : <div className="hidden md:block" />}
 
         <NumberInput label={s.quantity(unit)} decimals={3} value={line.quantity} error={errors.quantity} onChange={(v) => onChange({ quantity: v }, ['quantity'])} />
+        {onCurrency && type === 'export' && (
+          <CurrencySelect label={s.lineCurrency} value={currency} disabled={currencyBusy} hint={s.lineCurrencyHint} onChange={(c) => { if (c) onCurrency(c); }} />
+        )}
         <NumberInput
           label={s.rate(currency, unit)} decimals={2} value={line.rate} error={errors.rate}
           hint={errors.rate ? undefined : rateBlank ? s.rateMissing : autoRate ? (line.rateAuto!.converted ? s.rateFromProductConverted(currency) : s.rateFromProduct) : undefined}

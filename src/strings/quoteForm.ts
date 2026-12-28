@@ -102,6 +102,9 @@ export const quoteForm = {
   quantityRequired: 'Enter a quantity',
   rate: (currency: string, unit: string) => (unit ? `Rate (${currency} per ${unit})` : `Rate (${currency})`),
   rateRequired: 'Enter a rate',
+  // the currency dropdown on each line, beside the rate (owner, 28 Dec 2026): it changes the whole quote's currency
+  lineCurrency: 'Currency',
+  lineCurrencyHint: 'Changes the whole quote; product rates refill in it',
   lineAmount: 'Amount',
   lineGst: (rate: string) => `GST ${rate}%`,
   addProduct: 'Add product',

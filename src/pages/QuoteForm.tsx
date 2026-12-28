@@ -45,6 +45,7 @@ import { money, qty } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts, useSendChannels, useSettings, useTermsTemplates, useUnsavedChanges } from '@/lib/hooks';
 import { CONTAINER_TYPES } from '@/lib/types';
 import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, InquiryDetail, PriceHints, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
+import { isPickCurrency } from '@/lib/currency';
 import { isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
 
@@ -376,8 +377,9 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * `?inquiry=<id>` prefill (new quotes only): GET /inquiries/:id (key ['inquiry', id]), then each requested product becomes a
    * line: the inquiry line's own product id when it is in the catalogue, otherwise the catalogue grade with the same name and
    * grade, otherwise that product's first active grade. The quantity is copied only when the inquiry's unit is the product's unit
-   * (no conversion here); the rate stays blank (highlighted) for the user to fill. Runs once, after the ?buyer= preselect, and
-   * only while the form still has no product chosen. Not marked dirty.
+   * (no conversion here). An export quote takes the inquiry's currency (INR, USD or EUR), and each line's rate is then filled with the
+   * product's Daily rate in it (autoFillRate through `refill`, owner 28 Dec 2026); a line with no Daily rate stays blank (highlighted).
+   * Runs once, after the ?buyer= preselect, and only while the form still has no product chosen. Not marked dirty.
    */
   const inquiryId = !quoteId ? sp.get('inquiry') : null;
   const inquiryQ = useQuery({
@@ -405,9 +407,14 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     }).filter((x): x is LineState => !!x);
     // an export inquiry's Incoterm and destination port, where the form has none yet (27 Dec 2026)
     const inco = INCOTERMS.find((x) => x === (inq.incoterm ?? '').toUpperCase());
+    const inqCurrency = isPickCurrency(inq.currency) ? inq.currency : null;
+    // the new lines' rates are filled once they are in the form (the refill effect below)
+    if (lines.length) refill.current = { uids: lines.map((l) => l.uid), cur: null, force: false };
     setForm((f) => {
       const shipping: Partial<FormState> = f.type === 'export' ? { incoterm: f.incoterm || inco || '', port_discharge: f.port_discharge || inq.destination_port || '' } : {};
-      return f.lines.some((l) => l.product_id) || !lines.length ? { ...f, ...shipping } : { ...f, ...shipping, lines };
+      if (f.lines.some((l) => l.product_id) || !lines.length) return { ...f, ...shipping };
+      // no rate typed yet, so the inquiry's currency is set as it is (nothing to convert)
+      return { ...f, ...shipping, ...(f.type === 'export' && inqCurrency ? { currency: inqCurrency } : {}), lines };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inquiryQ.data, productsQ.data, buyersQ.data]);
@@ -443,6 +450,35 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   };
 
   /**
+   * Lines whose rate is filled from the product once the form has them: the lines made from an inquiry (`cur` null), or, after a
+   * currency change to `cur`, the lines whose rate was still the product's rate (`force`). The effect runs when the lines are in the
+   * form and no conversion is running; when the currency change did not happen (no rate held), it is dropped.
+   */
+  const refill = useRef<{ uids: string[]; cur: Currency | null; force: boolean } | null>(null);
+  useEffect(() => {
+    const r = refill.current;
+    if (!r || currencySwitch.busy) return;
+    if (r.cur && r.cur !== form.currency) { refill.current = null; return; }
+    const present = form.lines.filter((l) => r.uids.includes(l.uid) && l.product_id);
+    if (!present.length) { if (r.cur) refill.current = null; return; }
+    refill.current = null;
+    for (const l of present) void autoFillRate(l.uid, l.product_id, r.force);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.lines, form.currency, currencySwitch.busy]);
+
+  /**
+   * The currency dropdowns (Terms card and each export line): converts the typed figures through the API (useCurrencySwitch), then
+   * the lines whose rate was still the product's Daily rate take the product's own rate in the new currency (owner, 28 Dec 2026:
+   * "rate prefilled based on the currency").
+   */
+  const changeCurrency = (c: Currency) => {
+    if (c === form.currency || currencySwitch.busy) return;
+    const auto = form.lines.filter((l) => l.product_id && l.rateAuto && l.rate === l.rateAuto.rate).map((l) => l.uid);
+    refill.current = auto.length ? { uids: auto, cur: c, force: true } : null;
+    void currencySwitch.switchTo(c);
+  };
+
+  /**
    * Handler for choosing a product on a line.
    * @param uid - the line's client id.
    * @param productId - the picked product's id.
@@ -464,12 +500,14 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * answer is applied only if the line still has that product, the rate was not changed meanwhile and the currency is the same.
    * @param uid - the line's client id.
    * @param productId - the product (grade) just chosen.
+   * @param force - after a currency change: replace the line's rate (it was the product's rate, converted) with the product's own
+   *   Daily rate in the new currency; kept when the product has none in it.
    */
-  const autoFillRate = async (uid: string, productId: string) => {
+  const autoFillRate = async (uid: string, productId: string, force = false) => {
     const line = form.lines.find((l) => l.uid === uid);
     if (!line || !productId || !hasRoute('GET', `/products/${PROBE_ID}/price-hints`)) return;
     const wasAuto = !!line.rateAuto && line.rate === line.rateAuto.rate;
-    if (line.rate.trim() !== '' && !wasAuto) return;
+    if (!force && line.rate.trim() !== '' && !wasAuto) return;
     const cur: Currency = form.type === 'domestic' ? 'INR' : form.currency;
     const buyerId = form.buyer_id;
     let hints: PriceHints;
@@ -938,7 +976,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
             <div>
               <CurrencySelect
                 label={s.currency} value={currency} locked={domestic} keep={keepCurrency} disabled={currencySwitch.busy} error={errors.currency}
-                onChange={(c) => { if (c) void currencySwitch.switchTo(c); }}
+                onChange={(c) => { if (c) changeCurrency(c); }}
               />
               {!domestic && <CurrencySwitchNote note={currencySwitch.note} onSwitchOnly={currencySwitch.switchOnly} />}
             </div>
@@ -1004,6 +1042,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                 calcLine={calcLineFor(l.uid)} errors={lineErr(i)} canRemove={form.lines.length > 1}
                 onChange={(patch, clear) => updLine(l.uid, patch, clear as string[] | undefined)}
                 onProduct={(pid) => changeProduct(l.uid, pid)} onDuplicate={() => duplicateLine(l.uid)} onRemove={() => removeLine(l.uid)}
+                onCurrency={domestic ? undefined : changeCurrency} currencyBusy={currencySwitch.busy}
               />
             ))}
             <button type="button" onClick={addLine} className="tap inline-flex items-center gap-1 text-sm font-bold text-paprika hover:text-paprika-700"><Plus className="h-4 w-4" aria-hidden />{s.addProduct}</button>
