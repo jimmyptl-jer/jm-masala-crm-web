@@ -25,6 +25,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Card, Chip, Input, NumberInput, PageHeader, Segmented, Select, Spinner, Textarea, errorMessage, useToast } from '@/components/ui';
 import { SearchSelect, type Option } from '@/components/SearchSelect';
+import { CurrencySelect } from '@/components/CurrencySelect';
 import { LineCard } from '@/components/quoteform/LineCard';
 import { useInvalidateQuote } from '@/components/quote/shared';
 import {
@@ -34,12 +35,11 @@ import {
 import { PaymentTermsField } from '@/components/quoteform/PaymentTermsField';
 import { ApiError, api } from '@/lib/api';
 import { hasRoute } from '@/lib/config';
-import { currencyChoices } from '@/lib/currency';
 import { money, todayIST } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts, useSettings } from '@/lib/hooks';
 import { isApprovedProduct } from '@/lib/products';
 import { CONTAINER_TYPES } from '@/lib/types';
-import type { CalcResult, Currency, DraftInput, Inquiry, OrderDetailT, OrderRow, Product, QuoteDetail, QuoteList, QuoteType, RecordedQuoteStatus } from '@/lib/types';
+import type { CalcResult, DraftInput, Inquiry, OrderDetailT, OrderRow, Product, QuoteDetail, QuoteList, QuoteType, RecordedQuoteStatus } from '@/lib/types';
 import { t } from '@/strings';
 
 const s = t.recordExisting;
@@ -296,11 +296,8 @@ export function RecordExistingForm({ kind }: { kind: RecordKind }) {
           <Segmented label={f.typeLabel} value={form.type} onChange={changeType} options={[{ value: 'export', label: t.common.type.export }, { value: 'domestic', label: t.common.type.domestic }]} />
         </div>}
         {!domestic && <>
-          {/* INR or USD (owner, 23 Dec 2026) */}
-          <div>
-            <Segmented<Currency> label={f.currency} value={form.currency} onChange={(v) => upd({ currency: v })} options={currencyChoices(null)} />
-            {errors.currency && <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.currency}</p>}
-          </div>
+          {/* INR, USD or EUR (owner, 23 and 28 Dec 2026) */}
+          <CurrencySelect label={f.currency} value={form.currency} onChange={(c) => c && upd({ currency: c })} error={errors.currency} />
           <Select label={f.incoterm} value={form.incoterm} error={errors.incoterm} onChange={(e) => upd({ incoterm: e.target.value as FormState['incoterm'] })}>
             <option value="">{f.incotermChoose}</option>
             {INCOTERMS.map((c) => <option key={c} value={c}>{c}</option>)}

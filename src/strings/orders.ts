@@ -20,6 +20,8 @@ export const orders = {
   piTitle: 'Proforma Invoice', piDraftNote: 'This is a draft. Check the quantities, rates and terms, then an administrator issues it.',
   piIssuedNote: (n: string, by: string) => `${n} issued by ${by}.`,
   editPi: 'Edit Proforma Invoice', savePi: 'Save', piSaved: 'Proforma Invoice saved',
+  // the PI edit's currency dropdown (export PIs; 28 Dec 2026): a draft PI may change it, an issued PI's edit keeps it
+  piCurrency: 'Currency', piCurrencyLocked: 'An issued PI keeps its currency.',
   issuePi: 'Issue Proforma Invoice', issueTitle: 'Issue this Proforma Invoice?', issueText: 'It gets its number and is frozen: it can no longer be changed, and the order becomes Confirmed.', issued: 'Proforma Invoice issued',
   yes: 'Yes', cancel: 'Cancel',
   pdf: 'Open PDF', sendPi: 'Send to buyer', sent: (to: string) => `Sent to ${to}`, sendTitle: 'Send the Proforma Invoice?', sendText: (to: string) => `It will be e-mailed to ${to} from the business mailbox.`,

@@ -121,8 +121,9 @@ export const useSettings = () =>
   useQuery({ queryKey: ['settings'], queryFn: () => api.get<Settings>('/settings'), staleTime: 5 * 60_000 });
 
 /**
- * Today's dollar rate: GET /fx-rate (key ['fx-rate']), rupees for one US dollar, shared by the whole team and edited on the dashboard
- * (PUT /fx-rate, see components/FxRateBar.tsx). Only the API uses it for calculations; the screens show it and the rupee value it gives.
+ * Today's dollar rate: GET /fx-rate (key ['fx-rate']), rupees for one US dollar, plus `eur` (rupees for one euro), shared by the whole team
+ * and edited on the dashboard by an administrator (PUT /fx-rate, see components/FxRateBar.tsx). Only the API uses them for calculations;
+ * the screens show them and the rupee value they give.
  */
 export const useFxRate = () => useQuery({ queryKey: ['fx-rate'], queryFn: () => api.get<FxRate>('/fx-rate'), staleTime: 60_000, enabled: hasRoute('GET', '/fx-rate') });
 

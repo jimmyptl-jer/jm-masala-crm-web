@@ -13,6 +13,7 @@ import clsx from 'clsx';
 import { FileSpreadsheet, Paperclip, Plus, Printer } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
+import { CurrencySelect } from '@/components/CurrencySelect';
 import { Button, Card, ConfirmDialog, ErrorNote, Input, Select, Sheet, Spinner, StatGrid, StatTile, TableWrap, Textarea, errorMessage, useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { printHtml } from '@/lib/browserPrint';
@@ -315,7 +316,7 @@ function TextSheet({ title, detail, label, busy, onClose, onSave }: { title: str
 const useCategories = () => useQuery({ queryKey: ['profitability', 'categories'], queryFn: () => api.get<{ data: CostCategory[] }>('/profitability/categories').then((r) => r.data), staleTime: 60_000 });
 
 type Form = {
-  category_key: string; description: string; vendor: string; quantity: string; unit: string; unit_rate: string; amount: string; currency: 'INR' | 'USD'; exchange_rate: string;
+  category_key: string; description: string; vendor: string; quantity: string; unit: string; unit_rate: string; amount: string; currency: 'INR' | 'USD' | 'EUR'; exchange_rate: string;
   responsibility: 'seller' | 'buyer' | 'shared'; seller_share_pct: string; seller_amount: string; treatment: string; status: string; recoverable_from_buyer: boolean;
   recoverable_amount: string; recovered_amount: string; tax_amount: string; itc_eligible: boolean; expense_date: string; due_date: string; paid_date: string; note: string;
 };
@@ -373,8 +374,8 @@ function LineSheet({ orderId, line, onClose, onSaved }: { orderId: string; line:
         <Input label={fm.unit} optional value={f.unit} error={fields.unit} onChange={(e) => set('unit', e.target.value)} />
         <Input label={fm.unitRate} optional inputMode="decimal" value={f.unit_rate} disabled={amountLocked} error={fields.unit_rate} onChange={(e) => set('unit_rate', e.target.value)} />
         <Input label={fm.amount} hint={fm.amountHint} inputMode="decimal" value={f.amount} disabled={amountLocked} error={fields.amount} onChange={(e) => set('amount', e.target.value)} />
-        <Select label={fm.currency} value={f.currency} disabled={amountLocked} onChange={(e) => set('currency', e.target.value as 'INR' | 'USD')}><option value="INR">INR</option><option value="USD">USD</option></Select>
-        {f.currency === 'USD' && <Input label={fm.exchangeRate} inputMode="decimal" value={f.exchange_rate} error={fields.exchange_rate} onChange={(e) => set('exchange_rate', e.target.value)} />}
+        <CurrencySelect label={fm.currency} value={f.currency} disabled={amountLocked} error={fields.currency} onChange={(c) => set('currency', (c ?? 'INR') as Form['currency'])} />
+        {f.currency !== 'INR' && <Input label={f.currency === 'EUR' ? fm.exchangeRateEur : fm.exchangeRate} inputMode="decimal" value={f.exchange_rate} error={fields.exchange_rate} onChange={(e) => set('exchange_rate', e.target.value)} />}
       </div>
       <fieldset className="mt-4">
         <legend className="mb-1 text-[12.5px] font-bold text-ink-muted">{fm.responsibility}</legend>

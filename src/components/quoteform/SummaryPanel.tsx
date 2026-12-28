@@ -67,13 +67,15 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
       <p className={clsx('mt-1 text-[28px] font-bold leading-8 tabular-nums', calc ? 'text-ink' : 'text-ink-placeholder', pending && 'opacity-60')} aria-live="polite">{calc ? money(calc.grand_total, cur) : money('0', cur)}</p>
       <p className="mt-1 text-sm text-ink-muted">{calcError && !calc ? calcError : qtyLine || (hasInput ? '' : s.addProductsHint)}{pending && <Loader2 className="ml-2 inline h-3 w-3 animate-spin" aria-hidden />}</p>
       {calc && calcError && <p className="mt-1 text-xs text-danger-ink">{calcError}</p>}
-      {/* the total at today's dollar rate; the API works it out (nothing is calculated here) */}
+      {/* the total at today's dollar rate (euro rate for a EUR quote); the API works it out (nothing is calculated here) */}
       {calc?.equivalent && (
         <p className="mt-1 text-sm font-medium text-ink-secondary tabular-nums">
-          {calc.equivalent.currency === 'INR' ? s.equivalentInr(money(calc.equivalent.amount, 'INR', { symbol: false }), shownRate(calc.equivalent.rate)) : s.equivalentUsd(money(calc.equivalent.amount, 'USD', { symbol: false }), shownRate(calc.equivalent.rate))}
+          {calc.equivalent.currency === 'INR'
+            ? (calc.currency === 'EUR' ? s.equivalentInrFromEur : s.equivalentInr)(money(calc.equivalent.amount, 'INR', { symbol: false }), shownRate(calc.equivalent.rate))
+            : s.equivalentUsd(money(calc.equivalent.amount, 'USD', { symbol: false }), shownRate(calc.equivalent.rate))}
         </p>
       )}
-      {calc && !calc.equivalent && (calc.currency === 'USD' || calc.currency === 'INR') && Number(calc.grand_total) > 0 && <p className="mt-1 text-xs text-warning-ink">{s.noRateHint}</p>}
+      {calc && !calc.equivalent && (calc.currency === 'USD' || calc.currency === 'INR' || calc.currency === 'EUR') && Number(calc.grand_total) > 0 && <p className="mt-1 text-xs text-warning-ink">{calc.currency === 'EUR' ? s.noRateHintEur : s.noRateHint}</p>}
 
       {calc && (
         <dl className="mt-3 space-y-1">

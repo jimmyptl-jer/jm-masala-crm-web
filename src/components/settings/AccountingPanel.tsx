@@ -5,14 +5,15 @@
  *    Below it (administrators, 24 Dec 2026) the supplier payment approval limit, Settings `accounting.payment_approval_above`: a supplier
  *    payment above it waits for an administrator; empty = never. API: GET / PUT /accounting/payment-settings.
  *  - BankingPanel: the company's bank accounts as ledger accounts of group 'bank' (codes 1050-01, 1050-02 … given by the API), with bank,
- *    account number, IFSC, branch and currency; add, rename, change details, deactivate. None pre-filled. A bank's opening balance is a line
+ *    account number, IFSC, branch and currency (INR, USD or EUR); add, rename, change details, deactivate. None pre-filled. A bank's opening balance is a line
  *    of the opening journal (Accounting › Opening balances), not stored here. Accounts staff see the banks in Accounting › Chart of accounts.
  *    API: GET /accounting/accounts?group=bank, POST /accounting/accounts, PATCH /accounting/accounts/:id.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, EmptyState, ErrorNote, Input, NumberInput, Select, Sheet, Spinner, StatusChip, useToast } from '@/components/ui';
+import { CurrencySelect } from '@/components/CurrencySelect';
+import { Button, EmptyState, ErrorNote, Input, NumberInput, Sheet, Spinner, StatusChip, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { drCr, type AccountRow, type BankDetails } from '@/lib/accounting';
 import { hasRoute } from '@/lib/config';
@@ -113,9 +114,7 @@ function BankSheet({ bank, onClose }: { bank: AccountRow | null; onClose: () => 
           <Input label={S.accountNo} value={d.account_no} onChange={(e) => setD({ ...d, account_no: e.target.value })} error={errors['bank.account_no']} maxLength={34} inputMode="numeric" />
           <Input label={S.ifsc} value={d.ifsc ?? ''} onChange={(e) => setD({ ...d, ifsc: e.target.value.toUpperCase() })} error={errors['bank.ifsc']} maxLength={11} optional />
           <Input label={S.branch} value={d.branch ?? ''} onChange={(e) => setD({ ...d, branch: e.target.value })} error={errors['bank.branch']} maxLength={100} optional />
-          <Select label={S.currency} value={d.currency} onChange={(e) => setD({ ...d, currency: e.target.value as 'INR' | 'USD' })}>
-            <option value="INR">INR</option><option value="USD">USD</option>
-          </Select>
+          <CurrencySelect label={S.currency} value={d.currency} error={errors['bank.currency']} onChange={(c) => setD({ ...d, currency: (c ?? 'INR') as BankDetails['currency'] })} />
         </div>
         {bank && <label className="inline-flex min-h-11 items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" className="h-4 w-4 accent-paprika" checked={active} onChange={(e) => setActive(e.target.checked)} />{acc.accounts.fActive}</label>}
         {fatal !== null && <ErrorNote error={fatal} />}

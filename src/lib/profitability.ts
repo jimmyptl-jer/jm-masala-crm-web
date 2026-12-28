@@ -14,7 +14,7 @@ export interface Levels {
 
 export interface CostLine {
   id: string; category_key: string; category_name: string; group: CostGroup; description: string; vendor: string | null; source: { type: string; id: string; label: string | null } | null;
-  quantity: string | null; unit: string | null; unit_rate: string | null; amount: string; currency: 'INR' | 'USD'; exchange_rate: string; amount_inr: string;
+  quantity: string | null; unit: string | null; unit_rate: string | null; amount: string; currency: 'INR' | 'USD' | 'EUR'; exchange_rate: string; amount_inr: string;
   responsibility: CostResponsibility; seller_share_pct: string | null; seller_amount: string | null; seller_cost_inr: string; treatment: CostTreatment; bucket: string; status: CostStatus;
   recoverable_from_buyer: boolean; recoverable_amount: string; recovered_amount: string; tax_amount: string; itc_eligible: boolean; estimated_inr: string | null;
   expense_date: string | null; due_date: string | null; paid_date: string | null; origin: 'manual' | 'allocation' | 'import'; allocation_id: string | null; note: string | null;

@@ -18,8 +18,9 @@ import type { Sample } from '../samples';
 import { BUYERS, INQUIRIES, ME, PRODUCTS, QUOTES, SETTINGS, TEAM, USERS } from './data';
 import { mockAnalytics } from './analytics';
 
-/** Today's dollar rate in the sample data; nobody has set it until the first PUT /fx-rate. */
+/** Today's dollar and euro rates in the sample data; nobody has set them until the first PUT /fx-rate. */
 const MOCK_FX: FxRate = { rate: null, rate_date: null, updated_by_name: null, updated_at: null, is_today: false };
+const MOCK_FX_EUR: FxRate = { rate: null, rate_date: null, updated_by_name: null, updated_at: null, is_today: false };
 
 /** Contacts logged on buyers during this session (the mock keeps them in memory only). */
 const BUYER_ACTIVITIES = new Map<string, BuyerDetail['activities']>();
@@ -130,14 +131,24 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
   if (method === 'GET' && path === '/team') return out({ data: TEAM });
   if (method === 'GET' && path === '/settings') return out(SETTINGS);
   if (method === 'GET' && path === '/send-channels') return out({ email: false, whatsapp: false });
-  // today's dollar rate: kept in memory like the rest of the sample data (the real API stores it)
+  // today's dollar and euro rates: kept in memory like the rest of the sample data (the real API stores them)
   if (path === '/fx-rate') {
     if (method === 'PUT') {
+      const eur = b.currency === 'EUR';
       const rate = Number(b.rate);
-      if (!Number.isFinite(rate) || rate <= 0) throw new ApiError(400, 'validation_error', 'Please check the highlighted fields.', { rate: 'Enter the rupees for one dollar, for example 83.45.' });
-      MOCK_FX.rate = rate.toFixed(4); MOCK_FX.rate_date = today(); MOCK_FX.updated_by_name = ME.full_name; MOCK_FX.updated_at = new Date().toISOString(); MOCK_FX.is_today = true;
+      if (!Number.isFinite(rate) || rate <= 0) throw new ApiError(400, 'validation_error', 'Please check the highlighted fields.', { rate: eur ? 'Enter the rupees for one euro, for example 90.15.' : 'Enter the rupees for one dollar, for example 83.45.' });
+      const fx = eur ? MOCK_FX_EUR : MOCK_FX;
+      fx.rate = rate.toFixed(4); fx.rate_date = today(); fx.updated_by_name = ME.full_name; fx.updated_at = new Date().toISOString(); fx.is_today = true;
     }
-    return out(MOCK_FX);
+    return out({ ...MOCK_FX, eur: { ...MOCK_FX_EUR } });
+  }
+  // converting figures needs the real API (sample data never makes up money); a missing rate is still reported as the API does
+  if (method === 'POST' && path === '/fx-rate/convert') {
+    const pair = [String(b.from), String(b.to)];
+    const needUsd = pair.includes('USD') && !MOCK_FX.rate;
+    const needEur = pair.includes('EUR') && !MOCK_FX_EUR.rate;
+    if (needUsd || needEur) throw new ApiError(409, 'no_fx_rate', `No ${needEur && !needUsd ? 'euro' : 'dollar'} rate is saved. An administrator sets it on the dashboard.`);
+    throw new ApiError(501, 'needs_api', 'Converting the figures needs the real API.');
   }
   if (method === 'GET' && path === '/dashboard') return out(dashboard());
   // the Quotations / PI dashboards (sample figures typed in, see mock/analytics.ts)

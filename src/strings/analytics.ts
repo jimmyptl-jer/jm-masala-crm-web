@@ -19,11 +19,11 @@ export const analytics = {
   tOverdue: 'Overdue',
   tOverdueSub: (adv: number, bal: number, days: number) => `${adv} advance past validity · ${bal} balance ${days}+ days after dispatch`,
   combined: (v: string) => `${v} in all, in rupees`,
-  unconverted: (n: number) => `${n} USD amount${n === 1 ? '' : 's'} without a stored dollar rate left out of the rupee figure`,
+  unconverted: (n: number) => `${n} amount${n === 1 ? '' : 's'} with no stored rupee rate left out of the rupee figure`,
 
   // Analytics section on /reports
   title: 'Analytics: quotations and Proforma Invoices',
-  note: 'Quotations count by the day they were first issued, PIs by their issue date; statuses are as of today. Rupee totals add USD at each document\u2019s own dollar rate, never today\u2019s.',
+  note: 'Quotations count by the day they were first issued, PIs by their issue date; statuses are as of today. Rupee totals add USD and EUR at each document\u2019s own dollar or euro rate, never today\u2019s.',
   period: 'Period',
   periods: { month: 'This month', last_month: 'Last month', fy: 'This FY', custom: 'Custom' } as Record<string, string>,
   from: 'From', to: 'To',

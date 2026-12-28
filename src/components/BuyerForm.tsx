@@ -4,7 +4,7 @@
  * ['buyers'].
  * Validation: a copy of the API's buyer rules runs first (company name; domestic state + GSTIN consistency;
  * export country); server errors come back as ApiError.fields and are shown under the same inputs.
- * Used by pages/Buyers.tsx, pages/BuyerDetail.tsx and the quote form. Composes Segmented, Input, Select,
+ * Used by pages/Buyers.tsx, pages/BuyerDetail.tsx and the quote form. Composes Segmented, CurrencySelect, Input, Select,
  * Textarea, Button, ErrorNote from ui.tsx. Reads INDIAN_STATES and GSTIN_RE from lib/india.ts. SRS: FR-15,
  * BR-06, BR-09.
  */
@@ -12,12 +12,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BuyerCrmFields } from '@/components/buyers/BuyerCrmFields';
+import { CurrencySelect } from '@/components/CurrencySelect';
 import { ApiError, api } from '@/lib/api';
 import { revealFirstError } from '@/lib/formFeedback';
 import { INDIAN_STATES } from '@/lib/india';
-import { currencyChoices, isOlderCurrency } from '@/lib/currency';
+import { isOlderCurrency } from '@/lib/currency';
 import { isApprovedProduct } from '@/lib/products';
-import type { Buyer, BuyerInput, Currency, Incoterm, QuoteType } from '@/lib/types';
+import type { Buyer, BuyerInput, Incoterm, QuoteType } from '@/lib/types';
 import { t } from '@/strings';
 import { Button, ErrorNote, Input, Segmented, Select, Textarea, errorMessage, useToast } from './ui';
 
@@ -149,7 +150,7 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
         ...f,
         gstin: text('gstin').trim().toUpperCase(),
         interested_products: (f.interested_products ?? []).filter((name) => isApprovedProduct(name)),
-        // an older EUR / GBP / AED default left as it was is not sent, so it stays (the API takes only INR or USD)
+        // an older GBP / AED default left as it was is not sent, so it stays (the API takes only INR, USD or EUR)
         ...(initial && isOlderCurrency(initial.default_currency) && f.default_currency === initial.default_currency ? { default_currency: undefined } : {}),
       };
       const saved = initial
@@ -196,11 +197,7 @@ export function BuyerForm({ initial, onSaved, onCancel, defaultType = 'export', 
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Input label={s.country} value={text('country')} onChange={(e) => set('country', e.target.value)} error={errors.country} autoComplete="country-name" />
-          <div>
-            <Segmented<Currency> label={s.currency} value={f.default_currency ?? 'USD'} onChange={(v) => set('default_currency', v)} options={currencyChoices(initial?.default_currency)} />
-            {errors.default_currency ? <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.default_currency}</p>
-              : isOlderCurrency(f.default_currency) && <p className="mt-1 text-xs text-ink-muted">{t.common.olderCurrencyHint(f.default_currency)}</p>}
-          </div>
+          <CurrencySelect label={s.currency} value={f.default_currency ?? 'USD'} onChange={(c) => set('default_currency', c ?? 'USD')} keep={initial?.default_currency} error={errors.default_currency} />
           <Select label={s.incoterm} optional value={f.default_incoterm ?? ''} onChange={(e) => set('default_incoterm', (e.target.value || null) as Incoterm | null)}>
             <option value="">{t.common.none}</option>
             {INCOTERMS.map((c) => <option key={c}>{c}</option>)}

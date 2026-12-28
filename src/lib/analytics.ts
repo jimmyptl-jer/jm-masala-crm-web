@@ -9,11 +9,11 @@ import { LIVE_MODE } from './config';
 import { todayIST } from './format';
 import { mockCsv } from './mock/analytics';
 
-/** Money per currency and combined in rupees (INR plus USD at each document's own stored dollar rate). */
+/** Money per currency and combined in rupees (INR plus USD and EUR at each document's own stored dollar or euro rate; GBP / AED or a missing rate counted as unconverted). */
 export interface MoneyJson {
   by_currency: { currency: string; total: string; count: number }[];
   combined_inr: string;
-  /** Amounts left out of combined_inr (USD without a stored rate). */
+  /** Amounts left out of combined_inr (GBP / AED, or USD / EUR without a stored rate). */
   unconverted: number;
 }
 

@@ -13,7 +13,8 @@
  * /quotes/calculate (done by the parent); all numbers are strings and nothing is calculated here (only the API does money
  * maths). The cost box is internal and never printed (NFR-04); with no cost entered it says so instead of showing values.
  * Actions: every edit calls `onChange(patch, clearKeys)`; choosing a product or grade calls `onProduct` (the parent sets the
- * default packing); Duplicate calls `onDuplicate`; the trash calls `onRemove`.
+ * default packing and, on the quote form, pre-fills the rate from the product's Daily rate); Duplicate calls `onDuplicate`; the trash calls
+ * `onRemove`. While the rate is still that pre-filled one (`line.rateAuto`), the rate box says "Today's rate from the product".
  *
  * @param props.index - zero-based position (shown as index + 1, two digits).
  * @param props.line - the line's form state (all text).
@@ -80,6 +81,8 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
   const code = product ? (type === 'domestic' ? (product.hsn_code ? s.hsn(product.hsn_code) : '') : (product.hs_code ? s.hs(product.hs_code) : product.hsn_code ? s.hsn(product.hsn_code) : '')) : '';
   // a chosen product with no rate yet (empty or 0): the card and the rate box are highlighted until it is filled (the quote cannot be issued)
   const rateBlank = lineHasNoRate(line);
+  // the rate is still the product's Daily rate filled in by the quote form when the product was chosen (LineState.rateAuto)
+  const autoRate = !!line.rateAuto && line.rate === line.rateAuto.rate;
 
   // product names in catalogue order, and the grade records of the chosen product
   const names = [...new Set(catalogue.map((p) => p.name))];
@@ -152,7 +155,7 @@ export function LineCard({ index, line, product, catalogue, currency, type, buye
         <NumberInput label={s.quantity(unit)} decimals={3} value={line.quantity} error={errors.quantity} onChange={(v) => onChange({ quantity: v }, ['quantity'])} />
         <NumberInput
           label={s.rate(currency, unit)} decimals={2} value={line.rate} error={errors.rate}
-          hint={rateBlank && !errors.rate ? s.rateMissing : undefined}
+          hint={errors.rate ? undefined : rateBlank ? s.rateMissing : autoRate ? (line.rateAuto!.converted ? s.rateFromProductConverted(currency) : s.rateFromProduct) : undefined}
           className={clsx(rateBlank && !errors.rate && 'border-harvest bg-harvest-100')}
           onChange={(v) => onChange({ rate: v }, ['rate'])}
         />

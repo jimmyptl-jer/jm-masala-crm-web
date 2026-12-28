@@ -43,10 +43,12 @@ export const common = {
   /** Shown above a list that was cut off at the page size: `shown` rows of `total`. */
   listTruncated: (shown: number, total: number) => `Showing the first ${shown} of ${total}. Totals and lists on this page cover only these ${shown}.`,
   unsavedChanges: 'You have unsaved changes. Leave without saving?',
-  /** A currency option for an older record still in EUR, GBP or AED (new data is INR or USD only, owner 23 Dec 2026). */
+  /** A currency option for an older record still in GBP or AED (new data is INR, USD or EUR only, owner 28 Dec 2026). */
   olderCurrency: (c: string) => `${c} (older)`,
-  /** Under a currency picker that shows an older currency: it stays unless INR or USD is chosen. */
-  olderCurrencyHint: (c: string) => `Saved in ${c} before. It stays ${c} unless you choose INR or USD; new records use INR or USD only.`,
+  /** Under a currency picker that shows an older currency: it stays unless INR, USD or EUR is chosen. */
+  olderCurrencyHint: (c: string) => `Saved in ${c} before. It stays ${c} unless you choose INR, USD or EUR; new records use INR, USD or EUR only.`,
+  /** Under a currency dropdown locked to INR: a domestic deal is always in rupees (GST invoices). */
+  domesticInr: 'Domestic deals are always in INR.',
 };
 
 export const nav = {

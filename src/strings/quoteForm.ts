@@ -38,9 +38,10 @@ export const quoteForm = {
   termsAuto: 'Automatic (the standard for this deal)',
   editTerms: 'Edit',
   doneTerms: 'Done',
-  termsSummaryExport: (currency: string, incoterm: string, port: string) =>
-    ['Export', currency, incoterm, port].filter(Boolean).join(' · '),
-  termsSummaryDomestic: 'Domestic · INR',
+  // the folded Shipment card's one line; the currency has its own dropdown, always shown below it (28 Dec 2026)
+  termsSummaryExport: (incoterm: string, port: string) =>
+    ['Export', incoterm, port].filter(Boolean).join(' · '),
+  termsSummaryDomestic: 'Domestic',
   currency: 'Currency',
   incoterm: 'Incoterm',
   incotermChoose: 'Choose',
@@ -110,6 +111,10 @@ export const quoteForm = {
   hintLastBuyer: 'Last to this buyer',
   hintLastAnyone: 'Last to anyone',
   hintReference: 'Reference',
+  hintReferenceConverted: 'Reference (converted)',
+  // under the rate while it is still the one filled in from the product's Daily rate (owner, 28 Dec 2026)
+  rateFromProduct: "Today's rate from the product",
+  rateFromProductConverted: (currency: string) => `Today's rate from the product, converted to ${currency}`,
 
   // cost / margin (internal)
   showCost: 'Show cost',
@@ -187,10 +192,12 @@ export const quoteForm = {
   apiPreviewHint: 'This is exactly what the buyer will get. The number and date are fixed when you press Finalise and send; the PDF is made then.',
   emailTo: 'To', emailSubject: 'Subject', emailNoAddress: 'This buyer has no e-mail address. Add one to the buyer before sending.',
   emailBody: 'Message',
-  // value of the total at today's dollar rate (summary panel)
+  // value of the total at today's dollar rate (euro rate for a EUR quote) (summary panel)
   equivalentInr: (amount: string, rate: string) => `≈ ₹${amount} at ₹${rate} per US$1`,
+  equivalentInrFromEur: (amount: string, rate: string) => `≈ ₹${amount} at ₹${rate} per €1`,
   equivalentUsd: (amount: string, rate: string) => `≈ US$${amount} at ₹${rate} per US$1`,
   noRateHint: "Enter today's dollar rate on the dashboard to see the rupee value and the margin.",
+  noRateHintEur: "Enter today's euro rate on the dashboard to see the rupee value and the margin.",
   secBuyer: 'Buyer', secShipment: 'Shipment', secProducts: 'Products', secPayment: 'Payment, terms and notes',
   quoteTotal: 'Quote total', addProductsHint: 'add products', checklistLabel: 'Before you finalise',
   completeItems: (n: number) => (n === 1 ? 'Complete 1 item to continue' : `Complete ${n} items to continue`),

@@ -83,4 +83,12 @@ export const today = {
   fxStale: (when: string) => `Last set on ${when}. Please enter today's rate.`,
   fxLabel: 'Rupees for US$1', fxSave: 'Update rate', fxSaved: 'Dollar rate updated',
   fxInvalid: 'Enter the rupees for one dollar, for example 83.45.', fxFailed: 'Could not save the rate.',
+  // today's euro rate, beside the dollar rate (EUR quotes, 28 Dec 2026)
+  fxTitleEur: "Today's euro rate", fxPerEur: 'per €1',
+  fxNotSetHintEur: 'Enter it once a day. Every euro quote uses it for the rupee value and the margin.',
+  fxLabelEur: 'Rupees for €1', fxSavedEur: 'Euro rate updated',
+  fxInvalidEur: 'Enter the rupees for one euro, for example 90.15.',
+  // for someone who cannot change the rates (only administrators can)
+  fxAskAdmin: 'An administrator enters it once a day.',
+  fxStaleViewer: (when: string) => `Last set on ${when}. An administrator updates it.`,
 };

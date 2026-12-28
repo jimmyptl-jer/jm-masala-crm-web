@@ -5,7 +5,7 @@
  * and Daily rates (components/products/DailyRates.tsx, the same table as the Price list page).
  *
  * API: GET /buyers (useBuyers), GET /dashboard (quote follow-ups due), GET /quotes?limit=100 (sent quotes that end soon),
- * GET /products (reference prices). The box at the top is today's dollar rate (components/FxRateBar.tsx: GET and PUT /fx-rate). Marking a buyer done / logging a contact does POST /buyers/:id/activities (a logged
+ * GET /products (reference prices). The boxes at the top are today's dollar and euro rates (components/FxRateBar.tsx: GET and PUT /fx-rate). Marking a buyer done / logging a contact does POST /buyers/:id/activities (a logged
  * contact, which the API will use to update the buyer's last contact) and PATCH /buyers/:id (next follow-up and action),
  * then refreshes ['buyers'], ['quotes'] and ['dashboard']. The mock implements POST /buyers/:id/activities; the real API still has to.
  * The chase rules live in lib/chase.ts. "Done today" is remembered in this browser (localStorage 'jm.chase.done.<date>').

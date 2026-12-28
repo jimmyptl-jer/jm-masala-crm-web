@@ -74,7 +74,7 @@ export const profitability = {
   treatmentShort: { inventory: 'Inventory', direct_order_cost: 'Direct', selling_expense: 'Selling', reimbursable: 'Reimbursable' } as Record<string, string>,
   form: {
     category: 'Category', description: 'Description', vendor: 'Vendor / supplier', quantity: 'Quantity', unit: 'Unit', unitRate: 'Rate per unit', amount: 'Amount',
-    amountHint: 'Leave empty to use quantity × rate.', currency: 'Currency', exchangeRate: 'Rupees per US$', responsibility: 'Who pays', sharePct: 'Our share %', shareAmount: 'Or our amount ₹',
+    amountHint: 'Leave empty to use quantity × rate.', currency: 'Currency', exchangeRate: 'Rupees per US$', exchangeRateEur: 'Rupees per €', responsibility: 'Who pays', sharePct: 'Our share %', shareAmount: 'Or our amount ₹',
     treatment: 'Treatment', status: 'Status', recoverable: 'Recoverable from the buyer', recoverableAmount: 'Recoverable ₹', recoveredAmount: 'Recovered so far ₹',
     tax: 'GST on the bill ₹', itc: 'Input credit eligible (not a cost)', expenseDate: 'Expense date', dueDate: 'Due date', paidDate: 'Paid date', note: 'Note', save: 'Save',
     chooseCategory: 'Choose a category',

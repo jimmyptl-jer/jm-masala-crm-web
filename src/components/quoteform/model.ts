@@ -27,6 +27,9 @@ export const OTHER = '__other__';
  *    "Other", so the free-text box stays visible even while the text is empty.
  *  - quantity / rate: what the user typed (may be "5." or ".5" while typing; see `normNum`).
  *  - cost_rate: internal purchase cost per unit, '' = unknown (never printed, NFR-04).
+ *  - rateAuto: the rate the quote form filled in from the product's Daily rate when the product was chosen (owner, 28 Dec 2026), and whether
+ *    the API converted it to the quote's currency; while `rate` still equals it the card says where it came from, and choosing another
+ *    product may replace it. Absent when the user typed or picked the rate. Never sent to the API.
  */
 export interface LineState {
   uid: string;
@@ -36,6 +39,7 @@ export interface LineState {
   quantity: string;
   rate: string;
   cost_rate: string;
+  rateAuto?: { rate: string; converted: boolean };
 }
 
 /** The delivery basis a new domestic quote starts with (the API's default too, 23 Dec 2026). */
@@ -180,7 +184,7 @@ export function shippingComplete(f: FormState): boolean {
  * The form values a buyer pre-fills when chosen (FR-15 quick-add and the buyer picker both use it).
  * @param b - the buyer.
  * @returns `{ type, currency, incoterm, port_discharge }`: domestic buyers give INR and no Incoterm/port;
- *   export buyers give their default currency when it is INR or USD (else USD), default Incoterm and default port.
+ *   export buyers give their default currency when it is INR, USD or EUR (else USD), default Incoterm and default port.
  */
 export function buyerDefaults(b: Buyer): Pick<FormState, 'type' | 'currency' | 'incoterm' | 'port_discharge'> {
   const domestic = b.type === 'domestic';

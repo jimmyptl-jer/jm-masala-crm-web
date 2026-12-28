@@ -26,12 +26,13 @@ function shortDate(v: string): string {
  * Tappable previous prices under the rate input of a product line (BR-04, FR-32).
  *
  * What the user sees: a small "Previous prices" heading and up to three gold chips: the last rate quoted to
- * THIS buyer, the last rate quoted to ANYONE, and the product's reference rate (set on the product; only
- * USD and INR have one) - each with its date. Tapping a chip calls `onPick(rate)`, which fills the rate
+ * THIS buyer, the last rate quoted to ANYONE, and the product's reference rate (its Daily rate; for EUR the USD
+ * Daily rate converted by the API at today's rates, labelled "Reference (converted)") - each with its date. Tapping a chip calls `onPick(rate)`, which fills the rate
  * input. Nothing is rendered while loading, on error, or when no hint exists.
  * API: GET /products/:id/price-hints?buyer_id=&currency= (react-query key
  * ['price-hints', productId, buyerId, currency], fresh for 60 s). The API only looks at ISSUED quotes in the
- * SAME currency (drafts are ignored). Hints are never calculated in the browser.
+ * SAME currency (drafts are ignored). Hints are never calculated in the browser. The quote form reads the same key
+ * (queryClient.fetchQuery) to pre-fill a new line's rate with the reference rate.
  * @param props.productId - product whose hints are shown (query is skipped when empty).
  * @param props.buyerId - selected buyer; '' omits the buyer filter (then "last to buyer" is absent).
  * @param props.currency - the quote's currency; hints are for this currency only.
@@ -53,7 +54,7 @@ export function PriceHintChips({ productId, buyerId, currency, onPick }:
   const chips: { key: string; label: string; rate: string; on?: string }[] = [];
   if (h.last_to_buyer) chips.push({ key: 'b', label: s.hintLastBuyer, rate: h.last_to_buyer.rate, on: h.last_to_buyer.date });
   if (h.last_to_anyone) chips.push({ key: 'a', label: s.hintLastAnyone, rate: h.last_to_anyone.rate, on: h.last_to_anyone.date });
-  if (h.reference) chips.push({ key: 'r', label: s.hintReference, rate: h.reference.rate, on: h.reference.date });
+  if (h.reference) chips.push({ key: 'r', label: h.reference.converted ? s.hintReferenceConverted : s.hintReference, rate: h.reference.rate, on: h.reference.date });
   if (!chips.length) return null;
   return (
     <div>

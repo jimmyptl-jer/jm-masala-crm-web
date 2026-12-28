@@ -10,14 +10,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { BuyerForm } from '@/components/BuyerForm';
-import { Button, ErrorNote, Input, Segmented, Select, Sheet, Textarea, errorMessage, useToast } from '@/components/ui';
+import { CurrencySelect } from '@/components/CurrencySelect';
+import { Button, ErrorNote, Input, Select, Sheet, Textarea, errorMessage, useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { revealFirstError } from '@/lib/formFeedback';
-import { currencyChoices, isOlderCurrency } from '@/lib/currency';
+import { isOlderCurrency } from '@/lib/currency';
 import { todayIST } from '@/lib/format';
 import { useBuyers, useTeam } from '@/lib/hooks';
 import { APPROVED_PRODUCT_NAMES } from '@/lib/products';
-import type { Currency, Inquiry, InquiryInput, InquiryLine, InquirySource, InquiryStatus, InquiryUnit } from '@/lib/types';
+import type { Inquiry, InquiryInput, InquiryLine, InquirySource, InquiryStatus, InquiryUnit } from '@/lib/types';
 import { t } from '@/strings';
 
 const s = t.inquiries.form;
@@ -78,7 +79,7 @@ export function InquiryForm({ initial, defaultBuyerId, onSaved, onCancel }: { in
     try {
       // only what the API accepts; '' is stored as empty
       const { buyer_id, inquiry_date, products, destination_country, destination_port, currency, incoterm, source, original_message, status, assigned_to, next_followup, notes } = f;
-      // an older EUR / GBP / AED currency left as it was is not sent, so it stays (the API takes only INR or USD)
+      // an older GBP / AED currency left as it was is not sent, so it stays (the API takes only INR, USD or EUR)
       const keptOlder = !!initial && isOlderCurrency(initial.currency) && currency === initial.currency;
       const body = { buyer_id, inquiry_date, products, destination_country, destination_port, currency: keptOlder ? undefined : currency || null, incoterm: incoterm || null, source: source || null, original_message, status, assigned_to: assigned_to || null, next_followup: next_followup || null, notes };
       const saved = initial ? await api.patch<Inquiry>(`/inquiries/${initial.id}`, body) : await api.post<Inquiry>('/inquiries', body);
@@ -138,10 +139,7 @@ export function InquiryForm({ initial, defaultBuyerId, onSaved, onCancel }: { in
           <Input label={s.country} optional value={text('destination_country')} onChange={(e) => set('destination_country', e.target.value)} />
           <Input label={s.port} optional value={text('destination_port')} onChange={(e) => set('destination_port', e.target.value)} />
           <Select label={s.incoterm} optional value={text('incoterm')} onChange={(e) => set('incoterm', e.target.value)}><option value="">{s.none}</option>{INCOTERMS.map((x) => <option key={x}>{x}</option>)}</Select>
-          <div>
-            <Segmented<Currency | ''> label={s.currency} value={(f.currency ?? '') as Currency | ''} onChange={(v) => set('currency', v || null)} options={[{ value: '', label: s.none }, ...currencyChoices(initial?.currency)]} />
-            {isOlderCurrency(f.currency) && <p className="mt-1 text-xs text-ink-muted">{t.common.olderCurrencyHint(f.currency)}</p>}
-          </div>
+          <CurrencySelect label={s.currency} optional value={f.currency} onChange={(c) => set('currency', c)} keep={initial?.currency} noneLabel={s.none} />
         </div>
       </Section>
 

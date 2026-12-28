@@ -40,7 +40,7 @@ const groupIndian = (i: string) => (i.length > 3 ? `${i.slice(0, -3).replace(/\B
 
 /**
  * Money on SCREENS (owner's UI rules, 22 Dec 2026): whole units with a currency sign, no decimals. INR uses the rupee sign and
- * Indian grouping ('843150.40' -> '₹8,43,150'); USD 'US$ 12,345'; any other code 'EUR 1,200'; no currency gives just the number.
+ * Indian grouping ('843150.40' -> '₹8,43,150'); USD 'US$ 12,345'; EUR '€1,200' (28 Dec 2026); any other code 'GBP 1,200'; no currency gives just the number.
  * Printed documents keep 2 decimals: use money() there. Display only: the API's decimal string is rounded half up to whole units
  * as text (no floating point, no sums), so it never changes what the API calculated.
  * @param value — decimal string from the API; null, undefined or '' give '—'. @param currency — ISO code, default 'INR'.
@@ -60,7 +60,7 @@ export function moneyShort(value: string | null | undefined, currency: string | 
   }
   const body = currency === 'INR' ? groupIndian(int) : groupWestern(int);
   const sign = neg && int !== '0' ? '-' : '';
-  const prefix = currency === 'INR' ? '₹' : currency === 'USD' ? 'US$ ' : currency ? `${currency} ` : '';
+  const prefix = currency === 'INR' ? '₹' : currency === 'USD' ? 'US$ ' : currency === 'EUR' ? '€' : currency ? `${currency} ` : '';
   return `${sign}${prefix}${body}`;
 }
 

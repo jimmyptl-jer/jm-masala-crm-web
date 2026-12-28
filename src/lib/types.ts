@@ -19,8 +19,8 @@
 export type Role = 'admin' | 'sales' | 'accounts' | 'warehouse' | 'auditor';
 /** Whether a buyer or quote is for export (foreign currency, no GST) or domestic (INR with GST). */
 export type QuoteType = 'export' | 'domestic';
-/** Currencies a record may carry. New data is INR or USD only (owner, 23 Dec 2026; lib/currency.ts): domestic is always INR (BR-09), export
- * USD by default or INR. EUR, GBP and AED appear only on older records, which still load and print. */
+/** Currencies a record may carry. New data is INR, USD or EUR (owner, 23 and 28 Dec 2026; lib/currency.ts): domestic is always INR (BR-09),
+ * export USD by default, or INR or EUR. GBP and AED appear only on older records, which still load and print. */
 export type Currency = 'USD' | 'EUR' | 'GBP' | 'AED' | 'INR';
 /** Delivery terms printed on export quotes (optional): FOB, CIF, CFR or EXW. */
 export type Incoterm = 'FOB' | 'CIF' | 'CFR' | 'EXW';
@@ -304,8 +304,11 @@ export interface PriceHints {
   last_to_buyer: PriceHint | null;
   /** Last rate quoted to any buyer, or null when there is none. */
   last_to_anyone: PriceHint | null;
-  /** The product's indicative reference rate (USD / INR only) and ISO date it was last changed, or null. */
-  reference: { rate: string; date: string } | null;
+  /**
+   * The product's indicative reference rate (its Daily rate) and ISO date it was last changed, or null. For EUR it is the USD Daily rate
+   * converted at today's rates, marked `converted: true` (absent from an older API answer).
+   */
+  reference: { rate: string; date: string; converted?: boolean } | null;
 }
 
 // ---- quotes ---------------------------------------------------------------------------------
@@ -600,8 +603,9 @@ export interface EmailDraft {
 /**
  * Today's dollar rate from GET /fx-rate and PUT /fx-rate: rupees for one US dollar as a decimal string with 4 places. `rate` is null until
  * someone sets it; `is_today` is false when the saved rate is from an earlier India day (the screen asks for today's rate).
+ * `eur` is the euro rate in the same shape (rupees for one euro; owner, 28 Dec 2026), absent from an older API answer.
  */
-export interface FxRate { rate: string | null; rate_date: string | null; updated_by_name: string | null; updated_at: string | null; is_today: boolean }
+export interface FxRate { rate: string | null; rate_date: string | null; updated_by_name: string | null; updated_at: string | null; is_today: boolean; eur?: FxRate }
 
 /**
  * Body for POST /quotes, PUT /quotes/:id/draft and POST /quotes/calculate.
@@ -682,7 +686,10 @@ export interface CalcResult {
   round_off: string;
   grand_total: string;
   amount_words: string;
-  /** The total in the other currency at today's dollar rate: rupees for a USD quote, dollars for an INR quote; null without a rate or for other currencies. */
+  /**
+   * The total in the other currency at today's rate: rupees for a USD quote (dollar rate) or a EUR quote (euro rate), dollars for an INR quote;
+   * null without a rate or for other currencies.
+   */
   equivalent: { currency: 'INR' | 'USD'; amount: string; rate: string } | null;
   /** 'none' = export (no GST); 'intra' = same state (CGST + SGST); 'inter' = other state (IGST). */
   tax_mode: 'none' | 'intra' | 'inter';

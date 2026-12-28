@@ -9,7 +9,7 @@ import { hasRoute } from '@/lib/config';
 import { money } from '@/lib/format';
 
 export type AccountType = 'asset' | 'liability' | 'equity' | 'income' | 'expense';
-export interface BankDetails { bank_name: string; account_no: string; ifsc: string | null; branch: string | null; currency: 'INR' | 'USD' }
+export interface BankDetails { bank_name: string; account_no: string; ifsc: string | null; branch: string | null; currency: 'INR' | 'USD' | 'EUR' }
 export interface Account {
   id: string; code: string; name: string; type: AccountType; group: string; system_key: string | null; parent_code: string | null;
   bank: BankDetails | null; locked: boolean; active: boolean;

@@ -6,7 +6,8 @@
  * (components/orders/CreditNotesCard.tsx; 23 Dec 2026), Terms and History; the PI page itself below.
  * A domestic order is shipped only from the Dispatch card (the API refuses Mark shipped for it).
  * A draft PI can be edited by sales and administrators; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
- * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi,
+ * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi
+ * (a draft export PI may change its currency; the figures are converted by POST /fx-rate/convert),
  * POST /orders/:id/pi/{issue,send}, GET /orders/:id/pi/{document,pdf}, PATCH /orders/:id/status.
  * Roles (lib/roles.ts): editing and sending the PI and the status button are sales work (canSell); issuing it and cancelling stay admin.
  * Warehouse sees no money: the API leaves every amount out of its answer (the fields are missing, not null), so this page then shows the
@@ -24,6 +25,8 @@ import { PaymentsCard } from '@/components/orders/PaymentsCard';
 import { PaymentScheduleCard } from '@/components/orders/PaymentScheduleCard';
 import { PaymentScheduleEditor } from '@/components/orders/PaymentScheduleEditor';
 import { PaymentTermsField } from '@/components/quoteform/PaymentTermsField';
+import { CurrencySwitchNote, useFigureSwitch, type SwitchAdapter } from '@/components/quoteform/useCurrencySwitch';
+import { CurrencySelect } from '@/components/CurrencySelect';
 import { BillOfLadingCard } from '@/components/orders/BillOfLadingCard';
 import type { PaymentStage } from '@/lib/paymentSchedule';
 import { DispatchCard } from '@/components/orders/DispatchCard';
@@ -39,7 +42,7 @@ import { canConfirmPayments, canDispatch, canIssueInvoice, canKeepBooks, canPrin
 import clsx from 'clsx';
 import { api } from '@/lib/api';
 import { date, dateTime, kgs, moneyShort, qty, waLink } from '@/lib/format';
-import type { OrderDetailT, PaymentSummary, PiRevisionT } from '@/lib/types';
+import type { Currency, OrderDetailT, PaymentSummary, PiRevisionT } from '@/lib/types';
 import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
 import { ExternalChip } from '@/components/record/ExternalOriginal';
@@ -323,23 +326,46 @@ export default function OrderDetail() {
   );
 }
 
-/** The PI draft form: the first PI before it is issued, or (`rev`) the revision being prepared of an issued PI; both save with PUT /orders/:id/pi. */
+/** The PI edit form's state: the figures as typed (text), the currency and the lines (`name` and `unit` for display only). */
+type PiForm = {
+  currency: Currency; payment_terms: string; delivery_time: string; freight: string; insurance: string; discount: string; notes: string; tolerance: string;
+  lines: { product_id: string; packing: string; quantity: string; rate: string; name: string; unit: string }[];
+};
+/** How the currency switch (useFigureSwitch) reads and writes the PI form: each line's rate by its position, freight, insurance, discount. */
+const piSwitchAdapter: SwitchAdapter<PiForm> = {
+  currency: (f) => f.currency,
+  figures: (f) => ({ ...Object.fromEntries(f.lines.map((l, i) => [`rate:${i}`, l.rate])), freight: f.freight, insurance: f.insurance, discount: f.discount }),
+  apply: (f, currency, v) => ({
+    ...f, currency, freight: v.freight ?? f.freight, insurance: v.insurance ?? f.insurance, discount: v.discount ?? f.discount,
+    lines: f.lines.map((l, i) => (v[`rate:${i}`] !== undefined ? { ...l, rate: v[`rate:${i}`]! } : l)),
+  }),
+};
+
+/**
+ * The PI draft form: the first PI before it is issued, or (`rev`) the revision being prepared of an issued PI; both save with PUT /orders/:id/pi.
+ * Currency (export PIs, owner 28 Dec 2026): a PI never issued may change it with the currency dropdown, which converts the line rates,
+ * freight, insurance and discount through POST /fx-rate/convert exactly like the quote form (useFigureSwitch); an issued PI's revision keeps
+ * the issued currency (read-only; the API refuses a change). A domestic PI is always INR.
+ */
 function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: PiRevisionT; onClose: () => void; onSaved: () => void }) {
   const p = rev ?? order.pi;
   const domestic = order.type === 'domestic';
-  const [f, setF] = useState({
+  const currencyEditable = !domestic && !rev && order.pi.state === 'draft';
+  const [f, setF] = useState<PiForm>({
+    currency: p.currency as Currency,
     // a domestic PI with no payment terms starts with JM's standard ones (owner, 27 Dec 2026); terms already there are kept as they are
     payment_terms: p.payment_terms ?? (domestic ? t.quoteForm.paymentOptionsDomestic[0] : ''), delivery_time: p.delivery_time ?? '', freight: p.freight, insurance: p.insurance, discount: p.discount, notes: p.notes ?? '', tolerance: String(p.tolerance_pct ?? order.tolerance_pct),
     lines: p.lines.map((l) => ({ product_id: l.product_id, packing: l.packing ?? '', quantity: l.quantity, rate: l.rate, name: `${l.product_name}${l.grade ? ` – ${l.grade}` : ''}`, unit: l.unit })),
   });
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const currencySwitch = useFigureSwitch(f, setF, () => setFields((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'currency'))), piSwitchAdapter);
   // the payment schedule (24 Dec 2026): undefined = leave it, null = read from the payment terms, a list = save these stages
   const [schedule, setSchedule] = useState<PaymentStage[] | null | undefined>(undefined);
   const scheduleEditor = p.payment_schedule !== undefined && hasRoute('POST', `/orders/${PROBE_ID}/pi/schedule/preview`);
   const save = useMutation({
     mutationFn: () => api.put(`/orders/${order.id}/pi`, {
-      buyer_id: order.buyer_id, type: order.type, currency: p.currency, incoterm: p.incoterm, port_loading: p.port_loading, port_discharge: p.port_discharge,
+      buyer_id: order.buyer_id, type: order.type, currency: currencyEditable ? f.currency : p.currency, incoterm: p.incoterm, port_loading: p.port_loading, port_discharge: p.port_discharge,
       payment_terms: f.payment_terms.trim() || null, delivery_time: f.delivery_time.trim() || null, validity_days: p.validity_days,
       container_count: p.container_count, container_type: p.container_type, freight: f.freight || '0', insurance: domestic ? '0' : f.insurance || '0', discount: f.discount || '0', notes: f.notes.trim() || null,
       terms: p.terms, terms_template_id: p.terms_template_id ?? null, ...(f.tolerance.trim() ? { tolerance_pct: Number(f.tolerance) } : {}),
@@ -351,8 +377,18 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
   });
   const setLine = (i: number, patch: Partial<(typeof f.lines)[number]>) => setF((x) => ({ ...x, lines: x.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) }));
   return (
-    <Sheet open onClose={onClose} title={s.editPi} wide footer={<Button className="w-full" loading={save.isPending} onClick={() => { setError(null); setFields({}); save.mutate(); }}>{s.savePi}</Button>}>
+    <Sheet open onClose={onClose} title={s.editPi} wide footer={<Button className="w-full" loading={save.isPending} disabled={currencySwitch.busy} onClick={() => { setError(null); setFields({}); save.mutate(); }}>{s.savePi}</Button>}>
       <div className="space-y-3">
+        {!domestic && (
+          <div>
+            <CurrencySelect
+              label={s.piCurrency} value={currencyEditable ? f.currency : p.currency} keep={p.currency} error={fields.currency}
+              disabled={!currencyEditable || currencySwitch.busy} hint={currencyEditable ? undefined : s.piCurrencyLocked}
+              onChange={(c) => { if (c) void currencySwitch.switchTo(c); }}
+            />
+            {currencyEditable && <CurrencySwitchNote note={currencySwitch.note} onSwitchOnly={currencySwitch.switchOnly} />}
+          </div>
+        )}
         {f.lines.map((l, i) => (
           <div key={l.product_id + i} className="space-y-1 rounded-lg border border-line p-2">
             <div className="text-sm font-semibold">{l.name}</div>

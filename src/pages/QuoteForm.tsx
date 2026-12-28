@@ -5,7 +5,8 @@
  * API: POST /quotes/calculate (live totals, key ['quote-calc', body, uids]); POST /quotes (create draft);
  * PUT /quotes/:id/draft (save draft); POST /quotes/:id/issue (issue); GET /quotes/:id (edit mode, key
  * ['quote', id]); GET /buyers, GET /products, GET /settings (pickers and defaults); price hints are loaded by
- * LineCard -> PriceHintChips (GET /products/:id/price-hints). Invalidates ['quotes'] after save and
+ * LineCard -> PriceHintChips (GET /products/:id/price-hints), and the same key pre-fills a line's rate with the product's Daily rate when
+ * a product is chosen (autoFillRate); POST /fx-rate/convert when the currency dropdown changes (useCurrencySwitch). Invalidates ['quotes'] after save and
  * ['quote', id], ['quotes'], ['dashboard'] after issue.
  * Composes: LineCard, TotalsBar (components/quoteform), SearchSelect, BuyerForm (quick-add, FR-15) and the ui
  * kit. Form state and the form <-> API conversions live in components/quoteform/model.ts.
@@ -22,6 +23,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Card, ErrorNote, Input, NumberInput, Segmented, Select, Sheet, Spinner, StatusBadge, Textarea, errorMessage, useToast } from '@/components/ui';
 import { SearchSelect, type Option } from '@/components/SearchSelect';
 import { BuyerForm } from '@/components/BuyerForm';
+import { CurrencySelect } from '@/components/CurrencySelect';
 import { LineCard } from '@/components/quoteform/LineCard';
 import { IssueSheet } from '@/components/quoteform/IssueSheet';
 import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
@@ -37,13 +39,12 @@ import {
   DEFAULT_DELIVERY_BASIS, INCOTERMS, OTHER, SHIPPING_KEYS, buildCalcInput, buildSaveBody, buyerDefaults, chargesApply, emptyForm, lineHasNoRate,
   formFromRevision, isOtherPayment, mapServerFields, newLine, paymentForType, paymentOptionsFor, shippingComplete, validateForm, type FormState, type LineState,
 } from '@/components/quoteform/model';
-import { ApiError, api } from '@/lib/api';
+import { ApiError, api, qs } from '@/lib/api';
 import { hasRoute, isLive, PROBE_ID } from '@/lib/config';
 import { money, qty } from '@/lib/format';
 import { useBuyers, useDebounced, useProducts, useSendChannels, useSettings, useTermsTemplates, useUnsavedChanges } from '@/lib/hooks';
 import { CONTAINER_TYPES } from '@/lib/types';
-import { currencyChoices, isOlderCurrency } from '@/lib/currency';
-import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, InquiryDetail, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
+import type { Buyer, CalcResult, Currency, DocumentPreview, Incoterm, InquiryDetail, PriceHints, Product, QuoteDetail, QuoteType, SendResult } from '@/lib/types';
 import { isApprovedProduct } from '@/lib/products';
 import { t } from '@/strings';
 
@@ -248,7 +249,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   // Once a quote has a number (was issued) the API refuses to change its buyer or type (409 buyer_locked,
   // type_locked)
   const locked = !!quoteId && !!detail?.quote_no; // buyer and type cannot change after first issue
-  // an older draft saved in EUR / GBP / AED may stay in it (offered as a third option); anything new is INR or USD
+  // an older draft saved in GBP / AED may stay in it (offered as an extra option); anything new is INR, USD or EUR
   const keepCurrency = detail?.revisions.find((r) => r.state === 'draft')?.currency ?? null;
 
   // ---- pickers --------------------------------------------------------------------------------
@@ -315,7 +316,8 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
     setDirty(true);
     clearErrors(clear);
   };
-  // switching INR <-> USD converts the rates, freight, insurance and discount at the saved dollar rate (the API converts; owner, 23 Dec 2026)
+  // switching between INR, USD and EUR converts the rates, freight, insurance and discount at the saved dollar / euro rate (the API converts;
+  // owner, 23 and 28 Dec 2026)
   const currencySwitch = useCurrencySwitch(form, setForm, () => { setDirty(true); clearErrors(['currency']); });
   /**
    * Applies a change to one product line.
@@ -445,11 +447,48 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
    * @param uid - the line's client id.
    * @param productId - the picked product's id.
    * Sets the product, preselects that product's FIRST packing option (or '' when it has none), turns off the
-   * "Other packing" free-text mode and clears the product/packing errors of that line.
+   * "Other packing" free-text mode and clears the product/packing errors of that line. Then pre-fills the rate (autoFillRate).
    */
   const changeProduct = (uid: string, productId: string) => {
     const p = productMap.get(productId);
     updLine(uid, { product_id: productId, packing: p?.packing_options[0] ?? '', packingOther: false }, ['product_id', 'packing']);
+    void autoFillRate(uid, productId);
+  };
+
+  /**
+   * Pre-fills a line's rate with the product's Daily rate (owner, 28 Dec 2026: "if you click on the product the prices should be fetched
+   * and pre-filled from the product"). Only when the line's rate is empty or still the one filled in earlier (`rateAuto`): a rate the user
+   * typed or picked is never replaced. Reads GET /products/:id/price-hints?buyer_id=&currency= through the same react-query key as the
+   * price chips (['price-hints', productId, buyerId, currency]) and uses its `reference` rate (for EUR the API converts the USD Daily rate).
+   * With no reference rate an earlier pre-filled rate is cleared and the rate is left empty (the chips still offer the last prices). The
+   * answer is applied only if the line still has that product, the rate was not changed meanwhile and the currency is the same.
+   * @param uid - the line's client id.
+   * @param productId - the product (grade) just chosen.
+   */
+  const autoFillRate = async (uid: string, productId: string) => {
+    const line = form.lines.find((l) => l.uid === uid);
+    if (!line || !productId || !hasRoute('GET', `/products/${PROBE_ID}/price-hints`)) return;
+    const wasAuto = !!line.rateAuto && line.rate === line.rateAuto.rate;
+    if (line.rate.trim() !== '' && !wasAuto) return;
+    const cur: Currency = form.type === 'domestic' ? 'INR' : form.currency;
+    const buyerId = form.buyer_id;
+    let hints: PriceHints;
+    try {
+      hints = await qc.fetchQuery({
+        queryKey: ['price-hints', productId, buyerId, cur],
+        queryFn: () => api.get<PriceHints>(`/products/${productId}/price-hints${qs({ buyer_id: buyerId, currency: cur })}`),
+        staleTime: 60_000,
+      });
+    } catch { return; }
+    const ref = hints.reference;
+    setForm((f) => ({
+      ...f,
+      lines: f.lines.map((l) => {
+        if (l.uid !== uid || l.product_id !== productId || l.rate !== line.rate || (f.type === 'domestic' ? 'INR' : f.currency) !== cur) return l;
+        if (!ref) return wasAuto ? { ...l, rate: '', rateAuto: undefined } : l;
+        return { ...l, rate: ref.rate, rateAuto: { rate: ref.rate, converted: !!ref.converted } };
+      }),
+    }));
   };
 
   /** "Add product" button: appends an empty line, marks the form dirty and clears the `lines` error. */
@@ -776,7 +815,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
   const needDischarge = form.incoterm === 'CIF' || form.incoterm === 'CFR';
   const termsSummary = domestic
     ? s.termsSummaryDomestic
-    : s.termsSummaryExport(form.currency, form.incoterm, needDischarge ? form.port_discharge : form.port_loading);
+    : s.termsSummaryExport(form.incoterm, needDischarge ? form.port_discharge : form.port_loading);
   // error messages for one line, looked up by form index i (keys look like `lines.2.rate`)
   const lineErr = (i: number) => ({
     product_id: errors[`lines.${i}.product_id`], packing: errors[`lines.${i}.packing`], quantity: errors[`lines.${i}.quantity`],
@@ -876,23 +915,11 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
                   <option value="">{s.termsAuto}</option>
                   {fitting.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </Select>
-                {domestic ? (
-                  <div className="md:col-span-2">
-                    <Segmented<Currency> label={s.currency} value="INR" disabled onChange={() => undefined} options={currencyChoices()} />
-                  </div>
-                ) : (
+                {!domestic && (
                   <>
-                    <div className="grid gap-3 sm:grid-cols-2 md:col-span-2 md:gap-x-4">
-                      <div>
-                        <Segmented<Currency> label={s.currency} value={form.currency} disabled={currencySwitch.busy} onChange={(v) => void currencySwitch.switchTo(v)} options={currencyChoices(keepCurrency)} />
-                        <CurrencySwitchNote note={currencySwitch.note} onSwitchOnly={currencySwitch.switchOnly} />
-                        {errors.currency ? <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.currency}</p>
-                          : isOlderCurrency(form.currency) && <p className="mt-1 text-xs text-ink-muted">{t.common.olderCurrencyHint(form.currency)}</p>}
-                      </div>
-                      <div>
-                        <Segmented<Incoterm | ''> label={s.incoterm} value={form.incoterm} onChange={(v) => upd({ incoterm: v })} options={INCOTERMS.map((x) => ({ value: x, label: x }))} />
-                        {errors.incoterm && <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.incoterm}</p>}
-                      </div>
+                    <div className="md:col-span-2">
+                      <Segmented<Incoterm | ''> label={s.incoterm} value={form.incoterm} onChange={(v) => upd({ incoterm: v })} options={INCOTERMS.map((x) => ({ value: x, label: x }))} />
+                      {errors.incoterm && <p role="alert" className="mt-1 text-xs text-danger-ink">{errors.incoterm}</p>}
                     </div>
                     <datalist id="loading-ports">{s.loadingPorts.map((p) => <option key={p} value={p} />)}</datalist>
                     <Input label={loadingLabel} optional={needDischarge || !form.incoterm} list="loading-ports" value={form.port_loading} error={errors.port_loading}
@@ -905,6 +932,16 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
             ) : (
               <p className="text-base font-medium text-forest-900 md:col-span-2">{termsSummary}</p>
             )}
+
+            {/* the currency: always shown, also while the card is folded (owner, 28 Dec 2026: "there is no way I can change the currency").
+               A change converts the typed figures through the API (useCurrencySwitch); a domestic quote is always INR. */}
+            <div>
+              <CurrencySelect
+                label={s.currency} value={currency} locked={domestic} keep={keepCurrency} disabled={currencySwitch.busy} error={errors.currency}
+                onChange={(c) => { if (c) void currencySwitch.switchTo(c); }}
+              />
+              {!domestic && <CurrencySwitchNote note={currencySwitch.note} onSwitchOnly={currencySwitch.switchOnly} />}
+            </div>
 
             <Select
               label={s.paymentTerms} value={payOther ? OTHER : form.payment_terms} error={payOther ? undefined : errors.payment_terms}
