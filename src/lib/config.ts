@@ -27,7 +27,7 @@ export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? 
 /** The calls the real API serves so far: [HTTP method or '*', path pattern]. Keep in step with docs/API.md. */
 const LIVE_ROUTES: [string, RegExp][] = [
   // deleting a record for good (administrators; owner, 28 Dec 2026)
-  ['DELETE', /^\/(quotes|orders|inquiries|samples|buyers)\/[0-9a-f]{24}\/permanent$/],
+  ['DELETE', /^\/(quotes|orders|inquiries|samples|buyers|partners|accounting\/suppliers)\/[0-9a-f]{24}\/permanent$/],
   ['POST', /^\/auth\/(login|logout|forgot|reset|password)$/],
   ['GET', /^\/me$/],
   ['*', /^\/buyers(\/[0-9a-f]{24})?(\?|$)/],

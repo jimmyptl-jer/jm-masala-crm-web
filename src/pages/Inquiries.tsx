@@ -13,6 +13,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { InquiryStatusPill } from '@/components/inquiries/InquiryStatusPill';
 import { Chips } from '@/components/today/DeskBits';
 import { Button, EmptyState, ErrorNote, PageHeader, Select, Spinner, errorMessage, useToast } from '@/components/ui';
+import { BulkDelete } from '@/components/record/BulkDelete';
 import { api } from '@/lib/api';
 import { hasRoute } from '@/lib/config';
 import { date, qty, todayIST } from '@/lib/format';
@@ -103,6 +104,7 @@ export default function Inquiries() {
   return <div className="space-y-4 sm:space-y-5">
     <PageHeader title={s.title} subtitle={s.subtitle} actions={<>
       {hasRoute('POST', '/inquiries/draft-quotes') && <Button variant="secondary" onClick={() => draftAll.mutate()} loading={draftAll.isPending}>{!draftAll.isPending && <FilePlus2 className="h-4 w-4" aria-hidden />}{s.draftAll}</Button>}
+      <BulkDelete kind="inquiry" items={sorted.map((i) => ({ id: i.id, label: i.inquiry_code, sub: [i.buyer_name, i.products.map((x) => x.product_name).join(', ')].filter(Boolean).join(' · ') }))} />
     </>} action={<Button onClick={() => navigate('/inquiries/new')}>{s.addButton}</Button>} />
 
     <section className="card overflow-hidden" aria-labelledby="inquiries-heading">

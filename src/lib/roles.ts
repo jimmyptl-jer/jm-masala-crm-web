@@ -90,6 +90,7 @@ const ROUTES: readonly Row[] = [
   // deleting a record for good: administrators only, before the wider rows of the same paths
   ['DELETE', '/quotes/:id/permanent', G.admin], ['DELETE', '/orders/:id/permanent', G.admin], ['DELETE', '/inquiries/:id/permanent', G.admin],
   ['DELETE', '/samples/:id/permanent', G.admin], ['DELETE', '/buyers/:id/permanent', G.admin],
+  ['DELETE', '/partners/:id/permanent', G.admin], ['DELETE', '/accounting/suppliers/:id/permanent', G.admin],
   ['GET', '/me', G.everyone], ['POST', '/auth/logout', G.everyone], ['POST', '/auth/password', G.everyone],
   ['GET', '/team', G.all], ['GET', '/send-channels', G.all], ['GET', '/settings', G.all],
   ['GET', '/fx-rate', G.office], ['POST', '/fx-rate/convert', G.office],

@@ -13,7 +13,10 @@ import { hasRoute, PROBE_ID } from '@/lib/config';
 import { Button, ConfirmDialog, errorMessage, useToast } from '@/components/ui';
 import { purge as p, type PurgeKind } from '@/strings/purge';
 
-const BASE: Record<PurgeKind, string> = { quote: '/quotes', order: '/orders', inquiry: '/inquiries', sample: '/samples', buyer: '/buyers' };
+/** The API path of each record type, which is also its list page. */
+export const PURGE_BASE: Record<PurgeKind, string> = {
+  quote: '/quotes', order: '/orders', inquiry: '/inquiries', sample: '/samples', buyer: '/buyers', partner: '/partners', supplier: '/accounting/suppliers',
+};
 
 /** @param kind the record type. @param id its id. @param label its number or code, for the question and the toast. @param className extra button classes. */
 export function DeleteForGood({ kind, id, label, className }: { kind: PurgeKind; id: string; label: string; className?: string }) {
@@ -21,7 +24,7 @@ export function DeleteForGood({ kind, id, label, className }: { kind: PurgeKind;
   const qc = useQueryClient();
   const nav = useNavigate();
   const toast = useToast();
-  const base = BASE[kind];
+  const base = PURGE_BASE[kind];
   const remove = useMutation({
     mutationFn: () => api.del(`${base}/${id}/permanent`),
     onSuccess: () => { setOpen(false); toast(p.done(label)); nav(base); void qc.invalidateQueries(); },

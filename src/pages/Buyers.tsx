@@ -14,6 +14,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { BuyerForm } from '@/components/BuyerForm';
 import { Chips, Tile, Tiles } from '@/components/today/DeskBits';
 import { Button, EmptyState, ErrorNote, PageHeader, Select, Sheet, Spinner, StatusBadge, useDialogFocus, useToast } from '@/components/ui';
+import { BulkDelete } from '@/components/record/BulkDelete';
 import { api } from '@/lib/api';
 import { canSell } from '@/lib/roles';
 import { useBuyerSummary, useBuyers, useDebounced, useTeam } from '@/lib/hooks';
@@ -204,7 +205,7 @@ export default function Buyers() {
   const filtering = !!(search || country || stage || product || owner || type || dueOnly || coldOnly);
 
   return <div className="space-y-4 sm:space-y-5">
-    <PageHeader title={bp.title} subtitle={bp.subtitle} action={canEdit ? <Button onClick={() => setAdding(true)}>{bp.newBuyer}</Button> : undefined} />
+    <PageHeader title={bp.title} subtitle={bp.subtitle} actions={<BulkDelete kind="buyer" items={sorted.map((b) => ({ id: b.id, label: b.buyer_code || b.company_name, sub: b.buyer_code ? b.company_name : undefined }))} />} action={canEdit ? <Button onClick={() => setAdding(true)}>{bp.newBuyer}</Button> : undefined} />
 
     <Tiles label={bp.metricsLabel}>
       <Tile label={bp.activeBuyers} value={activeBuyersQuery.isPending ? '—' : activeBuyers.length} sub={bp.activeBuyersSub(activeBuyers.filter((b) => b.type === 'export').length, activeBuyers.filter((b) => b.type === 'domestic').length)} onClick={showAll} />

@@ -28,6 +28,7 @@ import { usePartner } from '@/lib/hooks';
 import { expiryTone, type PartnerContact, type PartnerService } from '@/lib/partners';
 import { canReadBuyers, canSeeCommission, canSell } from '@/lib/roles';
 import { t } from '@/strings';
+import { DeleteForGood } from '@/components/record/DeleteForGood';
 
 const s = t.partners;
 const p = s.p;
@@ -105,6 +106,7 @@ export default function PartnerDetail() {
           {email && <a href={`mailto:${email}`} className={link}><Mail className="h-4 w-4" />{p.email}</a>}
           {canEdit && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" />{p.edit}</Button>}
           {canEdit && <Button onClick={() => setLogging(true)}><MessageSquarePlus className="h-4 w-4" />{p.logActivity}</Button>}
+          <DeleteForGood kind="partner" id={partner.id} label={partner.partner_code} />
         </div>
       </div>
       {partner.archived && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-muted px-4 py-3 text-sm text-ink-secondary"><span>{p.archived}</span>{canEdit && <Button variant="secondary" loading={busy} onClick={() => void setArchived(false)}><RotateCcw className="h-4 w-4" />{p.restore}</Button>}</div>}

@@ -26,6 +26,7 @@ import { validityLapsed } from '@/lib/chase';
 import { useBuyers, useDebounced, useProducts } from '@/lib/hooks';
 import type { Dashboard, QuoteDetail, QuoteDisplayStatus, QuoteList, QuoteListRow } from '@/lib/types';
 import { Button, EmptyState, ErrorNote, PageHeader, StatusBadge, errorMessage, useToast } from '@/components/ui';
+import { BulkDelete } from '@/components/record/BulkDelete';
 import { DuplicateSheet } from '@/components/quote/DuplicateSheet';
 import { Chips, Tile, Tiles } from '@/components/today/DeskBits';
 import { QuoteDashboardTiles } from '@/components/analytics/DashboardTiles';
@@ -281,6 +282,7 @@ export default function Quotes() {
             {hasRoute('POST', '/inquiries/draft-quotes') && <Button variant="secondary" onClick={() => draftAll.mutate()} loading={draftAll.isPending}>{!draftAll.isPending && <FilePlus2 className="h-4 w-4" aria-hidden />}{s.draftFromInquiries}</Button>}
             {canRecord && <RouterButton variant="secondary" to="/quotes/record">{t.recordExisting.quoteButton}</RouterButton>}
             {hasRoute('GET', '/quotes/export.xlsx') && <Button variant="secondary" onClick={() => void exportXlsx()} loading={exporting} disabled={exporting}>{!exporting && <Download className="h-4 w-4" aria-hidden />}{s.export}</Button>}
+            <BulkDelete kind="quote" items={rows.map((q) => ({ id: q.id, label: q.number ?? s.draftLabel, sub: [q.buyer_name, q.products].filter(Boolean).join(' · ') }))} />
           </>
         )}
         action={<RouterButton to="/quotes/new">{s.newQuotation}</RouterButton>}

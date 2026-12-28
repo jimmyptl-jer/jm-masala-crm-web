@@ -11,6 +11,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { SampleResultPill, SampleStatusPill } from '@/components/samples/SamplePills';
 import { Button, EmptyState, ErrorNote, PageHeader, Select, Spinner } from '@/components/ui';
+import { BulkDelete } from '@/components/record/BulkDelete';
 import { date } from '@/lib/format';
 import { useBuyers, useDebounced, useSamples, useTeam } from '@/lib/hooks';
 import { APPROVED_PRODUCT_NAMES } from '@/lib/products';
@@ -75,7 +76,7 @@ export default function Samples() {
 
   return <div className="space-y-5">
     <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-      <PageHeader title={s.title} subtitle={s.subtitle} action={<Button onClick={() => navigate('/samples/new')}><Plus className="h-5 w-5" />{s.add}</Button>} />
+      <PageHeader title={s.title} subtitle={s.subtitle} actions={<BulkDelete kind="sample" items={sorted.map((x) => ({ id: x.id, label: x.sample_code, sub: x.buyer_name }))} />} action={<Button onClick={() => navigate('/samples/new')}><Plus className="h-5 w-5" />{s.add}</Button>} />
       <label className="relative mb-3 block min-w-0 xl:w-[420px]"><span className="sr-only">{s.search}</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
         <input className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-3 text-sm text-ink shadow-sm placeholder:text-ink-muted focus:border-blue-300 focus:bg-white" value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} placeholder={s.search} type="search" /></label>
     </div>

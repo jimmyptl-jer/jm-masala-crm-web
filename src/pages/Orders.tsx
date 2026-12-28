@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, ErrorNote, PageHeader, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
+import { BulkDelete } from '@/components/record/BulkDelete';
 import { api } from '@/lib/api';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { date, moneyShort } from '@/lib/format';
@@ -55,10 +56,11 @@ export default function Orders() {
   return (
     <div className="space-y-4 md:space-y-5">
       <PageHeader title={o.title} subtitle={o.subtitle}
-        actions={(canRecord || hasRoute('GET', '/orders/export.xlsx')) ? <>
+        actions={<>
+          <BulkDelete kind="order" items={(orders.data?.data ?? []).map((r) => ({ id: r.id, label: r.pi_no ?? r.order_no, sub: [r.buyer_name, r.pi_no ? r.order_no : null].filter(Boolean).join(' · ') }))} />
           {canRecord && <RouterButton variant="secondary" to="/orders/record">{t.recordExisting.piButton}</RouterButton>}
           {hasRoute('GET', '/orders/export.xlsx') && <Button variant="secondary" onClick={() => void exportXlsx()} loading={exporting} disabled={exporting}>{!exporting && <Download className="h-4 w-4" aria-hidden />}{o.exportExcel}</Button>}
-        </> : undefined} />
+        </>} />
       <p className="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-secondary">{sells ? o.note : o.noteReadOnly}</p>
 
       <section className="card min-w-0 overflow-hidden" aria-labelledby="orders-heading">

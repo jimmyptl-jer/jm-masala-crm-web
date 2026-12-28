@@ -16,6 +16,7 @@ import { date as fmtDate } from '@/lib/format';
 import type { SupplierDetail as Detail, SupplierLedger } from '@/lib/purchases';
 import { canKeepBooks } from '@/lib/roles';
 import { pur } from '@/strings/purchases';
+import { DeleteForGood } from '@/components/record/DeleteForGood';
 import { SupplierSheet } from './Suppliers';
 
 const s = pur.suppliers;
@@ -43,6 +44,7 @@ export default function SupplierDetail() {
         actions={write ? <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => setEdit(true)}>{s.edit}</Button>
           <Link to={`/accounting/purchase-bills/new?supplier_id=${id}`} className="tap inline-flex h-11 items-center rounded-lg border border-paprika bg-surface px-4 text-sm font-bold text-paprika hover:bg-paprika-50">{s.newBill}</Link>
+          {x && <DeleteForGood kind="supplier" id={x.id} label={x.name} />}
           <Link to={`/accounting/supplier-payments?new=1&supplier_id=${id}`} className="tap inline-flex h-11 items-center rounded-lg bg-paprika px-4 text-sm font-bold text-white hover:bg-paprika-700">{s.newPayment}</Link>
         </div> : undefined} />
       {x && (
