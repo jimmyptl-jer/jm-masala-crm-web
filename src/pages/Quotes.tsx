@@ -35,6 +35,7 @@ import { RouterButton, usePdfFetcher } from '@/components/quote/shared';
 import { t } from '@/strings';
 import { useAuth } from '@/auth/AuthProvider';
 import { ViewedEye } from '@/components/extras/ViewedMarker';
+import { QuoteStepChip } from '@/components/quote/QuoteSteps';
 
 const s = t.quotes;
 const PAGE = 50;
@@ -378,7 +379,7 @@ export default function Quotes() {
                     <td className="px-4 py-3 text-ink-secondary">{q.products || <span className="text-ink-muted">{s.noProducts}</span>}</td>
                     <td className="num whitespace-nowrap px-4 py-3 font-bold text-ink">{moneyShort(q.grand_total, q.currency)}</td>
                     <td className="px-4 py-3"><Valid q={q} today={today} /></td>
-                    <td className="px-4 py-3"><StatusBadge status={q.status} display={q.display_status} /></td>
+                    <td className="px-4 py-3"><StatusBadge status={q.status} display={q.display_status} /><QuoteStepChip progress={q.progress} className="mt-1 block whitespace-nowrap" /></td>
                     <td className="px-2 py-2"><RowMenu q={q} /></td>
                   </tr>
                 ))}

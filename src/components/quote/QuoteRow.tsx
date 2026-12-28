@@ -2,7 +2,8 @@
  * One row (card) of the Quotes list, used by pages/Quotes.tsx. Pure display + a link: no API calls.
  * Data comes from GET /quotes (`QuoteListRow`: number, buyer, status, product names, total, follow-up).
  * Links to `/quotes/:id/edit` for never-issued drafts and to `/quotes/:id` otherwise. Follow-up dates are
- * compared with today's India date (NFR-12); totals are decimal strings formatted by `money`.
+ * compared with today's India date (NFR-12); totals are decimal strings formatted by `money`. Under the status: the step it is on,
+ * inquiry to PI ("Step 5 of 9 · Viewed", `progress` from the API; owner, 28 Dec 2026).
  */
 import clsx from 'clsx';
 import { Link } from 'react-router-dom';
@@ -11,6 +12,7 @@ import type { QuoteListRow } from '@/lib/types';
 import { StatusBadge } from '@/components/ui';
 import { t } from '@/strings';
 import { ViewedEye } from '@/components/extras/ViewedMarker';
+import { QuoteStepChip } from '@/components/quote/QuoteSteps';
 
 /**
  * One quote as a tappable card in the Quotes list.
@@ -52,7 +54,10 @@ export function QuoteRow({ q }: { q: QuoteListRow }) {
           </div>
           <div className="break-words text-base text-ink">{q.buyer_name}</div>
         </div>
-        <StatusBadge status={q.status} display={q.display_status} />
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <StatusBadge status={q.status} display={q.display_status} />
+          <QuoteStepChip progress={q.progress} />
+        </span>
       </div>
       <div className="mt-1 break-words text-sm text-ink-muted">{q.products || t.quotes.noProducts}</div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

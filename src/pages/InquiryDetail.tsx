@@ -3,16 +3,20 @@
  * and the quotations made from it, with buttons to edit, archive / restore and create a quotation. API: GET /inquiries/:id (key
  * ['inquiry', id]), PATCH /inquiries/:id (archive / restore); every change invalidates ['inquiries']. "Draft quote at today's rates":
  * POST /inquiries/:id/draft-quote (the API matches the products and fills the rates from the Daily rates), then the draft opens for checking.
+ * "Write e-mail" (owner, 28 Dec 2026): a free-form e-mail to the buyer linked to this inquiry (components/emails/EmailComposeSheet.tsx,
+ * POST /emails with `inquiry_id`); the buyer's address comes from GET /buyers/:id (key ['buyer', id], the same as the Buyer page).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ChevronLeft, FilePlus2, Pencil, RotateCcw, Sparkles } from 'lucide-react';
+import { Archive, ChevronLeft, FilePlus2, MailPlus, Pencil, RotateCcw, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { InquiryStatusPill } from '@/components/inquiries/InquiryStatusPill';
 import { Button, ErrorNote, PageHeader, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
 import { api } from '@/lib/api';
 import { date, moneyShort } from '@/lib/format';
 import { hasRoute, PROBE_ID } from '@/lib/config';
-import type { InquiryDetail as InquiryDetailData, PrefillLine, QuoteDetail } from '@/lib/types';
+import type { BuyerDetail as BuyerDetailData, InquiryDetail as InquiryDetailData, PrefillLine, QuoteDetail } from '@/lib/types';
 import { t } from '@/strings';
 
 const s = t.inquiries;
@@ -26,6 +30,12 @@ export default function InquiryDetail() {
   const toast = useToast();
   const query = useQuery({ queryKey: ['inquiry', id], queryFn: () => api.get<InquiryDetailData>(`/inquiries/${id}`), enabled: !!id });
   const navigate = useNavigate();
+  const [writing, setWriting] = useState(false);
+  // the buyer's e-mail address for Write e-mail (only where the role may write e-mails and read the buyer)
+  const crmMail = hasRoute('POST', '/emails') && hasRoute('GET', `/buyers/${PROBE_ID}`);
+  const buyerId = query.data?.buyer_id;
+  const buyer = useQuery({ queryKey: ['buyer', buyerId], queryFn: () => api.get<BuyerDetailData>(`/buyers/${buyerId}`), enabled: crmMail && !!buyerId });
+  const mail = buyer.data?.email?.trim() || null;
   // a draft with today's Daily rates filled in; lines the API could not price are listed in the toast and the quote's history
   const prefill = useMutation({
     mutationFn: () => api.post<QuoteDetail & { prefill: PrefillLine[] }>(`/inquiries/${id}/draft-quote`, {}),
@@ -57,8 +67,10 @@ export default function InquiryDetail() {
         {hasRoute('POST', `/inquiries/${PROBE_ID}/draft-quote`) && !i.archived && (
           <Button variant="secondary" loading={prefill.isPending} onClick={() => prefill.mutate()}><Sparkles className="h-4 w-4" aria-hidden />{t.approvals.draftFromInquiry}</Button>
         )}
+        {crmMail && mail && !i.archived && <Button variant="secondary" onClick={() => setWriting(true)}><MailPlus className="h-4 w-4" aria-hidden />{t.quoteDetail.writeEmail}</Button>}
         <Link to={quoteLink} className="tap inline-flex items-center gap-2 rounded-lg bg-paprika px-4 text-sm font-semibold text-white hover:bg-paprika-700"><FilePlus2 className="h-4 w-4" />{d.createQuote}</Link>
       </div>} />
+      {crmMail && mail && <EmailComposeSheet open={writing} onClose={() => setWriting(false)} buyerId={i.buyer_id} buyerName={i.buyer_name} to={mail} inquiryId={i.id} />}
       {i.archived && <p className="rounded-xl border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{d.archivedNote}</p>}
       {archive.isError && <ErrorNote error={archive.error} />}
 

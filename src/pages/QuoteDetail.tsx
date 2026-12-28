@@ -15,7 +15,7 @@
  */
 import clsx from 'clsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Download, MessageCircle, MoreHorizontal, NotebookPen, Pencil, Phone, Printer, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Copy, Download, Mail, MailPlus, MessageCircle, MoreHorizontal, NotebookPen, Pencil, Phone, Printer, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
@@ -44,6 +44,9 @@ import { AttachmentsCard } from '@/components/extras/AttachmentsCard';
 import { ViewedLine } from '@/components/extras/ViewedMarker';
 import { RevisionCompare } from '@/components/quote/RevisionCompare';
 import { MinMarginNote } from '@/components/quote/MinMarginNote';
+import { QuoteSteps } from '@/components/quote/QuoteSteps';
+import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
+import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
 
 /**
  * Which bottom sheet / dialog is open on the detail screen. Only ONE can be open at a time because they all
@@ -51,7 +54,7 @@ import { MinMarginNote } from '@/components/quote/MinMarginNote';
  * 'share' = Share; 'log' = Log activity; 'more' = the phone-only "More" menu; 'followup' = Change follow-up
  * date; 'delete' = confirm delete draft; 'discard' = confirm discarding the open revision draft (R1, R2 ...).
  */
-type Sheets = 'none' | 'status' | 'duplicate' | 'share' | 'log' | 'more' | 'followup' | 'delete' | 'discard';
+type Sheets = 'none' | 'status' | 'duplicate' | 'share' | 'log' | 'more' | 'followup' | 'delete' | 'discard' | 'email' | 'write';
 
 /**
  * Quote detail screen (route `/quotes/:id`): loads one quote and hands it to `Detail` for display.
@@ -112,13 +115,16 @@ function lostText(reason: string): string {
  *     (link to `/buyers/:id`), lost reason (Lost only), valid-until date, next follow-up date with a Change
  *     button (Sent/Negotiating only; red "overdue" when the date is before today in India), "created by", and
  *     any `warnings` the API returned (e.g. a provisional GST split).
+ *  1b. The progress strip, inquiry to PI (components/quote/QuoteSteps.tsx; the steps come from the API, owner 28 Dec 2026).
  *  2. Never issued (draft): a card with "Edit draft" (-> `/quotes/:id/edit`) and "Delete draft" buttons.
- *  3. Issued: an action row: "Continue editing" + "Cancel edit" (an edit is open) or "Edit"; "Change status";
- *     "Share"; and, on desktop, "Download PDF" and "Duplicate" (on phones those two are in the "More" sheet).
+ *  3. Issued: an action row: "Continue editing" + "Cancel edit" (an edit is open) or "Edit"; "Email quotation" (the editable
+ *     composer with the PDF, DocumentEmailSheet; a whole row on phones); "Change status"; "Share"; and, on desktop, "Write e-mail"
+ *     (a free-form e-mail to the buyer linked to this quote, EmailComposeSheet), "Print / PDF" and "Duplicate" (on phones those
+ *     are in the "More" sheet).
  *  4. Edit history (only when there is more than one version), the selected version's RevisionView, and
  *     its PdfPanel (issued quotes only).
  *  5. ActivityTimeline with a "Log activity" button.
- *  6. Sheets (modal bottom drawers): StatusSheet, DuplicateSheet, LogActivitySheet, ShareSheet, More,
+ *  6. Sheets (modal bottom drawers): StatusSheet, DuplicateSheet, LogActivitySheet, ShareSheet, the two e-mail sheets, More,
  *     Change follow-up and Delete draft.
  *
  * Actions -> API:
@@ -172,6 +178,9 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
     remove: hasRoute('DELETE', `/quotes/${PROBE_ID}`),
     discard: hasRoute('DELETE', `/quotes/${PROBE_ID}/draft`),
     submit: hasRoute('POST', `/quotes/${PROBE_ID}/submit`),
+    // e-mail the quotation with its PDF (the editable composer), and a free-form e-mail to the buyer linked to this quote (owner, 28 Dec 2026)
+    email: hasRoute('POST', `/quotes/${PROBE_ID}/revisions/0/send`),
+    write: hasRoute('POST', '/emails') && !!quote.buyer.email?.trim(),
   };
   // no quote number yet = still the very first draft (never issued): edit/delete only, nothing to share
   const neverIssued = quote.quote_no === null;
@@ -358,6 +367,9 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
         <MinMarginNote quoteId={quote.id} className="mt-3" />
       </Card>
 
+      {/* how far it has got, inquiry to PI (worked out by the API) */}
+      <QuoteSteps steps={quote.progress} />
+
       {/* never issued: draft actions */}
       {neverIssued && (
         <Card className="space-y-3 border-gold-500 p-4">
@@ -416,8 +428,11 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           ) : canRevise ? (
             <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}><Pencil className="h-4 w-4" aria-hidden />{rv.edit}</Button>
           ) : null}
+          {/* the quotation by e-mail, in plain sight (the same composer as Share > Email): a whole row on phones */}
+          {can.email && <Button variant="secondary" className="col-span-3 md:col-auto" onClick={() => setSheet('email')} disabled={!pdfOk}><Mail className="h-4 w-4" aria-hidden />{d.emailQuote}</Button>}
           {can.status && <Button variant="secondary" onClick={() => setSheet('status')}>{d.changeStatus}</Button>}
           <Button variant="secondary" onClick={() => setSheet('share')} disabled={!pdfOk}><Share2 className="h-4 w-4" aria-hidden />{d.share}</Button>
+          {can.write && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setSheet('write')}><MailPlus className="h-4 w-4" aria-hidden />{d.writeEmail}</Button>}
           {/* print / PDF: the shared print preview (colour or B&W letterhead, copies, or the pre-printed letterhead paper) */}
           <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setPrinting(true)} disabled={!pdfOk}>
             <Printer className="h-4 w-4" aria-hidden />{pp.open}
@@ -472,8 +487,21 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
             <Download className="h-4 w-4" aria-hidden />{d.downloadPdf}
           </Button>
           {can.duplicate && <Button variant="secondary" className="w-full" onClick={() => setSheet('duplicate')}><Copy className="h-4 w-4" aria-hidden />{d.duplicate}</Button>}
+          {can.write && <Button variant="secondary" className="w-full" onClick={() => setSheet('write')}><MailPlus className="h-4 w-4" aria-hidden />{d.writeEmail}</Button>}
         </div>
       </Sheet>
+
+      {selected && issuedSelected && can.email && (
+        <DocumentEmailSheet
+          open={sheet === 'email'} onClose={close} title={selected.number ?? label}
+          draftPath={`/quotes/${quote.id}/revisions/${selected.revision}/email`} sendPath={`/quotes/${quote.id}/revisions/${selected.revision}/send`} extra={{ channel: 'email' }}
+          onSent={() => { invalidate(quote.id); close(); }}
+        />
+      )}
+      {can.write && (
+        <EmailComposeSheet open={sheet === 'write'} onClose={close} buyerId={quote.buyer_id} buyerName={quote.buyer.company_name} to={quote.buyer.email!.trim()}
+          quoteId={quote.id} subject={quote.number ? d.writeEmailSubject(quote.number) : ''} />
+      )}
 
       <Sheet
         open={sheet === 'followup'} onClose={close} title={d.followupTitle}

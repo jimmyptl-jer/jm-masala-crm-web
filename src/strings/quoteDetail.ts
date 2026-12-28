@@ -48,6 +48,17 @@ export const quoteDetail = {
   duplicate: 'Duplicate',
   downloadPdf: 'Download PDF',
   share: 'Share',
+  /** the e-mail buttons of an issued quote (owner, 28 Dec 2026): the quotation with its PDF, and a free-form e-mail to the buyer */
+  emailQuote: 'Email quotation',
+  writeEmail: 'Write e-mail',
+  writeEmailSubject: (n: string) => `Quotation ${n}`,
+  /** the progress strip, inquiry to PI */
+  steps: {
+    label: 'Quote progress',
+    inquiry: 'Inquiry', draft: 'Draft', approval: 'Approval', issued: 'Issued', sent: 'Sent', viewed: 'Viewed', negotiating: 'Negotiating', won: 'Won', pi: 'PI raised', lost: 'Lost', expired: 'Expired',
+    done: 'done', now: 'next to happen', next: 'not yet', stopped: 'ended here',
+    position: (n: number, of: number) => `Step ${n} of ${of}`,
+  },
   more: 'More',
   moreTitle: 'More actions',
   fromInquiry: 'From inquiry',

@@ -319,8 +319,15 @@ export interface PriceHints {
 /** How often the buyer opened a quote revision's signed link (link previews and the CRM's own opens left out; jm-masala-crm-api link-views.service.ts). */
 export interface LinkViews { first_at: string; last_at: string; count: number }
 
+/** A step of a quote's progress, inquiry to PI (the API's services/quote-progress.ts; owner, 28 Dec 2026). */
+export type QuoteStepKey = 'inquiry' | 'draft' | 'approval' | 'issued' | 'sent' | 'viewed' | 'negotiating' | 'won' | 'pi' | 'lost' | 'expired';
+/** done; now = the next step to happen; next; stopped = where a Lost or Expired quote ended. `at`: when it happened (ISO), when known. */
+export interface QuoteStep { key: QuoteStepKey; state: 'done' | 'now' | 'next' | 'stopped'; at: string | null }
+
 export interface QuoteListRow {
   id: string;
+  /** How far it has got: the step it is on, its number and the count of steps (absent from older API answers). */
+  progress?: { now: QuoteStepKey; step: number; of: number };
   /** "Viewed": when the buyer first opened the signed link of the current revision (ISO) and the open count; null when never opened (API since 23 Dec 2026). */
   viewed_at?: string | null;
   views?: LinkViews | null;
@@ -529,6 +536,8 @@ export interface DocCorrection { id: string; revision?: number; number: string |
 
 export interface QuoteDetail {
   id: string;
+  /** The steps from inquiry to PI, worked out by the API from the quote's own record (absent from older API answers and sample data). */
+  progress?: QuoteStep[];
   /** "Viewed": when the buyer first opened the signed link of the current revision (ISO) and the open count; null when never opened (API since 23 Dec 2026). */
   viewed_at?: string | null;
   views?: LinkViews | null;
