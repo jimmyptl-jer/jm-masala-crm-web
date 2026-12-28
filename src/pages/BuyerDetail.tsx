@@ -1,5 +1,7 @@
 /**
- * Buyer profile screen (route /buyers/:id): contact shortcuts, details, the buyer's quotes and their
+ * Buyer profile screen (route /buyers/:id), laid out like the PI deal page (owner, 28 Dec 2026: "same UI for the buyer page too"): the
+ * header (phones a paprika card with WhatsApp / Call), the stage strip (Prospect → Qualified buyer → Active opportunity → Customer),
+ * the actions, the figures, then the quotes, inquiries, samples, orders and
  * activity timeline.
  * API: GET /buyers/:id (react-query key ['buyer', id]); PATCH /buyers/:id { archived } for archive/restore
  * (invalidates ['buyer', id] and ['buyers']); editing is done by BuyerForm (PATCH /buyers/:id).
@@ -15,7 +17,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { BookText, ChevronLeft, ChevronRight, FileText, Mail, MessageCircle, NotebookPen, Phone, Plus } from 'lucide-react';
+import { BookText, ChevronLeft, ChevronRight, FileText, Mail, NotebookPen, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -28,10 +30,14 @@ import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
 import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
 import { hasRoute, PROBE_ID } from '@/lib/config';
 import { StagePill } from '@/components/buyers/StagePill';
+import { ACTIVITY_ICON } from '@/components/quote/shared';
+import { DealHeader, contactPills } from '@/components/record/DealHeader';
+import { StepStrip, type Step } from '@/components/record/StepStrip';
+import { stageGroup } from '@/lib/crm';
 import { Tile, Tiles } from '@/components/today/DeskBits';
 import { Button, Card, EmptyState, ErrorNote, Input, Sheet, Spinner, StatusBadge, useToast } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { date, dateTime, digits, moneyShort, todayIST, waLink } from '@/lib/format';
+import { date, dateTime, digits, moneyShort, todayIST } from '@/lib/format';
 import { canPrintStatement, canReadBooks, canSell } from '@/lib/roles';
 import { rcv } from '@/strings/receivables';
 import type { Buyer, BuyerDetail as BuyerDetailData, QuoteListRow } from '@/lib/types';
@@ -41,6 +47,21 @@ import { t } from '@/strings';
 const s = t.buyers;
 // Shorthand for the buyer form strings (reused as labels for the details list).
 const f = t.buyerForm;
+// the cards of the right column and the activity, in the PI deal page's style (owner, 28 Dec 2026)
+const card = 'p-4 md:px-5 md:py-[18px]';
+
+/**
+ * The buyer's strip (owner, 28 Dec 2026: "same UI for the buyer page too"): the stage groups Prospect → Qualified buyer → Active
+ * opportunity → Customer (lib/crm.ts stageGroup); the group the buyer is in and those before it are done, the next one is "now". A Lost
+ * buyer shows the groups not reached and ends at Lost. The exact stage is the pill in the header.
+ */
+function buyerSteps(stage: Parameters<typeof stageGroup>[0]): Step[] {
+  const order = ['prospect', 'qualified', 'opportunity', 'customer'] as const;
+  const g = stageGroup(stage);
+  if (g === 'lost') return [...order.map((k) => ({ key: k, state: 'next' as const, at: null })), { key: 'lost', state: 'stopped', at: null }];
+  const at = order.indexOf(g);
+  return order.map((k, i) => ({ key: k, state: i <= at ? 'done' : i === at + 1 ? 'now' : 'next', at: null }));
+}
 
 /**
  * Call / WhatsApp / Email button. A real link when there is a value, otherwise a greyed-out disabled button
@@ -213,29 +234,24 @@ export default function BuyerDetail() {
   const subtitle = [b.buyer_code, t.common.type[b.type], [b.city, b.type === 'export' ? b.country : b.state].filter(Boolean).join(', '), b.gstin && `GSTIN ${b.gstin}`].filter(Boolean).join(' · ');
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <div>
-        {back}
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <h1 className="break-words text-2xl font-black leading-8 tracking-tight text-ink">{b.company_name}</h1>
-              <StagePill stage={b.stage} />
-              {b.marketing_opt_out && <span className="inline-block rounded-full bg-danger-bg px-2.5 py-0.5 text-xs font-bold text-danger-ink">{t.crm.optedOutBadge}</span>}
-              {b.archived && <span className="inline-block rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-bold text-ink-secondary">{s.archivedBadge}</span>}
-            </div>
-            <p className="mt-1 break-words text-sm text-ink-muted">{subtitle}</p>
-            {b.contact_name && <p className="mt-0.5 break-words text-base text-ink-secondary">{b.contact_name}</p>}
-          </div>
-        </div>
-      </div>
+    <div className="space-y-4 md:space-y-5">
+      {/* the header of the PI deal page (owner, 28 Dec 2026): phones a paprika card with WhatsApp / Call; desktop the paprika "← Buyers"
+          link, the big title, the stage and the actions */}
+      <DealHeader back={{ to: '/buyers', label: s.back }} title={b.company_name}
+        subline={[subtitle, b.contact_name].filter(Boolean).join(' · ')}
+        badges={<>
+          <StagePill stage={b.stage} />
+          {b.marketing_opt_out && <span className="inline-block rounded-full bg-danger-bg px-2.5 py-0.5 text-xs font-bold text-danger-ink">{t.crm.optedOutBadge}</span>}
+          {b.archived && <span className="inline-block rounded-full bg-surface-muted px-2.5 py-0.5 text-xs font-bold text-ink-secondary">{s.archivedBadge}</span>}
+        </>}
+        contact={contactPills(digits(wa) ? wa : null, phone)} />
+      <StepStrip steps={buyerSteps(b.stage)} labels={t.crm.groups} label={s.stripLabel} />
 
       {b.archived && <p className="rounded-lg border border-line bg-surface-muted p-3 text-base text-ink-secondary">{s.archivedNote}</p>}
 
-      {/* the actions: contact the buyer, log a contact, start an inquiry or a quote (both forms read ?buyer=<id> and pre-select this buyer) */}
+      {/* the actions: e-mail, log a contact, the ledger and statement, start an inquiry or a quote (both forms read ?buyer=<id> and pre-select
+          this buyer); WhatsApp and Call are in the header */}
       <div className="flex flex-wrap gap-2" role="group" aria-label={s.actionsLabel}>
-        <ContactButton href={digits(wa) ? waLink(wa) : null} icon={<MessageCircle className="h-4 w-4" aria-hidden />} label={s.whatsapp} missing={s.noWhatsapp} external />
-        <ContactButton href={phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : null} icon={<Phone className="h-4 w-4" aria-hidden />} label={s.call} missing={s.noPhone} />
         <ContactButton href={mail ? `mailto:${mail}` : null} icon={<Mail className="h-4 w-4" aria-hidden />} label={s.email} missing={s.noEmail} onClick={crmMail && mail && !b.archived ? () => setComposing(true) : undefined} />
         {logOn && !b.archived && <ContactButton href="#log" icon={<NotebookPen className="h-4 w-4" aria-hidden />} label={s.logActivity} missing="" onClick={() => setLogging(true)} />}
         {/* the buyer's ledger from the books (23 Dec 2026): the roles that read the books */}
@@ -271,11 +287,11 @@ export default function BuyerDetail() {
         <Tile label={s.tileNext} value={b.next_followup ? date(b.next_followup) : '—'} sub={b.next_followup ? (nextOverdue ? s.tileNextOverdue : b.next_action ?? '') : s.tileNextNone} subTone={nextOverdue ? 'danger' : undefined} />
       </Tiles>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-start">
-        <div className="min-w-0 space-y-4">
+      <div className="grid items-start gap-4 md:gap-[18px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-4 md:space-y-[18px]">
           <Card>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
-              <h2 className="text-[17px] font-bold leading-6 text-ink">{s.quotesTitle}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 md:px-[22px] md:pt-5">
+              <h2 className="text-base font-bold text-ink md:text-[17px]">{s.quotesTitle}</h2>
               {canEdit && <Link to={`/quotes/new?buyer=${b.id}`} className="tap inline-flex items-center gap-1 rounded-lg px-2 text-sm font-bold text-paprika hover:bg-surface-hover"><Plus className="h-4 w-4" aria-hidden />{t.quotes.newQuote}</Link>}
             </div>
             {quotes.length === 0 ? <EmptyState title={s.noQuotes} /> : <ul className="mt-2 divide-y divide-line pb-2">{quotes.map((q) => <QuoteRow key={q.id} q={q} link={canEdit} />)}</ul>}
@@ -287,19 +303,18 @@ export default function BuyerDetail() {
 
           <BuyerOrders buyerId={b.id} />
 
-          <Card className="p-4">
-            <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{s.activityTitle}</h2>
-            {activities.length === 0 ? <p className="text-base text-ink-muted">{s.noActivity}</p> : (
-              <ol className="space-y-3">
+          <Card className={card}>
+            <h2 className="mb-2.5 text-base font-bold text-ink">{s.activityTitle}</h2>
+            {activities.length === 0 ? <p className="text-sm text-ink-muted">{s.noActivity}</p> : (
+              <ol className="space-y-1">
                 {activities.map((a) => (
-                  <li key={a.id} className="border-l-2 border-paprika pl-3">
-                    <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
-                      <span className="font-bold text-ink">{t.common.activityKind[a.kind]}</span>
-                      <span>{dateTime(a.happened_at)}</span>
-                      {a.user_name && <span>{s.by} {a.user_name}</span>}
-                      {a.quote_id && a.quote_no && (canEdit ? <Link to={`/quotes/${a.quote_id}`} className="font-bold text-paprika underline">{a.quote_no}</Link> : <span className="font-bold text-ink">{a.quote_no}</span>)}
+                  <li key={a.id} className="flex items-start gap-2.5 py-1.5">
+                    <span className="mt-0.5 grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-paprika text-onpaprika [&>svg]:h-3 [&>svg]:w-3" aria-hidden>{ACTIVITY_ICON[a.kind]}</span>
+                    <div className="min-w-0 text-[13.5px]">
+                      <div className="font-bold text-ink">{t.common.activityKind[a.kind]}{a.quote_id && a.quote_no && <> · {canEdit ? <Link to={`/quotes/${a.quote_id}`} className="text-paprika hover:underline">{a.quote_no}</Link> : a.quote_no}</>}</div>
+                      {a.body && <p className="whitespace-pre-line break-words text-ink">{a.body}</p>}
+                      <div className="mt-0.5 text-xs text-ink-muted">{dateTime(a.happened_at)}{a.user_name ? ` · ${s.by} ${a.user_name}` : ''}</div>
                     </div>
-                    {a.body && <p className="mt-0.5 whitespace-pre-line break-words text-base text-ink">{a.body}</p>}
                   </li>
                 ))}
               </ol>
@@ -307,9 +322,9 @@ export default function BuyerDetail() {
           </Card>
         </div>
 
-        <div className="min-w-0 space-y-4">
-          <Card className="p-4">
-            <h2 className="mb-3 text-[17px] font-bold leading-6 text-ink">{s.details}</h2>
+        <div className="min-w-0 space-y-4 md:space-y-[18px]">
+          <Card className={card}>
+            <h2 className="mb-2 text-base font-bold text-ink">{s.details}</h2>
             <dl className="divide-y divide-line-soft">
               <Fact label={f.address} value={location} />
               {b.type === 'export' ? (

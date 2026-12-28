@@ -10,13 +10,13 @@
 import clsx from 'clsx';
 import type { QuoteStep, QuoteStepKey } from '@/lib/types';
 import { t } from '@/strings';
-import { StepStrip } from '@/components/record/StepStrip';
+import { StepStrip, type StepLink } from '@/components/record/StepStrip';
 
 const s = t.quoteDetail.steps;
 
 /** @param props.steps — QuoteDetail.progress, in order (drawn by the shared StepStrip, components/record/StepStrip.tsx). */
-export function QuoteSteps({ steps }: { steps?: QuoteStep[] }) {
-  return <StepStrip steps={steps} labels={s} label={s.label} />;
+export function QuoteSteps({ steps, links }: { steps?: QuoteStep[]; links?: Partial<Record<QuoteStepKey, StepLink[]>> }) {
+  return <StepStrip steps={steps} labels={s} label={s.label} links={links} />;
 }
 
 /** The short form for a list row: "Step 5 of 9 · Viewed". @param props.progress — QuoteListRow.progress; nothing when absent. */

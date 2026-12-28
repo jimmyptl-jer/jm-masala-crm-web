@@ -318,6 +318,12 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
     quote.buyer.phone && <a key="call" href={`tel:+${digits(quote.buyer.phone)}`} className={pill}><Phone className="h-4 w-4" aria-hidden />{d.call}</a>,
   ].filter(Boolean);
   const card = 'p-4 md:px-5 md:py-[18px]';
+  // the strip's steps open their records (owner, 28 Dec 2026): Inquiry its inquiry, Won and PI raised the order with its PI
+  const orderLink = quote.order && hasRoute('GET', `/orders/${PROBE_ID}`) ? [{ label: quote.order.pi_no ?? quote.order.order_no, to: `/orders/${quote.order.id}` }] : undefined;
+  const stepLinks = {
+    ...(quote.inquiry_id && hasRoute('GET', `/inquiries/${PROBE_ID}`) ? { inquiry: [{ label: d.openInquiry, to: `/inquiries/${quote.inquiry_id}` }] } : {}),
+    ...(orderLink ? { won: orderLink, pi: orderLink } : {}),
+  };
   const row = 'flex justify-between gap-3 border-t border-line-soft py-[7px]';
 
   return (
@@ -350,7 +356,7 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
       </div>
 
       {/* how far it has got, inquiry to PI, ending Won, Lost or Expired (worked out by the API) */}
-      <QuoteSteps steps={quote.progress} />
+      <QuoteSteps steps={quote.progress} links={stepLinks} />
 
       {quote.warnings && quote.warnings.length > 0 && (
         <div role="status" className="rounded-lg bg-warning-bg p-3 text-sm text-warning-ink">

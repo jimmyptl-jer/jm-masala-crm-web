@@ -72,6 +72,14 @@ export default function InquiryDetail() {
   if (query.isError) return <ErrorNote error={query.error} onRetry={() => void query.refetch()} />;
   const i = query.data;
   const quoteLink = `/quotes/new?buyer=${i.buyer_id}&inquiry=${i.id}`;
+  // the strip's steps open their records (owner, 28 Dec 2026): Quoted every quotation from it, Won the won ones, PI raised the orders' PIs
+  const asLink = (q: InquiryDetailData['quotes'][number]) => ({ label: q.number ?? q.quote_no ?? t.quoteDetail.draftNumber, to: `/quotes/${q.id}` });
+  const won = i.quotes.filter((q) => q.status === 'won' || (i.orders ?? []).some((o) => o.quote_id === q.id));
+  const stepLinks = {
+    quoted: i.quotes.map(asLink),
+    won: won.map(asLink),
+    ...(hasRoute('GET', `/orders/${PROBE_ID}`) ? { pi: (i.orders ?? []).map((o) => ({ label: o.pi_no ?? o.order_no, to: `/orders/${o.id}` })) } : {}),
+  };
   const title = <><Link to={`/buyers/${i.buyer_id}`} className="hover:underline">{i.buyer_name}</Link> <span className="font-normal opacity-80">· {i.inquiry_code}</span></>;
   const subline = [i.destination_country, `${d.received} ${date(i.inquiry_date)}`, d.productsCount(i.products.length)].filter(Boolean).join(' · ');
   const actions = (
@@ -90,7 +98,7 @@ export default function InquiryDetail() {
     <div className="space-y-4 md:space-y-5">
       <DealHeader back={{ to: '/inquiries', label: d.back }} title={title} subline={subline} badges={<InquiryStatusPill status={i.status} />}
         contact={contactPills(buyer.data?.whatsapp, buyer.data?.phone)} />
-      <StepStrip steps={i.progress} labels={d.steps} label={d.steps.label} />
+      <StepStrip steps={i.progress} labels={d.steps} label={d.steps.label} links={stepLinks} />
       {i.archived && <p className="rounded-xl border border-line bg-surface-muted px-4 py-3 text-sm text-ink-muted">{d.archivedNote}</p>}
       {archive.isError && <ErrorNote error={archive.error} />}
 

@@ -18,6 +18,7 @@ export const buyers = {
   noMatch: 'No buyers match your search',
   quoteCount: (n: number) => (n === 1 ? '1 quote' : `${n} quotes`),
   // detail
+  stripLabel: 'Buyer stage',
   back: 'All buyers',
   notFound: 'This buyer could not be found.',
   contact: 'Contact',

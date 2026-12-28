@@ -147,7 +147,7 @@ export default function OrderDetail() {
         <div className="flex flex-wrap gap-2">{contact}{actions}</div>
       </div>
 
-      <StageStrip status={o.status} issued={!draft} pay={o.payments?.summary} showPay={seeMoney} />
+      <StageStrip status={o.status} issued={!draft} pay={o.payments?.summary} showPay={seeMoney} quoteTo={quoteLink && o.quote_id ? `/quotes/${o.quote_id}` : undefined} quoteNo={o.quote_number || undefined} />
 
       <div className="grid items-start gap-4 md:gap-[18px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-4 md:space-y-[18px]">
@@ -427,7 +427,7 @@ function EditPi({ order, rev, onClose, onSaved }: { order: OrderDetailT; rev?: P
  * muted); on a phone thin bars with the stage names under them (PhoneDeal). Payment comes from the API's summary; without `showPay`
  * (warehouse, which sees no payments) the Payment stage is left out.
  */
-function StageStrip({ status, issued, pay, showPay }: { status: string; issued: boolean; pay?: PaymentSummary; showPay: boolean }) {
+function StageStrip({ status, issued, pay, showPay, quoteTo, quoteNo }: { status: string; issued: boolean; pay?: PaymentSummary; showPay: boolean; quoteTo?: string; quoteNo?: string }) {
   const paid = pay ? pay.status === 'paid' || pay.status === 'overpaid' : false;
   const shipped = status === 'shipped' || status === 'closed';
   const all: { label: string; state: 'done' | 'now' | 'next'; pay?: true }[] = status === 'cancelled' ? [] : [
@@ -446,7 +446,11 @@ function StageStrip({ status, issued, pay, showPay }: { status: string; issued: 
         {steps.map((st) => (
           <li key={st.label} className={clsx('flex min-h-10 items-center justify-center gap-1 rounded-md px-1 py-2 leading-tight',
             st.state === 'done' ? 'bg-paprika text-onpaprika' : st.state === 'now' ? 'bg-harvest-100 text-harvest-700 ring-[1.5px] ring-inset ring-harvest' : 'bg-surface-muted text-ink-muted')}>
-            <span className="break-words">{st.label}</span>{st.state === 'done' && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}<span className="sr-only"> ({g[st.state]})</span>
+            {/* the Quote step opens the quotation (owner, 28 Dec 2026: the strip's steps are clickable) */}
+            {st.label === g.quote && quoteTo
+              ? <Link to={quoteTo} title={quoteNo} className="inline-flex items-center gap-1 underline underline-offset-2 hover:opacity-80"><span className="break-words">{st.label}{quoteNo ? ` ${quoteNo}` : ''}</span><Check className="h-3.5 w-3.5 shrink-0" aria-hidden /></Link>
+              : <><span className="break-words">{st.label}</span>{st.state === 'done' && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}</>}
+            <span className="sr-only"> ({g[st.state]})</span>
           </li>
         ))}
       </ol>
@@ -455,7 +459,9 @@ function StageStrip({ status, issued, pay, showPay }: { status: string; issued: 
           {steps.map((st) => (
             <li key={st.label} className="min-w-0">
               <span className={clsx('block h-1.5 rounded-full', st.state === 'done' ? 'bg-paprika' : st.state === 'now' ? 'bg-harvest' : 'bg-line')} aria-hidden />
-              <span className={clsx('mt-1.5 block break-words text-center text-[11px] leading-tight', st.state === 'now' ? 'font-bold text-harvest-700' : 'text-ink-muted')}>{st.label}<span className="sr-only"> ({g[st.state]})</span></span>
+              {st.label === g.quote && quoteTo
+                ? <Link to={quoteTo} className="mt-1.5 block break-words py-1 text-center text-[11px] font-semibold leading-tight text-paprika underline">{st.label}</Link>
+                : <span className={clsx('mt-1.5 block break-words text-center text-[11px] leading-tight', st.state === 'now' ? 'font-bold text-harvest-700' : 'text-ink-muted')}>{st.label}<span className="sr-only"> ({g[st.state]})</span></span>}
             </li>
           ))}
         </ol>

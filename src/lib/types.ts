@@ -1161,6 +1161,8 @@ export interface InquiryDetail extends Inquiry {
   quotes: QuoteListRow[]; assigned_name: string | null;
   /** The strip on the inquiry page, received to PI, worked out by the API (28 Dec 2026; absent from older answers). */
   progress?: { key: 'received' | 'reviewing' | 'quoted' | 'won' | 'pi' | 'lost'; state: 'done' | 'now' | 'next' | 'stopped'; at: string | null }[];
+  /** The orders made from its quotations, not cancelled (28 Dec 2026; absent from older answers). */
+  orders?: { id: string; order_no: string; pi_no: string | null; quote_id: string }[];
 }
 
 /** Body of POST /inquiries and PATCH /inquiries/:id (PATCH sends only what changed). */
