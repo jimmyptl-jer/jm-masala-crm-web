@@ -831,6 +831,8 @@ export interface Settings {
   lut_valid_until?: string | null;
   /** The books (23 Dec 2026): whether the CRM posts journals by itself (Settings › Accounting, admin). Absent from older answers (off). */
   accounting?: { auto_post: boolean };
+  /** The signature under every CRM e-mail (owner, 28 Dec 2026), one line per row; '' = built from the company details. Absent from older answers. */
+  email_signature?: string;
   /** Temporary (about 1 hour) signed link to the logo, or null when there is none. */
   logo_url: string | null;
 }

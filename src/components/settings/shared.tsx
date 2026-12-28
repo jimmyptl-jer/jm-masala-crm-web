@@ -28,6 +28,8 @@ type Bank = Settings['bank'];
  * current settings by saveSettings. company and bank may be partial (only the edited keys).
  */
 export interface SettingsPatch {
+  /** the e-mail signature (28 Dec 2026): sent only when this save changes it (left out, the API keeps it) */
+  email_signature?: string;
   company?: Partial<Company>;
   bank?: Partial<Bank>;
   export_terms?: string[];
@@ -100,6 +102,7 @@ export async function saveSettings(qc: ReturnType<typeof useQueryClient>, patch:
     ...exportPick('export_gst_basis'), ...exportPick('lut_number'), ...exportPick('lut_valid_until'),
     // the books' automatic posting: only when this save changes it (left out, the API keeps it)
     ...(patch.accounting ? { accounting: patch.accounting } : {}),
+    ...(patch.email_signature !== undefined ? { email_signature: patch.email_signature } : {}),
   };
   const saved = await api.put<Settings>('/settings', body);
   // Put the saved copy into the cache immediately, then mark it stale so it is re-read.

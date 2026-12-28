@@ -50,6 +50,8 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
     letterhead_name: c.letterhead_name ?? '', website: c.website ?? '', fssai: c.fssai ?? '', cres: c.cres ?? '', rcmc: c.rcmc ?? '',
     signatory_name: c.signatory_name ?? '', signatory_title: c.signatory_title ?? '', office_address: c.office_address ?? '',
   });
+  // the e-mail signature (owner, 28 Dec 2026), saved with the company details
+  const [signature, setSignature] = useState(settings.email_signature ?? '');
   // Update one field.
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
 
@@ -80,7 +82,7 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
     const g = f.gstin.trim().toUpperCase();
     if (g && !GSTIN_RE.test(g)) v.gstin = s.gstinInvalid;
     if (Object.keys(v).length) { setErrors(v); return; }
-    await run({ company: { ...f, name: f.name.trim(), gstin: g } });
+    await run({ company: { ...f, name: f.name.trim(), gstin: g }, ...(settings.email_signature !== undefined || signature ? { email_signature: signature } : {}) });
   };
 
   /**
@@ -166,6 +168,7 @@ export function CompanyPanel({ settings }: { settings: Settings }) {
         <Input label={s.signatoryName} value={f.signatory_name} onChange={(e) => set('signatory_name', e.target.value)} error={err('signatory_name')} autoComplete="off" />
         <Input label={s.signatoryTitle} value={f.signatory_title} onChange={(e) => set('signatory_title', e.target.value)} error={err('signatory_title')} autoComplete="off" />
       </div>
+      <Textarea label={s.emailSignature} value={signature} onChange={(e) => setSignature(e.target.value)} error={err('email_signature')} rows={5} hint={s.emailSignatureHint} />
       <SaveBar busy={busy} fatal={fatal} />
     </form>
   );

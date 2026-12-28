@@ -26,6 +26,8 @@ export const settings = {
   addressHint: 'The registered office. Printed on the quotation and the Proforma Invoice.',
   officeAddress: 'Unjha office / warehouse address',
   officeAddressHint: 'Printed beside the registered address on the quotation and the Proforma Invoice. Leave empty to leave it off.',
+  emailSignature: 'E-mail signature',
+  emailSignatureHint: 'Under every e-mail the CRM sends (quotations, PIs, invoices, buyer e-mails, campaigns), after "Best regards,". One line per row; the first two lines are bold. Leave empty to use the company details above.',
   phone: 'Phone',
   email: 'Email',
   iec: 'IEC (import export code)',
