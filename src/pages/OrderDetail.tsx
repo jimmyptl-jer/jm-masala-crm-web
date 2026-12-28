@@ -6,7 +6,8 @@
  * (components/orders/CreditNotesCard.tsx; 23 Dec 2026), Terms and History; the PI page itself below.
  * A domestic order is shipped only from the Dispatch card (the API refuses Mark shipped for it).
  * A draft PI can be edited by sales and administrators; an administrator issues it (number, frozen); only an issued PI has the PDF and Send.
- * The page of the PI is the one the API made (shown in a frame). Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi
+ * The page of the PI is the one the API made: its real PDF (GET /orders/:id/pi/preview-pdf: the stored file once issued, a DRAFT made now
+ * before; components/PdfViewer.tsx), or the page in a frame when no PDF can be had. Nothing is calculated here. API: GET /orders/:id, PUT /orders/:id/pi
  * (a draft export PI may change its currency; the figures are converted by POST /fx-rate/convert),
  * POST /orders/:id/pi/{issue,send}, GET /orders/:id/pi/{document,pdf}, PATCH /orders/:id/status.
  * Roles (lib/roles.ts): editing and sending the PI and the status button are sales work (canSell); issuing it and cancelling stay admin.
@@ -34,7 +35,8 @@ import { ExportInvoiceCard } from '@/components/orders/ExportInvoiceCard';
 import { LotsCard } from '@/components/orders/LotsCard';
 import { CommissionCard } from '@/components/orders/CommissionCard';
 import { CreditNotesCard } from '@/components/orders/CreditNotesCard';
-import { ScaledPage } from '@/components/orders/ScaledPage';
+import { ApiScaledPage } from '@/components/orders/ScaledPage';
+import { PdfViewer } from '@/components/PdfViewer';
 import { LetterheadPrintSheet } from '@/components/orders/LetterheadPrintSheet';
 import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
 import { hasRoute, PROBE_ID } from '@/lib/config';
@@ -68,6 +70,8 @@ export default function OrderDetail() {
   const seeMoney = canSeeMoney(role);
   const sells = canSell(role);
   const piDoc = seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/document`);
+  // the PI shown as its real PDF (28 Dec 2026)
+  const piPdf = seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/pi/preview-pdf`);
   const toast = useToast();
   const qc = useQueryClient();
   const [edit, setEdit] = useState(false);
@@ -78,7 +82,6 @@ export default function OrderDetail() {
   const [letterhead, setLetterhead] = useState(false);
   const [confirm, setConfirm] = useState<'issue' | 'send' | 'cancel' | 'revise' | 'issueRev' | 'discardRev' | 'markSent' | null>(null);
   const q = useQuery({ queryKey: ['orders', id], queryFn: () => api.get<OrderDetailT>(`/orders/${id}`) });
-  const doc = useQuery({ queryKey: ['orders', id, 'document', q.data?.pi.state, q.data?.updated_at], enabled: !!q.data && piDoc, queryFn: () => api.get<{ html: string }>(`/orders/${id}/pi/document`) });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['orders'] }); };
   const act = useMutation({
     mutationFn: (a: { call: () => Promise<unknown>; msg: (r: never) => string }) => a.call().then((r) => ({ r, msg: a.msg })),
@@ -222,11 +225,12 @@ export default function OrderDetail() {
             </div>
           </Card>}
 
-          {piDoc && <Card className="space-y-2 p-4 md:p-5">
+          {(piDoc || piPdf) && <Card className="space-y-2 p-4 md:p-5">
             <h2 className="text-base font-bold text-ink md:text-[17px]">{s.preview}</h2>
-            {doc.isPending ? <Spinner /> : doc.isError ? <ErrorNote error={doc.error} /> : (
-              <ScaledPage html={doc.data.html} title={s.piTitle} />
-            )}
+            {piPdf
+              ? <PdfViewer path={`/orders/${id}/pi/preview-pdf`} title={s.piTitle} reloadKey={`${pi.state}-${o.updated_at}`}
+                  fallback={piDoc ? <ApiScaledPage path={`/orders/${id}/pi/document`} title={s.piTitle} reloadKey={`${pi.state}-${o.updated_at}`} /> : undefined} />
+              : <ApiScaledPage path={`/orders/${id}/pi/document`} title={s.piTitle} reloadKey={`${pi.state}-${o.updated_at}`} />}
           </Card>}
         </div>
 

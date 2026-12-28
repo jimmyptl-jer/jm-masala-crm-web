@@ -727,7 +727,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
 
   /**
    * "Preview" handler: with the real API the draft is saved first (the API checks it, calculates it and sends back the finished quotation
-   * page and the e-mail), then the sheet shows exactly that. On the sample data there is no API to ask, so the sheet shows the local layout.
+   * page and the e-mail), then the sheet shows exactly that, the page as the real PDF (ApiQuotePreview, GET .../preview-pdf). On the sample data there is no API to ask, so the sheet shows the local layout.
    * Ignored while another save runs; a failed save shows its errors and keeps the sheet closed.
    */
   const onPreview = async () => {
@@ -1106,7 +1106,7 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
       {/* Preview PDF: the quotation document on the letterhead */}
       <Sheet huge open={previewOpen} onClose={() => setPreviewOpen(false)} title={s.previewSheetTitle}>
         {apiDoc
-          ? <ApiQuotePreview doc={apiDoc} />
+          ? <ApiQuotePreview doc={apiDoc} quoteId={quoteId ?? createdId.current} />
           : <QuotePreview settings={settingsQ.data} buyer={buyer} form={form} products={productMap} calc={calc} currency={currency} number={revNumber} lineAmount={(uid) => calcLineFor(uid)?.amount} lineBags={(uid) => calcLineFor(uid)?.bags} />}
       </Sheet>
 

@@ -95,6 +95,7 @@ export const nav = {
   proforma: 'Proforma invoices', samples: 'Samples', shipments: 'Shipments', payments: 'Payments', dispatch: 'Dispatch', stock: 'Stock', commissions: 'Commissions', reports: 'Reports',
   demoWorkspace: 'Demo workspace · sample data', sampleWorkspace: 'Sample data workspace', sampleBadge: 'Sample data', fallbackName: 'JM Masala',
   soon: 'Soon', soonHint: 'Coming soon', quoteTemplate: 'Quotation template',
+  documents: 'Documents',
 };
 
 export const buyerForm = {

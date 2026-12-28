@@ -35,6 +35,7 @@ import { send } from './strings/send';
 import { setup, signup } from './strings/setup';
 import { settings } from './strings/settings';
 import { today } from './strings/today';
+import { documents } from './strings/documents';
 
 /**
  * The `t` object: every user-visible string, grouped per screen (t.common, t.nav, t.login, t.buyerForm,
@@ -42,4 +43,4 @@ import { today } from './strings/today';
  * and read e.g. t.buyers.title. Some entries are plain strings, some are functions that build a string from
  * a number or name (e.g. t.buyers.quoteCount(3)). Add a language by swapping this object (SRS section 8).
  */
-export const t = { common, nav, login, buyerForm, today, quotes, quoteForm, quoteDetail, buyers, products, settings, send, crm, pipeline, inquiries, partners, samples, calculator, buyersPage, orders, followups, setup, signup, approvals, emails, campaigns, payments, stages, audit, dispatch, stock, commission, letterhead, recordExisting, composer };
+export const t = { common, nav, login, buyerForm, today, quotes, quoteForm, quoteDetail, buyers, products, settings, send, crm, pipeline, inquiries, partners, samples, calculator, buyersPage, orders, followups, setup, signup, approvals, emails, campaigns, payments, stages, audit, dispatch, stock, commission, letterhead, recordExisting, composer, documents };

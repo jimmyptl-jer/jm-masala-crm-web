@@ -7,7 +7,7 @@
  *    the choice is remembered in localStorage ('jm.nav'). Main entries: Today, Inbox & approvals (paprika count of quotes and e-mails
  *    waiting), then the sales order of 23 Dec 2026: Buyers, Inquiries, Quotations, Proforma Invoices (/pis, not warehouse), Deals, Payments,
  *    Dispatch; then Price list and Stock; then a "More" group with the
- *    other pages; Settings (admin only), the Assistant note and the signed-in person at the bottom; a Search button (Ctrl/Cmd + K).
+ *    other pages (Documents, the stored document PDFs, for every role /documents allows; 28 Dec 2026); Settings (admin only), the Assistant note and the signed-in person at the bottom; a Search button (Ctrl/Cmd + K).
  *    The active item is a paprika pill (light paprika background, paprika text).
  *  - Top bar (md and up): breadcrumb, the bell (dot when follow-ups are due) and a "+ New" menu.
  *  - Phone: paprika header with the wordmark (a Back button and the page title inside a section), search and the bell; and a bottom
@@ -16,7 +16,7 @@
  *    other page as a tile (Price list among them) and Sign out.
  *  - Accounting (23 Dec 2026): a group "Accounting" for admin, accounts and the CA's auditor, its entries from ONE list (lib/accountingNav.ts).
  *    Outside /accounting only its Dashboard entry shows (the dashboard links to every page); inside /accounting, and always for the auditor,
- *    every entry. The auditor sees only Accounting (and their profile); their phone bar: Dashboard, Journals, Trial balance, Ledger, More.
+ *    every entry. The auditor sees only Accounting and Documents (and their profile); their phone bar: Dashboard, Journals, Trial balance, Ledger, More.
  *  - Roles (lib/roles.ts, 22 Dec 2026): an entry the signed-in role cannot use is left out altogether (`hidden`); the greyed "Soon" state
  *    is only for a screen whose API route is not live yet. "+ New", the Create sheet, the follow-ups bell and the Assistant note are
  *    sales work (canSell). Home and the breadcrumb's first link go to the role's start screen (homePath: Today, Payments or Dispatch).
@@ -29,7 +29,7 @@
  */
 import clsx from 'clsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Banknote, Percent, BadgeCheck, Bell, WifiOff, X, Megaphone, ChevronLeft, ClipboardList, Columns3, FileCheck2, FileText, FlaskConical, Handshake, Home, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Truck, Users, Warehouse, Workflow } from 'lucide-react';
+import { BarChart3, Banknote, Percent, BadgeCheck, Bell, WifiOff, X, Megaphone, ChevronLeft, ClipboardList, Columns3, FileCheck2, FileText, Files, FlaskConical, Handshake, Home, IndianRupee, Inbox, LayoutDashboard, LogOut, MoreHorizontal, Package, PackageCheck, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings as SettingsIcon, Truck, Users, Warehouse, Workflow } from 'lucide-react';
 import { Suspense, useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthProvider';
@@ -138,6 +138,8 @@ export function Layout() {
       { to: '/partners', label: n.partners, icon: Handshake, hidden: may('/partners') },
       { to: '/commissions', label: n.commissions, icon: Percent, ...gate('/commissions') },
       { to: '/reports', label: n.reports, icon: BarChart3, ...gate('/reports/sales') },
+      // every stored document PDF (28 Dec 2026): shown to each role the route allows
+      { to: '/documents', label: n.documents, icon: Files, hidden: !hasRoute('GET', '/documents') },
       // Business Memory: administrators only, with the real API (lib/journal.ts journalAllowed)
       { to: '/memory', label: journal.nav, icon: Brain, hidden: !journalAllowed() },
     ] },

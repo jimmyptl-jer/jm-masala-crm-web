@@ -193,6 +193,8 @@ export const quoteForm = {
   // the draft page and e-mail made by the API (components/quoteform/ApiQuotePreview.tsx)
   apiPreviewTabDoc: 'Quotation', apiPreviewTabEmail: 'E-mail to the buyer', apiPreviewFrame: 'Quotation as it will be sent',
   apiPreviewHint: 'This is exactly what the buyer will get. The number and date are fixed when you press Finalise and send; the PDF is made then.',
+  // the page tab as the real PDF (28 Dec 2026)
+  apiPreviewPdfHint: 'This is the PDF the buyer will get. Until you press Finalise and send it is marked DRAFT; the number and date are fixed then.',
   emailTo: 'To', emailSubject: 'Subject', emailNoAddress: 'This buyer has no e-mail address. Add one to the buyer before sending.',
   emailBody: 'Message',
   // value of the total at today's dollar rate (euro rate for a EUR quote) (summary panel)

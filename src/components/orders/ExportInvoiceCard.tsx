@@ -7,6 +7,8 @@
  * (accounts and administrators). Nothing is calculated here: every figure and check comes from the API, and warehouse gets no amounts.
  * API: GET/POST /orders/:id/export-invoice, POST /orders/:id/export-invoice/shipment, GET /orders/:id/export-invoice/{document,pdf},
  * GET /orders/:id/packing-list/{document,pdf}.
+ * The draft preview stays the page in a frame (the API makes no PDF before the invoice is made); once made, Print / PDF shows the real
+ * PDF (LetterheadPrintSheet, 28 Dec 2026).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Printer, X } from 'lucide-react';

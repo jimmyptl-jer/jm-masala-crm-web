@@ -119,7 +119,11 @@ const ROUTES: readonly Row[] = [
   // a quotation's internal files: only an administrator deletes (23 Dec 2026)
   ['DELETE', '/quotes/:id/attachments/:aid', G.admin],
   ['POST', '/quotes/record-existing', G.admin],
+  // the preview as the real PDF (28 Dec 2026): who reads the revision's page
+  ['GET', '/quotes/:id/revisions/:rev/preview-pdf', G.sales],
   ['*', '/quotes', G.sales], ['*', '/quotes/*', G.sales],
+  // the Documents page (28 Dec 2026): every role; the API lists only the kinds of document the role may open
+  ['GET', '/documents', G.everyone], ['GET', '/documents/:id/pdf', G.everyone],
   ['GET', '/approvals', G.sales],
   ['GET', '/dashboard', G.sales],
   ['GET', '/price-list', G.sales],
@@ -177,6 +181,7 @@ const ROUTES: readonly Row[] = [
   ['*', '/orders/:id/notes', G.office],
   ['GET', '/orders/:id/pi/document', G.office], ['GET', '/orders/:id/pi/pdf', G.office],
   ['GET', '/orders/:id/pi/revisions/:rev/document', G.office], ['GET', '/orders/:id/pi/revisions/:rev/pdf', G.office],
+  ['GET', '/orders/:id/pi/preview-pdf', G.office], ['GET', '/orders/:id/pi/revisions/:rev/preview-pdf', G.office],
   ['POST', '/orders/:id/pi/issue', G.admin],
   // revisions of an issued PI (revisions only since 23 Dec 2026): administrators open, issue and discard them
   ['POST', '/orders/:id/pi/revise', G.admin], ['DELETE', '/orders/:id/pi/draft', G.admin],

@@ -9,6 +9,7 @@
 import { ApiError } from '../api';
 import type {
   Buyer, BuyerDetail, BuyerSummary, CalcResult, Currency, Dashboard, FxRate, Inquiry, InquiryDetail, Product, QuoteDetail, QuoteDisplayStatus, QuoteListRow, Stage,
+  StoredPdf,
 } from '../types';
 import { PARTNERS } from './partners';
 import { CALC_DEFAULTS, CALC_ROWS, PRICE_SHEETS } from './priceCalculator';
@@ -57,6 +58,32 @@ function listRow(q: QuoteDetail): QuoteListRow {
     products: rev.lines.map((l) => l.product.name).join(', ') || null, activity_at: q.activities[0]?.happened_at ?? rev.issued_at ?? new Date().toISOString(),
     created_at: rev.issued_at ?? new Date().toISOString(),
   };
+}
+
+/**
+ * GET /documents on the sample data: the first two sample quotations as stored PDFs (the first one twice: its current file and the one
+ * it replaced), filtered like the API (kind, q on number or buyer, all=true for replaced files), newest first, paged by limit / offset.
+ */
+function storedPdfs(params: URLSearchParams): { data: StoredPdf[]; total: number } {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const row = (id: string, q: QuoteDetail, version: number, current: boolean, bytes: number, h: number): StoredPdf => ({
+    id, kind: 'quote', number: q.quote_no ?? q.number ?? id, revision: null, version, current, buyer_id: q.buyer_id, buyer_name: q.buyer.company_name,
+    quote_id: q.id, order_id: null, bytes, made_at: hoursAgo(h),
+  });
+  const [a, b] = QUOTES;
+  const rows = [
+    ...(a ? [row('sp1', a, 2, true, 186_420, 3), row('sp0', a, 1, false, 184_904, 50)] : []),
+    ...(b ? [row('sp2', b, 1, true, 201_377, 26)] : []),
+  ];
+  const kind = params.get('kind');
+  const q = (params.get('q') ?? '').trim().toLowerCase();
+  const all = params.get('all') === 'true';
+  const hit = rows
+    .filter((r) => (all || r.current) && (!kind || r.kind === kind) && (!q || r.number.toLowerCase().includes(q) || (r.buyer_name ?? '').toLowerCase().includes(q)))
+    .sort((x, y) => y.made_at.localeCompare(x.made_at));
+  const offset = Number(params.get('offset') ?? 0) || 0;
+  const limit = Number(params.get('limit') ?? 50) || 50;
+  return { data: hit.slice(offset, offset + limit), total: hit.length };
 }
 
 function summary(): BuyerSummary {
@@ -163,6 +190,8 @@ export async function mockRequest<T>(method: string, fullPath: string, body?: un
   if (method === 'GET' && path === '/payments/outstanding') return out({ today: today(), data: [], totals: {}, to_confirm: 0 });
   if (method === 'GET' && path.startsWith('/audit/events')) return out({ data: [] });
   if (method === 'GET' && path.startsWith('/audit')) return out({ data: [], next_before: null });
+  // the Documents page: a few stored quotation PDFs (sizes and times made up, no money); the files themselves need the real API
+  if (method === 'GET' && path === '/documents') return out(storedPdfs(params));
   if (method === 'GET' && path === '/backups/status') return out({ enabled: false, last_run_at: null, last_error: null, documents: null });
 
   // ---- daily rates: new per-kg rates for several grades (the real API also writes the history) ----

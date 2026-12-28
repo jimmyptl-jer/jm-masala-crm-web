@@ -11,6 +11,8 @@
  * print preview, and the API numbers it (JMDC/YY-YY/NNNN) the first time, so the order is then refreshed to show the number.
  * After the truck left, the stock roles can still correct the details ("Edit details": a sheet with the fields, the files and a required
  * reason, then a confirm); the API keeps the values before and the card shows "Edited" with who, when and why.
+ * On the Dispatch page the invoice is shown under the card as its real PDF (the stored file, GET /orders/:id/invoice/pdf?purpose=preview;
+ * components/PdfViewer.tsx), or as the page in a frame when no PDF can be had (28 Dec 2026).
  * API: GET/PUT /orders/:id/dispatch, POST /orders/:id/dispatch/correct (after dispatch, with a reason), PUT/GET /orders/:id/dispatch/files/:kind, POST /orders/:id/dispatch/done,
  * POST /orders/:id/invoice, GET /orders/:id/invoice/{pdf,document,email}, POST /orders/:id/invoice/send (through the e-mail composer), GET /orders/:id/challan/{document,pdf}.
  */
@@ -27,7 +29,8 @@ import { t } from '@/strings';
 import { printPreview as pp } from '@/strings/printPreview';
 import { LetterheadPrintSheet } from './LetterheadPrintSheet';
 import { DocumentEmailSheet } from '@/components/emails/DocumentEmailSheet';
-import { ScaledPage } from './ScaledPage';
+import { PdfViewer } from '@/components/PdfViewer';
+import { ApiScaledPage } from './ScaledPage';
 
 const s = t.dispatch;
 const FILES: DispatchFileKind[] = ['weight_slip', 'lr_copy'];
@@ -87,7 +90,9 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
   const invoiceDocs = seeMoney && hasRoute('GET', `/orders/${PROBE_ID}/invoice/document`);
   const canEmail = seeMoney && hasRoute('POST', `/orders/${PROBE_ID}/invoice/send`);
   const challanDocs = canChallan && hasRoute('GET', `/orders/${PROBE_ID}/challan/document`) && hasRoute('GET', `/orders/${PROBE_ID}/challan/pdf`);
-  const preview = useQuery({ queryKey: ['orders', orderId, 'invoice', q.data?.invoice?.number, q.data?.dispatch?.dispatched_at], enabled: showPreview && invoiceDocs && !!q.data?.invoice, queryFn: () => api.get<{ html: string }>(`/orders/${orderId}/invoice/document`) });
+  // the invoice under the card (Dispatch page): its real PDF when this role may open it, else the page; fetched again when it changes
+  const invoicePdf = hasRoute('GET', `/orders/${PROBE_ID}/invoice/pdf?purpose=preview`);
+  const previewKey = `${q.data?.invoice?.number ?? ''}-${q.data?.dispatch?.dispatched_at ?? ''}`;
 
   if (q.isPending) return <Card className="p-4 md:px-5 md:py-[18px]"><Spinner /></Card>;
   if (q.isError || !q.data) return <Card className="p-4 md:px-5 md:py-[18px]"><ErrorNote error={q.error} onRetry={() => void q.refetch()} /></Card>;
@@ -191,9 +196,12 @@ export function DispatchCard({ orderId, canInvoice, canEdit, seeMoney, canChalla
       {showPreview && invoiceDocs && inv && (
         <div className="mt-4">
           <h3 className="text-sm font-semibold text-ink">{s.preview}</h3>
-          {preview.isPending ? <Spinner /> : preview.isError ? <ErrorNote error={preview.error} /> : (
-            <div className="mt-2"><ScaledPage html={preview.data.html} title={s.preview} /></div>
-          )}
+          <div className="mt-2">
+            {invoicePdf
+              ? <PdfViewer path={`/orders/${orderId}/invoice/pdf?purpose=preview`} title={s.preview} reloadKey={previewKey}
+                  fallback={<ApiScaledPage path={`/orders/${orderId}/invoice/document`} title={s.preview} reloadKey={previewKey} />} />
+              : <ApiScaledPage path={`/orders/${orderId}/invoice/document`} title={s.preview} reloadKey={previewKey} />}
+          </div>
         </div>
       )}
 

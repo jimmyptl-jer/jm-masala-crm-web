@@ -588,6 +588,36 @@ export interface DocumentPreview {
   email: { to: string | null; cc?: string[]; subject: string; text: string; html: string; attachment?: string | null };
 }
 
+/** The kinds of document whose PDF the API keeps in S3 (the Documents page, GET /documents?kind=). */
+export type StoredPdfKind = 'quote' | 'pi' | 'tax_invoice' | 'export_invoice' | 'packing_list' | 'challan' | 'receipt' | 'credit_note';
+
+/**
+ * One stored document PDF (GET /documents, 28 Dec 2026). `number` is the document's number and `revision` its R number (null for the
+ * original); `version` counts the files kept for that document (1, 2 ...) and `current` is true for the one in use now, false for one
+ * replaced since. `bytes` is the file size; `made_at` an ISO timestamp. `quote_id` / `order_id` point at the quote or order it belongs to.
+ * The file itself is GET /documents/:id/pdf.
+ */
+export interface StoredPdf {
+  id: string;
+  kind: StoredPdfKind;
+  number: string;
+  revision: number | null;
+  version: number;
+  current: boolean;
+  buyer_id: string | null;
+  buyer_name: string | null;
+  quote_id: string | null;
+  order_id: string | null;
+  bytes: number;
+  made_at: string;
+}
+
+/** GET /documents: one page of stored PDFs, newest first, and how many match in all. */
+export interface StoredPdfList {
+  data: StoredPdf[];
+  total: number;
+}
+
 /**
  * The e-mail composer's starting point (GET /quotes/:id/revisions/:rev/email, /orders/:id/pi/email, /orders/:id/invoice/email): what the
  * template would send. `to` is null when the buyer has no e-mail address; `body` is plain text; `attachment` is the PDF's file name.

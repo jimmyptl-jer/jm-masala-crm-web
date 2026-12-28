@@ -55,6 +55,8 @@ const Today = lazy(() => import('@/pages/Today'));
 const Reports = lazy(() => import('@/pages/Reports'));
 const Search = lazy(() => import('@/pages/Search'));
 const RecordExisting = lazy(() => import('@/pages/RecordExisting'));
+// the Documents page: every document PDF kept in S3 (28 Dec 2026)
+const Documents = lazy(() => import('@/pages/Documents'));
 // Business Memory, the owner's daily notes (23 Dec 2026): administrators only
 const BusinessMemory = lazy(() => import('@/pages/BusinessMemory'));
 // the books (owner, 23 Dec 2026): pages under /accounting; each accounting part adds its own lazy page here
@@ -117,7 +119,7 @@ const Root = () => <Outlet />;
  * - Layout: sidebar (desktop) / tab bar (phone) around the screen.
  * - Private screens: / (Today), /pipeline, /buyers, /buyers/:id, /inquiries (+ new, :id, :id/edit), /samples (+ new, :id, :id/edit), /quotes (+ new, template, :id,
  *   :id/edit), /follow-ups, /products (+ new, :name, :name/edit), /daily-rates, /partners (+ :id), /pis (Proforma Invoices), /orders, /payments, /dispatch, /stock,
- *   /reports, /search, /commissions, /settings and /accounting/* (the books: admin, accounts, auditor). /quotes/record and /orders/record (record a quotation or PI made outside the CRM) are admin only. Each group is wrapped in RequireRole / RequireAdmin by role (lib/roles.ts, 22 Dec 2026):
+ *   /reports, /search, /documents (every stored document PDF, every role), /commissions, /settings and /accounting/* (the books: admin, accounts, auditor). /quotes/record and /orders/record (record a quotation or PI made outside the CRM) are admin only. Each group is wrapped in RequireRole / RequireAdmin by role (lib/roles.ts, 22 Dec 2026):
  *   sales work for admin and sales; buyers, payments and reports also for accounts; stock also for warehouse; commissions for admin and
  *   accounts; settings admin only. A role that cannot open a screen lands on its own start screen (Today, Payments or Dispatch).
  *   /quotations redirects to /quotes; any unknown URL redirects to / (replace, so Back does not loop).
@@ -181,6 +183,8 @@ export const router = createBrowserRouter([
               { path: '/orders', element: <Orders /> },
               { path: '/orders/:id', element: <OrderDetail /> },
               { path: '/dispatch', element: <Dispatch /> },
+              // the stored document PDFs (28 Dec 2026): the API lists only the kinds the role may open
+              { path: '/documents', element: <Documents /> },
               // stock: admin, sales (as before), warehouse
               { element: <RequireRole roles={G.warehouse} />, children: [
                 { path: '/stock', element: <Stock /> },

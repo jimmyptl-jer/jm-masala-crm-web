@@ -4,7 +4,9 @@
  * A full-screen view with a dark toolbar: the paper (colour letterhead, black and white, or the business's pre-printed letterhead paper,
  * offered on every document whose route takes `paper=letterhead`), the copy (Original / Duplicate / Triplicate), the page count, and
  * Download PDF, Email to buyer (the caller's existing send flow, with its confirm), Print from browser and Print. Below it the page(s)
- * exactly as the API lays them out.
+ * exactly as the API lays them out: since 28 Dec 2026 the REAL PDF (components/PdfViewer.tsx: GET <pdfPath>?<query>&purpose=preview, the
+ * stored file of an issued document), drawn once the page HTML has loaded (the challan and receipt are numbered by that first load); the
+ * HTML page in a frame when the role may not open the PDF route or no PDF can be had (sample data, the server could not make it).
  * The preview is GET <docPath>?<query> and the PDF GET <pdfPath>?<query> with the SAME query, so the PDF and the printout are the page shown:
  *   variant=colour|bw & copy=original|duplicate|triplicate (when the API offers them; until then only the paper choice is shown), and
  *   paper=letterhead for the pre-printed paper (margins from Settings › Letterhead printing; that PDF is never e-mailed).
@@ -26,6 +28,7 @@ import { isPdfFailure, printHtml } from '@/lib/browserPrint';
 import { hasRoute } from '@/lib/config';
 import { t } from '@/strings';
 import { printPreview as p } from '@/strings/printPreview';
+import { PdfViewer } from '@/components/PdfViewer';
 import { ScaledPage } from './ScaledPage';
 
 const s = t.letterhead;
@@ -75,6 +78,8 @@ export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, f
   // the colour / black-and-white and copy choices are offered once the API (and the app's route list) take them
   const variants = hasRoute('GET', `${bare(docPath)}?variant=bw&copy=duplicate`) && hasRoute('GET', `${bare(pdfPath)}?variant=bw&copy=duplicate`);
   const letterheadPaper = prePrinted && hasRoute('GET', `${bare(docPath)}?paper=letterhead`);
+  // the preview is the real PDF whenever this role may open the PDF route
+  const pdfPreview = hasRoute('GET', bare(pdfPath));
   const q = query(paper, copy, variants);
   const doc = useQuery({ queryKey: ['print-preview', docPath, q], enabled: open, staleTime: 0, queryFn: () => api.get<{ html: string }>(withQuery(docPath, q)) });
   // onFirstLoad once per opening
@@ -140,7 +145,10 @@ export function LetterheadPrintSheet({ open, onClose, title, docPath, pdfPath, f
             </div>
           )}
           {doc.isPending ? <div className="rounded-lg bg-surface"><Spinner /></div> : doc.isError ? <ErrorNote error={doc.error} onRetry={() => void doc.refetch()} /> : (
-            <div className="shadow-pop"><ScaledPage key={q} html={doc.data.html} title={p.title(title)} onPages={setPages} /></div>
+            pdfPreview
+              ? <PdfViewer key={q} path={withQuery(pdfPath, `${q}${q ? '&' : ''}purpose=preview`)} title={p.title(title)} onPages={setPages}
+                  fallback={<div className="shadow-pop"><ScaledPage key={q} html={doc.data.html} title={p.title(title)} onPages={setPages} /></div>} />
+              : <div className="shadow-pop"><ScaledPage key={q} html={doc.data.html} title={p.title(title)} onPages={setPages} /></div>
           )}
           <p className="text-center text-xs text-line">{p.same} {p.printHint} {p.browserHint}</p>
         </div>

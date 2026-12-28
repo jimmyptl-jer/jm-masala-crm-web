@@ -1,6 +1,6 @@
 /**
  * Client for the quotes API: every screen talks to the backend through `api` (get / post / put / patch /
- * del / upload / download), plus the helpers `qs` (query strings), `pdfUrl` (signed PDF link) and the error
+ * del / upload / download / arrayBuffer / putFile / openFile), plus the helpers `qs` (query strings), `pdfUrl` (signed PDF link) and the error
  * class `ApiError`.
  * Two modes. Live (VITE_API_URL set): the calls listed in lib/config.ts (LIVE_ROUTES) go to the real API with the session
  * token (lib/session.ts); any other call throws ApiError(501, 'not_available') and never answers from sample data. Sample-data mode
@@ -113,6 +113,22 @@ export const api = {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
+  /**
+   * The bytes of a file that needs the bearer token (a document PDF for the in-app PDF viewer, components/PdfViewer.tsx).
+   * @param path — e.g. `/documents/${id}/pdf` or `/quotes/${id}/revisions/${rev}/preview-pdf`. @returns the body as an ArrayBuffer.
+   * @throws ApiError with the API's own code and message when it answers with an error (default 'The file could not be loaded.'),
+   *   and 501 'not_available' for a route that is not live (sample-data mode never serves files). Like download(), a 401 here does not sign the user out.
+   */
+  async arrayBuffer(path: string): Promise<ArrayBuffer> {
+    if (!isLive('GET', path)) throw new ApiError(501, 'not_available', 'This is not available yet');
+    const token = getToken();
+    const res = await fetch(`${API_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) {
+      const data = (res.headers.get('content-type') ?? '').includes('application/json') ? await res.json().catch(() => null) : null;
+      throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? 'The file could not be loaded.', data?.error?.fields);
+    }
+    return res.arrayBuffer();
   },
   /**
    * Sends one file as the raw request body (the payment advice; with method 'POST' a bank statement import): its type as Content-Type, its name in X-File-Name.
