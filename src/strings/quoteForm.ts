@@ -220,4 +220,11 @@ export const quoteForm = {
   specsSnapshotNote: 'Copied onto the quotation when it is issued; later catalogue changes do not alter an issued quotation.',
   noCostYet: 'No cost entered for this line. Enter the purchase cost to see the margin.',
   linesFooter: (n: number) => `${n} line ${n === 1 ? 'item' : 'items'} · Amount excludes separately specified charges`,
+  /** grades to choose from (owner, 28 Dec 2026): a quotation whose lines are separate offers, with no grand total */
+  offerKind: 'What the quotation offers',
+  offerOne: 'One offer, with a total',
+  offerOptions: 'Grades to choose from',
+  offerOptionsHint: 'Each line is a separate offer: the PDF shows the rates only, with no total. Freight, insurance and discount are not used. When the buyer chooses, Create order asks which grades they took.',
+  dearestOption: 'Highest option',
+  dearestOptionHint: 'No total is printed. The quotation counts as its highest option in the lists and the dashboard.',
 };

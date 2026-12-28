@@ -1,6 +1,7 @@
 /**
  * The sticky summary panel on the right of the quotation builder (below the form on phones), laid out like the supplied
- * mockup: QUOTE TOTAL (grey until there is one), the quantity line, the subtotal and the CGST / SGST or IGST rows (taxRows.ts), a checklist of what is still
+ * mockup, with the PI's look since 28 Dec 2026 (the total in the paprika bar of the deal page): QUOTE TOTAL ("Highest option" for a quotation of
+ * grades to choose from, whose totals are its dearest line's; grey until there is one), the quantity line, the subtotal and the CGST / SGST or IGST rows (taxRows.ts), a checklist of what is still
  * missing, the paprika "Finalise and send" button (disabled until the checklist is complete), "Save draft" and a small
  * "Preview PDF" link. Used by pages/QuoteForm.tsx.
  * No API calls: every figure is a decimal string from POST /quotes/calculate (key ['quote-calc', ...]), only formatted
@@ -63,8 +64,12 @@ export function SummaryPanel({ calc, currency, type, pending, calcError, hasInpu
 
   return (
     <div className="rounded-xl border border-line bg-surface p-5 shadow-card" aria-label={s.summaryTitle}>
-      <p className="text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted">{s.quoteTotal}</p>
-      <p className={clsx('mt-1 text-[28px] font-bold leading-8 tabular-nums', calc ? 'text-ink' : 'text-ink-placeholder', pending && 'opacity-60')} aria-live="polite">{calc ? money(calc.grand_total, cur) : money('0', cur)}</p>
+      {/* the PI's paprika grand-total bar (pages/OrderDetail.tsx); muted until there is a total */}
+      <div className={clsx('rounded-[10px] px-4 py-3.5', calc ? 'bg-paprika text-onpaprika' : 'bg-surface-muted text-ink-placeholder')}>
+        <p className={clsx('text-[11px] font-bold uppercase tracking-[0.05em]', calc ? 'text-onpaprika-soft' : 'text-ink-muted')}>{calc?.show_total === false ? s.dearestOption : s.quoteTotal}</p>
+        <p className={clsx('mt-1 text-[28px] font-bold leading-8 tabular-nums', pending && 'opacity-60')} aria-live="polite">{calc ? money(calc.grand_total, cur) : money('0', cur)}</p>
+      </div>
+      {calc?.show_total === false && <p className="mt-2 text-xs text-ink-muted">{s.dearestOptionHint}</p>}
       <p className="mt-1 text-sm text-ink-muted">{calcError && !calc ? calcError : qtyLine || (hasInput ? '' : s.addProductsHint)}{pending && <Loader2 className="ml-2 inline h-3 w-3 animate-spin" aria-hidden />}</p>
       {calc && calcError && <p className="mt-1 text-xs text-danger-ink">{calcError}</p>}
       {/* the total at today's dollar rate (euro rate for a EUR quote); the API works it out (nothing is calculated here) */}

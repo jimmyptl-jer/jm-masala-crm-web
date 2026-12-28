@@ -80,7 +80,7 @@ export function TotalsBar({ calc, currency, type, pending, calcError, hasInput, 
             {!pending && calc && calcError && <div className="text-xs text-danger-ink">{calcError}</div>}
           </div>
           <div className="shrink-0 text-right">
-            <div className="text-xs font-medium uppercase tracking-wide text-ink-muted">{s.grandTotal}</div>
+            <div className="text-xs font-medium uppercase tracking-wide text-ink-muted">{calc?.show_total === false ? s.dearestOption : s.grandTotal}</div>
             <div className={`text-2xl font-black tabular-nums text-ink ${pending ? 'opacity-60' : ''}`}>{calc ? money(calc.grand_total, cur) : '—'}</div>
           </div>
         </div>

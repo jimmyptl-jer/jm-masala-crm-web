@@ -15,12 +15,12 @@
  */
 import clsx from 'clsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Copy, Download, Mail, MailPlus, MessageCircle, MoreHorizontal, NotebookPen, Pencil, Phone, Printer, Share2, Trash2 } from 'lucide-react';
+import { ChevronLeft, Copy, Download, Mail, MailPlus, MessageCircle, MoreHorizontal, NotebookPen, Pencil, Phone, Printer, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@/lib/api';
 import { hasRoute, PROBE_ID } from '@/lib/config';
-import { date, dateTime, digits, todayIST, waLink } from '@/lib/format';
+import { date, dateTime, digits, moneyShort, todayIST, waLink } from '@/lib/format';
 import { useAuth } from '@/auth/AuthProvider';
 import type { QuoteDetail as QuoteDetailT } from '@/lib/types';
 import { Button, Card, EmptyState, ErrorNote, Sheet, Spinner, StatusBadge, errorMessage, useToast } from '@/components/ui';
@@ -30,7 +30,8 @@ import { FollowupPicker } from '@/components/quote/FollowupPicker';
 import { LogActivitySheet } from '@/components/quote/LogActivitySheet';
 import { PdfPanel } from '@/components/quote/PdfPanel';
 import { EditHistory } from '@/components/quote/EditHistory';
-import { RevisionView } from '@/components/quote/RevisionView';
+import { RevisionView, revisionTerms } from '@/components/quote/RevisionView';
+import { PickGradesSheet } from '@/components/quote/PickGradesSheet';
 import { ShareSheet } from '@/components/quote/ShareSheet';
 import { StatusSheet } from '@/components/quote/StatusSheet';
 import { RouterButton, useInvalidateQuote, usePdfFetcher } from '@/components/quote/shared';
@@ -52,9 +53,10 @@ import { EmailComposeSheet } from '@/components/emails/EmailComposeSheet';
  * Which bottom sheet / dialog is open on the detail screen. Only ONE can be open at a time because they all
  * share a single state value: 'none' = nothing open; 'status' = Change status; 'duplicate' = Duplicate;
  * 'share' = Share; 'log' = Log activity; 'more' = the phone-only "More" menu; 'followup' = Change follow-up
- * date; 'delete' = confirm delete draft; 'discard' = confirm discarding the open revision draft (R1, R2 ...).
+ * date; 'delete' = confirm delete draft; 'discard' = confirm discarding the open revision draft (R1, R2 ...); 'email' = Email quotation;
+ * 'write' = Write e-mail; 'pick' = which grades the buyer took (Make order of a quotation of grades to choose from).
  */
-type Sheets = 'none' | 'status' | 'duplicate' | 'share' | 'log' | 'more' | 'followup' | 'delete' | 'discard' | 'email' | 'write';
+type Sheets = 'none' | 'status' | 'duplicate' | 'share' | 'log' | 'more' | 'followup' | 'delete' | 'discard' | 'email' | 'write' | 'pick';
 
 /**
  * Quote detail screen (route `/quotes/:id`): loads one quote and hands it to `Detail` for display.
@@ -110,22 +112,21 @@ function lostText(reason: string): string {
 /**
  * The body of the Quote detail screen, rendered once the quote has loaded.
  *
- * What the user sees (top to bottom):
- *  1. "Back to quotes" link and a header card: quote number (or "Draft" if never issued), status badge, buyer
- *     (link to `/buyers/:id`), lost reason (Lost only), valid-until date, next follow-up date with a Change
- *     button (Sent/Negotiating only; red "overdue" when the date is before today in India), "created by", and
- *     any `warnings` the API returned (e.g. a provisional GST split).
- *  1b. The progress strip, inquiry to PI (components/quote/QuoteSteps.tsx; the steps come from the API, owner 28 Dec 2026).
- *  2. Never issued (draft): a card with "Edit draft" (-> `/quotes/:id/edit`) and "Delete draft" buttons.
- *  3. Issued: an action row: "Continue editing" + "Cancel edit" (an edit is open) or "Edit"; "Email quotation" (the editable
- *     composer with the PDF, DocumentEmailSheet; a whole row on phones); "Change status"; "Share"; and, on desktop, "Write e-mail"
- *     (a free-form e-mail to the buyer linked to this quote, EmailComposeSheet), "Print / PDF" and "Duplicate" (on phones those
- *     are in the "More" sheet).
- *  4. Edit history (only when there is more than one version), the selected version's RevisionView, and
- *     its PdfPanel (issued quotes only).
- *  5. ActivityTimeline with a "Log activity" button.
- *  6. Sheets (modal bottom drawers): StatusSheet, DuplicateSheet, LogActivitySheet, ShareSheet, the two e-mail sheets, More,
- *     Change follow-up and Delete draft.
+ * Laid out like the PI deal page, pages/OrderDetail.tsx (owner, 28 Dec 2026: "quotation same like PI"). What the user sees:
+ *  1. Header: phones a paprika card ("All quotes", buyer · quote number, country · type · created by, the inquiry and order links,
+ *     WhatsApp / Call / Log); desktop the paprika "← All quotes" link, the big title, the subline, the status badge and the contacts.
+ *  2. The progress strip, inquiry to PI, ending Won, Lost or Expired (components/quote/QuoteSteps.tsx; the steps come from the API).
+ *     Then any `warnings` (e.g. a provisional GST split), the minimum-margin note and the approval card.
+ *  3. Left column: the Quotation card (the selected version's lines, totals and paprika grand-total bar, RevisionView; for grades to
+ *     choose from the highest option) with the actions: never issued "Edit draft" and "Delete draft"; issued "Create order" (Won, no
+ *     order yet; grades to choose from first asks which grades were taken, PickGradesSheet), "Edit", "Email quotation"
+ *     (DocumentEmailSheet), "Change status", "Share", and on desktop "Write e-mail" (EmailComposeSheet), "Print / PDF" and
+ *     "Duplicate" (on phones in "More"). Under it the open-edit card (Continue editing, Send for approval, Cancel edit) and the
+ *     Preview card (the real PDF, PdfPanel).
+ *  4. Right column: Terms; Status (status, buyer, total or highest option, valid until, next follow-up with Change, lost reason,
+ *     created by, Viewed, Change status); Edit history (View and Print / PDF per version); corrections; compare; files; Activity.
+ *  5. Sheets (modal bottom drawers): StatusSheet, DuplicateSheet, LogActivitySheet, ShareSheet, the two e-mail sheets, the grade
+ *     picker, More, Change follow-up, Delete draft and Cancel edit.
  *
  * Actions -> API:
  *  - Edit: POST /quotes/:id/revise -> invalidate quote caches, toast, navigate to `/quotes/:id/edit`, where the form shows
@@ -296,97 +297,69 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
 
   // Share and Download need an issued revision (the API renders its PDF on request)
   const pdfOk = issuedSelected;
+  // a quotation of grades to choose from (28 Dec 2026): Make order first asks which grades the buyer took
+  const options = quote.show_total === false;
+  const currentRev = quote.revisions.find((r) => r.revision === quote.current_revision && r.state === 'issued');
+  const canOrder = quote.status === 'won' && !quote.order && hasRoute('POST', '/orders');
+  // the print preview of a version chosen in the edit history (null = the selected one)
+  const [printRev, setPrintRev] = useState<number | null>(null);
+  const printing2 = quote.revisions.find((r) => r.revision === printRev && r.state === 'issued') ?? null;
+  // the heading: buyer and quote number, as the PI deal page has buyer and order number
+  const title = <><Link to={`/buyers/${quote.buyer_id}`} className="hover:underline">{quote.buyer.company_name}</Link> <span className="font-normal opacity-80">· {label}</span></>;
+  const subline = [quote.buyer.country, t.common.type[quote.type], quote.created_by_name ? d.createdBy(quote.created_by_name) : null].filter(Boolean).join(' · ');
+  // the inquiry and order links after the subline (paprika on the desktop header, white on the phone's paprika header)
+  const links = (cls: string) => <>
+    {quote.inquiry_id && <> · <Link to={`/inquiries/${quote.inquiry_id}`} className={cls}>{d.openInquiry}</Link></>}
+    {quote.order && <> · <Link to={`/orders/${quote.order.id}`} className={cls}>{quote.order.order_no}</Link></>}
+  </>;
+  const pill = 'tap inline-flex items-center justify-center gap-1.5 rounded-lg border border-paprika bg-surface px-3 text-sm font-semibold text-paprika hover:bg-paprika-50';
+  const contact = [
+    quote.buyer.whatsapp && <a key="wa" href={waLink(quote.buyer.whatsapp)} target="_blank" rel="noreferrer" className={pill}><MessageCircle className="h-4 w-4" aria-hidden />{d.whatsapp}</a>,
+    quote.buyer.phone && <a key="call" href={`tel:+${digits(quote.buyer.phone)}`} className={pill}><Phone className="h-4 w-4" aria-hidden />{d.call}</a>,
+  ].filter(Boolean);
+  const card = 'p-4 md:px-5 md:py-[18px]';
+  const row = 'flex justify-between gap-3 border-t border-line-soft py-[7px]';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <Link to="/quotes" className="tap inline-flex items-center gap-1 text-base font-medium text-forest-800 hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden />{d.back}
-      </Link>
-
-      {/* header */}
-      <Card className="p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h1 className="min-w-0 break-words text-2xl font-bold leading-8 tracking-tight text-ink">{label}</h1>
-          <span className="flex flex-wrap items-center gap-1.5">{quote.external && <ExternalChip />}<StatusBadge status={quote.status} display={quote.display_status} /></span>
-        </div>
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-base md:grid-cols-4">
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.buyer}</dt>
-            <dd><Link to={`/buyers/${quote.buyer_id}`} className="font-semibold text-forest-800 underline">{quote.buyer.company_name}</Link></dd>
-          </div>
-          {quote.inquiry_id && (
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.fromInquiry}</dt>
-              <dd><Link to={`/inquiries/${quote.inquiry_id}`} className="font-semibold text-paprika underline">{d.openInquiry}</Link></dd>
-            </div>
-          )}
-          {quote.order && (
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.order}</dt>
-              <dd><Link to={`/orders/${quote.order.id}`} className="font-semibold text-paprika underline">{quote.order.order_no}</Link></dd>
-            </div>
-          )}
-          {quote.status === 'lost' && quote.lost_reason && (
-            <div className="col-span-2">
-              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.lostBecause}</dt>
-              <dd className="text-danger-ink">{lostText(quote.lost_reason)}</dd>
-            </div>
-          )}
-          {quote.valid_until && (
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.validUntil}</dt>
-              {/* a quotation issued from 23 Dec 2026 lapses at an exact time (issue + its validity hours); older ones after the day */}
-              <dd>{quote.valid_until_at ? d.validUntilAt(dateTime(quote.valid_until_at)) : date(quote.valid_until)}</dd>
-            </div>
-          )}
-          {open && (
-            <div>
-              <dt className="text-xs uppercase tracking-wide text-ink-muted">{d.nextFollowup}</dt>
-              {/* the date, then Change under it; -ml-4 (= the Button's own px-4) lines its icon up with the date and keeps the padding for the hover */}
-              <dd className="flex flex-col items-start">
-                <span className={clsx(overdue && 'font-semibold text-danger-ink')}>
-                  {quote.next_followup ? date(quote.next_followup) : d.noFollowup}{overdue && ` (${d.followupOverdue})`}
-                </span>
-                {can.followup && (
-                  <Button variant="ghost" className="-ml-4" onClick={() => { setFollowup(quote.next_followup ?? ''); setSheet('followup'); }}>
-                    <Pencil className="h-4 w-4" aria-hidden />{d.changeFollowup}
-                  </Button>
-                )}
-              </dd>
-            </div>
-          )}
-          {quote.created_by_name && <p className="col-span-full text-sm text-ink-muted">{d.createdBy(quote.created_by_name)}</p>}
-        </dl>
-        {quote.warnings && quote.warnings.length > 0 && (
-          <div role="status" className="mt-3 rounded-lg bg-warning-bg p-3 text-sm text-amber-900">
-            <div className="font-semibold">{d.warnings}</div>
-            <ul className="list-disc pl-5">{quote.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
-          </div>
+    <div className="space-y-4 md:space-y-5">
+      {/* phone: the paprika header of the PI deal page */}
+      <div className="rounded-2xl bg-paprika px-4 pb-4 pt-3 text-onpaprika md:hidden">
+        <Link to="/quotes" className="tap -ml-1 inline-flex items-center gap-1 text-sm font-semibold text-onpaprika"><ChevronLeft className="h-5 w-5" aria-hidden />{d.back}</Link>
+        <h1 className="mt-1 break-words text-[22px] font-black leading-tight">{title}</h1>
+        <p className="mt-1 break-words text-[13px] text-onpaprika-soft">{subline}{links('font-semibold text-onpaprika underline')}</p>
+        {(contact.length > 0 || can.log) && (
+          <section aria-label={d.quickActions} className="mt-3 flex gap-2 [&>*]:flex-1">
+            {contact}
+            {can.log && <button type="button" className={pill} onClick={() => setSheet('log')}><NotebookPen className="h-4 w-4" aria-hidden />{d.logShort}</button>}
+          </section>
         )}
-        {/* administrators: the quote's margin below Settings' minimum margin (the API's check and message) */}
-        <MinMarginNote quoteId={quote.id} className="mt-3" />
-      </Card>
+      </div>
 
-      {/* how far it has got, inquiry to PI (worked out by the API) */}
+      {/* desktop header */}
+      <div className="hidden flex-wrap items-end justify-between gap-3 md:flex">
+        <div className="min-w-0">
+          <Link to="/quotes" className="text-[13px] font-semibold text-paprika hover:underline">← {d.back}</Link>
+          <h1 className="mt-1.5 break-words text-[26px] font-bold leading-tight tracking-tight text-ink">{title}</h1>
+          <p className="mt-1 text-[13.5px] text-ink-muted">{subline}{links('font-semibold text-paprika hover:underline')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {quote.external && <ExternalChip />}
+          <StatusBadge status={quote.status} display={quote.display_status} />
+          {contact}
+        </div>
+      </div>
+
+      {/* how far it has got, inquiry to PI, ending Won, Lost or Expired (worked out by the API) */}
       <QuoteSteps steps={quote.progress} />
 
-      {/* never issued: draft actions */}
-      {neverIssued && (
-        <Card className="space-y-3 border-gold-500 p-4">
-          <div>
-            <h2 className="text-[17px] font-bold leading-6 text-ink">{d.draftTitle}</h2>
-            <p className="text-base text-ink-secondary">{d.draftHint}</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <RouterButton to={`/quotes/${quote.id}/edit`}><Pencil className="h-4 w-4" aria-hidden />{d.editDraft}</RouterButton>
-            {can.remove && <Button variant="danger" onClick={() => setSheet('delete')}><Trash2 className="h-4 w-4" aria-hidden />{d.deleteDraft}</Button>}
-          </div>
-        </Card>
+      {quote.warnings && quote.warnings.length > 0 && (
+        <div role="status" className="rounded-lg bg-warning-bg p-3 text-sm text-warning-ink">
+          <div className="font-semibold">{d.warnings}</div>
+          <ul className="list-disc pl-5">{quote.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+        </div>
       )}
-
-      {quote.status === 'won' && !quote.order && hasRoute('POST', '/orders') && (
-        <Button className="w-full md:w-auto" loading={makeOrder.isPending} onClick={() => makeOrder.mutate()}>{t.orders.makeOrder}</Button>
-      )}
+      {/* administrators: the quote's margin below Settings' minimum margin (the API's check and message) */}
+      <MinMarginNote quoteId={quote.id} />
 
       {/* approval queue: waiting, or the button that sends the open draft there */}
       {quote.approval ? (
@@ -401,66 +374,128 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
             {(isAdmin || !quote.approval.submitted_by || quote.approval.submitted_by === me?.id) && <Button variant="secondary" loading={takeBack.isPending} onClick={() => takeBack.mutate()}>{t.approvals.takeBack}</Button>}
           </div>
         </Card>
-      ) : quote.open_draft_revision !== null && can.submit ? (
-        <Button variant="secondary" className="w-full md:w-auto" loading={submit.isPending} onClick={() => submit.mutate()}>{t.approvals.submit}</Button>
       ) : null}
 
-      {/* phone quick actions: reach the buyer and log it without scrolling to the timeline */}
-      {(quote.buyer.whatsapp || quote.buyer.phone || can.log) && (
-        // equal-width buttons for the ones that apply (no empty slot when the buyer has no WhatsApp or phone)
-        <section aria-label={d.quickActions} className="flex gap-2 md:hidden">
-          {quote.buyer.whatsapp && <a href={waLink(quote.buyer.whatsapp)} target="_blank" rel="noreferrer" className="tap inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><MessageCircle className="h-4 w-4" aria-hidden />{d.whatsapp}</a>}
-          {quote.buyer.phone && <a href={`tel:+${digits(quote.buyer.phone)}`} className="tap inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-sm font-bold text-ink"><Phone className="h-4 w-4" aria-hidden />{d.call}</a>}
-          {can.log && <Button variant="secondary" className="flex-1" onClick={() => setSheet('log')}><NotebookPen className="h-4 w-4" aria-hidden />{d.logShort}</Button>}
-        </section>
-      )}
+      <div className="grid items-start gap-4 md:gap-[18px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-4 md:space-y-[18px]">
+          {/* the Quotation card: the selected version's lines, totals and the actions */}
+          {selected && (
+            <Card className="p-4 md:px-[22px] md:py-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="break-words text-base font-bold text-ink md:text-[17px]">{d.quotationTitle}{selected.number ? ` ${selected.number}` : ''}</h2>
+                <span className="flex flex-wrap gap-1.5">
+                  {selected.show_total === false && <span className="rounded-md bg-harvest-100 px-2 py-0.5 text-xs font-semibold text-harvest-700">{d.optionsTag}</span>}
+                  <span className={clsx('rounded-md px-2 py-0.5 text-xs font-semibold', issuedSelected ? 'bg-paprika-50 text-paprika-700' : 'bg-surface-muted text-ink-muted')}>{issuedSelected ? d.issuedTag : d.draftTag}</span>
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-ink-muted">
+                {neverIssued ? d.draftHint : issuedSelected && selected.issued_at ? d.issuedOn(date(selected.issued_at), selected.issued_by_name) : d.revisionDraftNote}
+              </p>
 
-      {/* issued: actions */}
-      {/* Layout note: on phones the row is a 3-column grid and Download/Duplicate are hidden (see 'More');
-          from md up it is one wrapping row with every button visible. */}
-      {!neverIssued && (
-        <section aria-label={d.actions} className="grid grid-cols-[1.5fr_1fr_1fr] gap-2 md:flex md:flex-wrap">
-          {quote.open_draft_revision !== null ? (
-            <>
-              <RouterButton to={`/quotes/${quote.id}/edit`} className={can.discard ? 'col-span-2' : 'col-span-3'}>{d.continueDraft}</RouterButton>
-              {can.discard && <Button variant="secondary" onClick={() => setSheet('discard')}><Trash2 className="h-4 w-4" aria-hidden />{d.discardDraft}</Button>}
-            </>
-          ) : canRevise ? (
-            <Button className="col-span-3" onClick={() => revise.mutate()} loading={revise.isPending}><Pencil className="h-4 w-4" aria-hidden />{rv.edit}</Button>
-          ) : null}
-          {/* the quotation by e-mail, in plain sight (the same composer as Share > Email): a whole row on phones */}
-          {can.email && <Button variant="secondary" className="col-span-3 md:col-auto" onClick={() => setSheet('email')} disabled={!pdfOk}><Mail className="h-4 w-4" aria-hidden />{d.emailQuote}</Button>}
-          {can.status && <Button variant="secondary" onClick={() => setSheet('status')}>{d.changeStatus}</Button>}
-          <Button variant="secondary" onClick={() => setSheet('share')} disabled={!pdfOk}><Share2 className="h-4 w-4" aria-hidden />{d.share}</Button>
-          {can.write && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setSheet('write')}><MailPlus className="h-4 w-4" aria-hidden />{d.writeEmail}</Button>}
-          {/* print / PDF: the shared print preview (colour or B&W letterhead, copies, or the pre-printed letterhead paper) */}
-          <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setPrinting(true)} disabled={!pdfOk}>
-            <Printer className="h-4 w-4" aria-hidden />{pp.open}
-          </Button>
-          {can.duplicate && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setSheet('duplicate')}><Copy className="h-4 w-4" aria-hidden />{d.duplicate}</Button>}
-          <Button variant="secondary" className="md:hidden" onClick={() => setSheet('more')}><MoreHorizontal className="h-4 w-4" aria-hidden />{d.more}</Button>
-        </section>
-      )}
+              <RevisionView key={`view-${selected.id}`} quote={quote} revision={selected} />
 
-      {/* the edit history and the selected version */}
-      {selected && (
-        <section className="space-y-3">
-          {quote.revisions.length > 1 && (
-            <EditHistory revisions={quote.revisions} selected={selected.revision} onSelect={setPicked} />
+              {/* the actions. Never issued: Edit draft, Delete draft. Issued: Edit (or Continue editing), Email quotation, Change status,
+                  Share; Write e-mail, Print / PDF and Duplicate on desktop (on phones in More) */}
+              <section aria-label={d.actions} className="mt-3.5 flex flex-wrap gap-2">
+                {neverIssued ? (
+                  <>
+                    <RouterButton to={`/quotes/${quote.id}/edit`}><Pencil className="h-4 w-4" aria-hidden />{d.editDraft}</RouterButton>
+                    {can.remove && <Button variant="danger" onClick={() => setSheet('delete')}><Trash2 className="h-4 w-4" aria-hidden />{d.deleteDraft}</Button>}
+                  </>
+                ) : (
+                  <>
+                    {canOrder && (options
+                      ? <Button disabled={!currentRev} onClick={() => setSheet('pick')}>{t.orders.makeOrder}</Button>
+                      : <Button loading={makeOrder.isPending} onClick={() => makeOrder.mutate()}>{t.orders.makeOrder}</Button>)}
+                    {canRevise && <Button variant={canOrder ? 'secondary' : 'primary'} onClick={() => revise.mutate()} loading={revise.isPending}><Pencil className="h-4 w-4" aria-hidden />{rv.edit}</Button>}
+                    {/* the quotation by e-mail, in plain sight (the same composer as Share > Email) */}
+                    {can.email && <Button variant="secondary" onClick={() => setSheet('email')} disabled={!pdfOk}><Mail className="h-4 w-4" aria-hidden />{d.emailQuote}</Button>}
+                    {can.status && <Button variant="secondary" onClick={() => setSheet('status')}>{d.changeStatus}</Button>}
+                    <Button variant="secondary" onClick={() => setSheet('share')} disabled={!pdfOk}><Share2 className="h-4 w-4" aria-hidden />{d.share}</Button>
+                    {can.write && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setSheet('write')}><MailPlus className="h-4 w-4" aria-hidden />{d.writeEmail}</Button>}
+                    {/* print / PDF: the shared print preview (colour or B&W letterhead, copies, or the pre-printed letterhead paper) */}
+                    <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setPrinting(true)} disabled={!pdfOk}><Printer className="h-4 w-4" aria-hidden />{pp.open}</Button>
+                    {can.duplicate && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setSheet('duplicate')}><Copy className="h-4 w-4" aria-hidden />{d.duplicate}</Button>}
+                    <Button variant="secondary" className="md:hidden" onClick={() => setSheet('more')}><MoreHorizontal className="h-4 w-4" aria-hidden />{d.more}</Button>
+                  </>
+                )}
+              </section>
+            </Card>
           )}
-          <RevisionView key={`view-${selected.id}`} quote={quote} revision={selected} />
-          <ViewedLine views={selected.views} issued={selected.state === 'issued'} />
-          {!neverIssued && <PdfPanel key={`pdf-${selected.id}`} quoteId={quote.id} revision={selected} />}
-        </section>
-      )}
 
-      <CorrectionsList list={quote.corrections} />
+          {/* the open edit of an issued quote: continue it, send it for approval, or cancel it */}
+          {!neverIssued && quote.open_draft_revision !== null && (
+            <Card className="border-warning p-4 md:px-[22px] md:py-5">
+              <h2 className="text-base font-bold text-ink md:text-[17px]">{rv.draftTitle(label)}</h2>
+              <p className="mt-1 text-sm text-ink-muted">{rv.draftNote(label)}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <RouterButton to={`/quotes/${quote.id}/edit`}><Pencil className="h-4 w-4" aria-hidden />{d.continueDraft}</RouterButton>
+                {!quote.approval && can.submit && <Button variant="secondary" loading={submit.isPending} onClick={() => submit.mutate()}>{t.approvals.submit}</Button>}
+                {can.discard && <Button variant="secondary" className="text-danger-ink" onClick={() => setSheet('discard')}><Trash2 className="h-4 w-4" aria-hidden />{d.discardDraft}</Button>}
+              </div>
+            </Card>
+          )}
+          {/* a first draft goes for approval from here (an issued quote's open edit does it from the card above) */}
+          {neverIssued && !quote.approval && quote.open_draft_revision !== null && can.submit && (
+            <Button variant="secondary" className="w-full md:w-auto" loading={submit.isPending} onClick={() => submit.mutate()}>{t.approvals.submit}</Button>
+          )}
 
-      <RevisionCompare base={`/quotes/${quote.id}`} revisions={quote.revisions} />
+          {selected && !neverIssued && <PdfPanel key={`pdf-${selected.id}`} quoteId={quote.id} revision={selected} />}
+        </div>
 
-      <AttachmentsCard base="quotes" id={quote.id} />
+        <div className="min-w-0 space-y-4 md:space-y-[18px]">
+          {selected && (
+            <Card className={card}>
+              <h2 className="mb-2 text-base font-bold text-ink">{d.termsTitle}</h2>
+              <dl className="text-sm">
+                {revisionTerms(selected).map(([k, v]) => <div key={k} className={row}><dt className="shrink-0 text-ink-muted">{k}</dt><dd className="min-w-0 break-words text-right text-ink">{v}</dd></div>)}
+              </dl>
+            </Card>
+          )}
 
-      <ActivityTimeline activities={quote.activities} onLog={can.log ? () => setSheet('log') : undefined} />
+          {/* Status: the status (Won, Lost and Expired end the strip too), valid until, follow-up, viewed, lost reason, created by */}
+          <Card className={card}>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-ink">{d.statusCard}</h2>
+              <StatusBadge status={quote.status} display={quote.display_status} />
+            </div>
+            <dl className="text-sm">
+              <div className={row}><dt className="shrink-0 text-ink-muted">{d.buyer}</dt><dd className="min-w-0 break-words text-right"><Link to={`/buyers/${quote.buyer_id}`} className="font-semibold text-paprika hover:underline">{quote.buyer.company_name}</Link></dd></div>
+              {quote.grand_total && <div className={row}><dt className="shrink-0 text-ink-muted">{options ? d.highestOption : d.grandTotal}</dt><dd className="text-right font-semibold tabular-nums text-ink">{moneyShort(quote.grand_total, quote.currency)}</dd></div>}
+              {quote.valid_until && (
+                <div className={row}><dt className="shrink-0 text-ink-muted">{d.validUntil}</dt>
+                  {/* a quotation issued from 23 Dec 2026 lapses at an exact time (issue + its validity hours); older ones after the day */}
+                  <dd className="min-w-0 break-words text-right text-ink">{quote.valid_until_at ? d.validUntilAt(dateTime(quote.valid_until_at)) : date(quote.valid_until)}</dd>
+                </div>
+              )}
+              {open && (
+                <div className={row}><dt className="shrink-0 text-ink-muted">{d.nextFollowup}</dt>
+                  <dd className="flex flex-col items-end text-right">
+                    <span className={clsx(overdue ? 'font-semibold text-danger-ink' : 'text-ink')}>{quote.next_followup ? date(quote.next_followup) : d.noFollowup}{overdue && ` (${d.followupOverdue})`}</span>
+                    {can.followup && (
+                      <button type="button" className="tap -mr-2 inline-flex items-center gap-1 px-2 text-sm font-semibold text-paprika hover:underline" onClick={() => { setFollowup(quote.next_followup ?? ''); setSheet('followup'); }}>
+                        <Pencil className="h-3.5 w-3.5" aria-hidden />{d.changeFollowup}
+                      </button>
+                    )}
+                  </dd>
+                </div>
+              )}
+              {quote.status === 'lost' && quote.lost_reason && <div className={row}><dt className="shrink-0 text-ink-muted">{d.lostBecause}</dt><dd className="min-w-0 break-words text-right text-danger-ink">{lostText(quote.lost_reason)}</dd></div>}
+              {quote.created_by_name && <div className={row}><dt className="shrink-0 text-ink-muted">{d.createdByLabel}</dt><dd className="min-w-0 break-words text-right text-ink">{quote.created_by_name}</dd></div>}
+            </dl>
+            {selected && issuedSelected && <div className="mt-2 border-t border-line-soft pt-2"><ViewedLine views={selected.views} issued /></div>}
+            {can.status && !neverIssued && <Button variant="secondary" className="mt-3 w-full" onClick={() => setSheet('status')}>{d.changeStatus}</Button>}
+          </Card>
+
+          {selected && quote.revisions.length > 1 && (
+            <EditHistory revisions={quote.revisions} selected={selected.revision} current={quote.current_revision} onSelect={setPicked} onPrint={(r) => setPrintRev(r)} />
+          )}
+          <CorrectionsList list={quote.corrections} />
+          <RevisionCompare base={`/quotes/${quote.id}`} revisions={quote.revisions} />
+          <AttachmentsCard base="quotes" id={quote.id} />
+          <ActivityTimeline activities={quote.activities} onLog={can.log ? () => setSheet('log') : undefined} />
+        </div>
+      </div>
 
       {/* sheets */}
       {selected && issuedSelected && (
@@ -468,6 +503,12 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           docPath={`/quotes/${quote.id}/revisions/${selected.revision}/document`} pdfPath={`/quotes/${quote.id}/revisions/${selected.revision}/pdf`}
           fileName={selected.number ?? label} onEmail={() => { setPrinting(false); setSheet('share'); }} />
       )}
+      {printing2 && (
+        <LetterheadPrintSheet open onClose={() => setPrintRev(null)} title={printing2.number ?? label}
+          docPath={`/quotes/${quote.id}/revisions/${printing2.revision}/document`} pdfPath={`/quotes/${quote.id}/revisions/${printing2.revision}/pdf`}
+          fileName={printing2.number ?? label} />
+      )}
+      {canOrder && options && currentRev && <PickGradesSheet open={sheet === 'pick'} onClose={close} quoteId={quote.id} revision={currentRev} />}
       <StatusSheet open={sheet === 'status'} onClose={close} quote={quote} />
       <DuplicateSheet open={sheet === 'duplicate'} onClose={close} quote={quote} />
       <LogActivitySheet open={sheet === 'log'} onClose={close} quoteId={quote.id} subtitle={`${quote.buyer.company_name}, ${label}`} />
@@ -490,7 +531,6 @@ function Detail({ quote }: { quote: QuoteDetailT }) {
           {can.write && <Button variant="secondary" className="w-full" onClick={() => setSheet('write')}><MailPlus className="h-4 w-4" aria-hidden />{d.writeEmail}</Button>}
         </div>
       </Sheet>
-
       {selected && issuedSelected && can.email && (
         <DocumentEmailSheet
           open={sheet === 'email'} onClose={close} title={selected.number ?? label}

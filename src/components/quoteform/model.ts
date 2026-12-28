@@ -86,6 +86,8 @@ export interface FormState {
   terms: string[] | undefined;
   /** The chosen terms template ('' = automatic: the default for this deal). With a template the API fills the terms again on every save. */
   terms_template_id: string;
+  /** False = grades to choose from (owner, 28 Dec 2026): each line a separate offer, no total; freight, insurance and discount are then 0. */
+  show_total: boolean;
   lines: LineState[];
 }
 
@@ -104,7 +106,7 @@ export const newLine = (): LineState => ({ uid: newUid(), product_id: '', packin
 export const emptyForm = (): FormState => ({
   buyer_id: '', type: 'export', currency: 'USD', incoterm: '', port_loading: '', port_discharge: '',
   payment_terms: '', paymentOther: false, delivery_time: '', delivery_basis: DEFAULT_DELIVERY_BASIS, container_count: '', container_type: '', validity: '', freight: '', insurance: '', discount: '',
-  notes: '', terms: undefined, terms_template_id: '', lines: [newLine()],
+  notes: '', terms: undefined, terms_template_id: '', show_total: true, lines: [newLine()],
 });
 
 /**
@@ -226,6 +228,7 @@ export function formFromRevision(d: QuoteDetail, rev: Revision): FormState {
     notes: rev.notes ?? '',
     terms: rev.terms_template_id ? undefined : rev.terms,
     terms_template_id: rev.terms_template_id ?? '',
+    show_total: rev.show_total !== false,
     lines: rev.lines.length
       ? rev.lines.map((l) => ({
         uid: newUid(), product_id: l.product_id, packing: l.packing ?? '', packingOther: false,
@@ -275,9 +278,11 @@ function baseBody(f: FormState, lines: DraftLineInput[]): DraftInput {
     container_count: /^\d+$/.test(f.container_count.trim()) ? parseInt(f.container_count.trim(), 10) : null,
     container_type: f.container_type || null,
     ...(days !== undefined && days >= 1 && days <= 365 ? { validity_days: days } : {}),
-    freight: charges ? normNum(f.freight) || '0' : '0',
-    insurance: charges ? normNum(f.insurance) || '0' : '0',
-    discount: normNum(f.discount) || '0',
+    // grades to choose from: nothing is added up, so no charges or discount (the API refuses them)
+    freight: charges && f.show_total ? normNum(f.freight) || '0' : '0',
+    insurance: charges && f.show_total ? normNum(f.insurance) || '0' : '0',
+    discount: f.show_total ? normNum(f.discount) || '0' : '0',
+    show_total: f.show_total,
     notes: f.notes.trim() || null,
     ...(f.terms ? { terms: f.terms } : {}),
     ...(f.terms_template_id ? { terms_template_id: f.terms_template_id } : {}),

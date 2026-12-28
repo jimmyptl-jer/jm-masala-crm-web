@@ -74,7 +74,7 @@ export default function QuoteFormPage() {
 function Section({ id, n, active, onActive, title, action, columns, children }: { id?: string; n?: number; active?: boolean; onActive?: () => void; title: string; action?: ReactNode; columns?: boolean; children: ReactNode }) {
   return (
     <div id={id} className="scroll-mt-24" onFocusCapture={onActive} onPointerDownCapture={onActive}>
-      <Card className="p-4 md:p-5">
+      <Card className="p-4 md:px-[22px] md:py-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2.5 text-[17px] font-bold leading-6 text-ink">
             {n !== undefined && <span className={clsx('grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold', active ? 'bg-paprika text-white' : 'bg-surface-muted text-ink-secondary')} aria-hidden>{n}</span>}
@@ -886,16 +886,18 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
 
   return (
     <div className="mx-auto max-w-7xl pb-56 md:pb-10">
-      {/* top bar: back, title, status, lifecycle stepper */}
-      <div className="glass-panel mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <Link to="/quotes" aria-label={s.back} title={s.back} className="tap grid place-items-center rounded-lg text-ink-secondary hover:bg-surface-hover"><ArrowLeft className="h-5 w-5" /></Link>
+      {/* header in the PI deal page's style (owner, 28 Dec 2026): the paprika "All quotes" link, the title, then status, save state and Cancel edit */}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold leading-8 tracking-tight text-ink">{quoteId ? s.editTitle : s.newTitle}</h1>
-          {quoteId && revNumber && <p className="text-sm text-ink-muted">{s.revisingSubtitle(revNumber)}</p>}
+          <Link to="/quotes" className="inline-flex items-center gap-1 text-[13px] font-semibold text-paprika hover:underline"><ArrowLeft className="h-3.5 w-3.5" aria-hidden />{t.quoteDetail.back}</Link>
+          <h1 className="mt-1.5 break-words text-[26px] font-bold leading-tight tracking-tight text-ink">{quoteId ? s.editTitle : s.newTitle}</h1>
+          {quoteId && revNumber && <p className="mt-1 text-[13.5px] text-ink-muted">{s.revisingSubtitle(revNumber)}</p>}
         </div>
-        <StatusBadge status={detail?.status ?? 'draft'} display={detail?.display_status} />
-        <span className={clsx('ml-auto text-sm', saveState === 'failed' ? 'text-danger-ink' : 'text-ink-muted')} role="status">{saveText}</span>
-        {locked && hasRoute('DELETE', `/quotes/${PROBE_ID}/draft`) && <Button variant="secondary" onClick={() => setCancelOpen(true)} disabled={busy !== null || cancelling}>{s.cancelEdit}</Button>}
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={detail?.status ?? 'draft'} display={detail?.display_status} />
+          <span className={clsx('text-sm', saveState === 'failed' ? 'text-danger-ink' : 'text-ink-muted')} role="status">{saveText}</span>
+          {locked && hasRoute('DELETE', `/quotes/${PROBE_ID}/draft`) && <Button variant="secondary" onClick={() => setCancelOpen(true)} disabled={busy !== null || cancelling}>{s.cancelEdit}</Button>}
+        </div>
       </div>
       {formError && <div className="mb-4"><ErrorNote error={formError} /></div>}
 
@@ -1072,13 +1074,19 @@ function QuoteFormScreen({ quoteId }: { quoteId: string | undefined }) {
 
           {/* 4. Charges */}
           <Section n={4} active={activeSec === 4} onActive={() => setActiveSec(4)} title={s.secPayment}>
-            {showCharges && (
+            {/* grades to choose from (owner, 28 Dec 2026): each line a separate offer, no total, so no charges or discount */}
+            <Segmented<'one' | 'options'>
+              label={s.offerKind} value={form.show_total ? 'one' : 'options'} onChange={(v) => upd({ show_total: v === 'one' })}
+              options={[{ value: 'one', label: s.offerOne }, { value: 'options', label: s.offerOptions }]}
+            />
+            {!form.show_total && <p className="text-sm text-ink-secondary">{s.offerOptionsHint}</p>}
+            {showCharges && form.show_total && (
               <div className="grid grid-cols-2 gap-3">
                 <NumberInput label={s.freight(currency)} optional decimals={2} value={form.freight} error={errors.freight} onChange={(v) => upd({ freight: v })} />
                 <NumberInput label={s.insurance(currency)} optional decimals={2} value={form.insurance} error={errors.insurance} onChange={(v) => upd({ insurance: v })} />
               </div>
             )}
-            <NumberInput label={s.discount(currency)} optional decimals={2} value={form.discount} error={errors.discount} onChange={(v) => upd({ discount: v })} />
+            {form.show_total && <NumberInput label={s.discount(currency)} optional decimals={2} value={form.discount} error={errors.discount} onChange={(v) => upd({ discount: v })} />}
           
             <Textarea label={s.notes} optional hint={s.notesHint} value={form.notes} maxLength={2000} error={errors.notes} onChange={(e) => upd({ notes: e.target.value })} />
           </Section>

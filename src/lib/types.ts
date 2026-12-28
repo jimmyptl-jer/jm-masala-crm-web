@@ -353,6 +353,8 @@ export interface QuoteListRow {
   latest_state: 'draft' | 'issued';
   /** Grand total of the latest revision as a decimal string; null when there is no total yet. */
   grand_total: string | null;
+  /** False for a quotation of grades to choose from: `grand_total` is then the dearest option, shown as "from options" (absent from older API answers = true). */
+  show_total?: boolean;
   currency: Currency | null;
   buyer_id: string;
   /** The inquiry this quote answers; null when it did not start from one. */
@@ -468,6 +470,8 @@ export interface Revision {
   /** Domestic only: adjustment to the nearest rupee, may be negative (e.g. '-0.19'); '0.00' for export. */
   round_off: string;
   grand_total: string;
+  /** False on a quotation of grades to choose from (28 Dec 2026): each line a separate offer, no total printed; the totals are the dearest line's. */
+  show_total?: boolean;
   /** The grand total in words, filled when the revision is issued; null for an unissued draft. */
   amount_words: string | null;
   notes: string | null;
@@ -566,6 +570,8 @@ export interface QuoteDetail {
   /** The exact moment it lapses (ISO), quotes issued from 23 Dec 2026; null for older quotes (they lapse after the day `valid_until`). */
   valid_until_at?: string | null;
   grand_total: string | null;
+  /** False when the current revision is a quotation of grades to choose from. */
+  show_total?: boolean;
   currency: Currency | null;
   buyer_id: string;
   buyer: Buyer;
@@ -659,6 +665,8 @@ export interface DraftLineInput { product_id: string; packing?: string | null; q
  */
 export interface DraftInput {
   buyer_id: string;
+  /** False = grades to choose from (no total); left out = the draft's own. */
+  show_total?: boolean;
   /** The inquiry this new quote answers (POST /quotes only; the API ignores it on draft updates). */
   inquiry_id?: string;
   type?: QuoteType;
@@ -724,6 +732,9 @@ export interface CalcResult {
   igst_total: string;
   round_off: string;
   grand_total: string;
+  /** False for grades to choose from: the totals are those of the dearest line (`dearest_line`, its index among the sent lines). */
+  show_total?: boolean;
+  dearest_line?: number | null;
   amount_words: string;
   /**
    * The total in the other currency at today's rate: rupees for a USD quote (dollar rate) or a EUR quote (euro rate), dollars for an INR quote;

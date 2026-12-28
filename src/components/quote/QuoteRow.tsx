@@ -61,7 +61,7 @@ export function QuoteRow({ q }: { q: QuoteListRow }) {
       </div>
       <div className="mt-1 break-words text-sm text-ink-muted">{q.products || t.quotes.noProducts}</div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span className="text-base font-bold tabular-nums text-ink">{moneyShort(q.grand_total, q.currency)}</span>
+        <span className="text-base font-bold tabular-nums text-ink">{moneyShort(q.grand_total, q.currency)}{q.show_total === false && q.grand_total && <span className="ml-1 text-xs font-normal text-ink-muted">{t.quoteDetail.fromOptions}</span>}</span>
         {open && q.next_followup && (
           <span className={clsx('text-sm', overdue ? 'font-bold text-danger-ink' : 'text-ink-muted')}>
             {overdue ? t.quotes.followupOverdue(date(q.next_followup)) : t.quotes.followup(date(q.next_followup))}

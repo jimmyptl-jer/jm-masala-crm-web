@@ -377,7 +377,7 @@ export default function Quotes() {
                     <td className="px-4 py-3"><div className="flex items-center gap-1.5 whitespace-nowrap font-bold text-ink">{q.number ?? s.draftNumber}<ViewedEye views={q.views} /></div>{q.latest_state === 'draft' && q.quote_no ? <div className="text-xs text-warning-ink">{s.revisionDraft}</div> : null}</td>
                     <td className="px-4 py-3"><Link to={`/buyers/${q.buyer_id}`} onClick={(e) => e.stopPropagation()} className="font-bold text-ink hover:text-paprika hover:underline">{q.buyer_name}</Link><div className="text-xs text-ink-muted">{countryOf.get(q.buyer_id) || '—'}</div></td>
                     <td className="px-4 py-3 text-ink-secondary">{q.products || <span className="text-ink-muted">{s.noProducts}</span>}</td>
-                    <td className="num whitespace-nowrap px-4 py-3 font-bold text-ink">{moneyShort(q.grand_total, q.currency)}</td>
+                    <td className="num whitespace-nowrap px-4 py-3 font-bold text-ink">{moneyShort(q.grand_total, q.currency)}{q.show_total === false && q.grand_total && <span className="block text-xs font-normal text-ink-muted">{t.quoteDetail.fromOptions}</span>}</td>
                     <td className="px-4 py-3"><Valid q={q} today={today} /></td>
                     <td className="px-4 py-3"><StatusBadge status={q.status} display={q.display_status} /><QuoteStepChip progress={q.progress} className="mt-1 block whitespace-nowrap" /></td>
                     <td className="px-2 py-2"><RowMenu q={q} /></td>
